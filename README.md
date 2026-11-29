@@ -4,6 +4,35 @@
 
 Safety-first, local Shelly fleet administration for Node-RED: discovery, inventory, monitoring, guarded firmware maintenance, encrypted native backups, configuration drift, scheduled reboots, and optional HTTPS certificate automation. The package supports Shelly Gen1–Gen4 through the local Gen1 and Gen2+ HTTP APIs; it does not require the Shelly cloud or MQTT.
 
+## Safety and disclaimer
+
+This project performs administrative operations on real Shelly devices,
+including configuration changes, firmware maintenance, backups, reboots,
+and optional TLS certificate deployment.
+
+Although the project includes dry-run modes, capability checks, backup gates,
+DNS validation, sequential rollout, post-operation verification, and other
+safety mechanisms, administrative operations can still cause temporary device
+unavailability, configuration changes, loss of connectivity, or other
+unexpected effects.
+
+Before using write or fleet operations:
+
+- test changes on a non-critical device first;
+- keep a working recovery path available;
+- verify backups before relying on them;
+- review dry-run and capability results;
+- use sequential/canary rollout for critical environments;
+- do not expose private CA keys or device credentials to Node-RED flows,
+  logs, dashboards, or public repositories.
+
+The optional Easy-RSA/private-CA integration should only be enabled by users
+who understand their local PKI and certificate trust model.
+
+This software is provided without warranty. You are responsible for evaluating
+whether an operation is appropriate for your devices and environment.
+Use the software and its administrative functions at your own risk.
+
 ## What is new in 1.0.0
 
 - The FlowFuse Dashboard device **cards** now show an immediately visible HTTPS state: verified, not verified, unsupported, error, or unchecked.
