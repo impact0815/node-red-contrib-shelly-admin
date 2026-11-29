@@ -2,7 +2,7 @@
 
 ## Purpose
 
-0.7.1 is a patch release based on the complete 0.7.0 source. It fixes the config-node editor persistence defect that could export `tlsAutomationEnabled: false` and the default `pkiDnsSuffix: "home.arpa"` even after a user selected Easy-RSA automation and entered a custom suffix such as `schulte.local`.
+0.7.1 is a patch release based on the complete 0.7.0 source. It fixes the config-node editor persistence defect that could export `tlsAutomationEnabled: false` and the default `pkiDnsSuffix: "home.arpa"` even after a user selected Easy-RSA automation and entered a custom suffix such as `home.arpa`.
 
 ## Fixed
 
@@ -11,7 +11,7 @@
 - Prevented missing/unmounted editor inputs from overwriting already persisted values with migration defaults.
 - Verified save, JSON serialization/export and editor reload with:
   - `tlsAutomationEnabled: true`
-  - `pkiDnsSuffix: "schulte.local"`
+  - `pkiDnsSuffix: "home.arpa"`
 - Verified runtime normalization of all Easy-RSA fields, including broker socket, public CA path, DNS/IP SAN policy, validity, renewal window, upload chunk size and timeout/backup gates.
 
 ## Compatibility

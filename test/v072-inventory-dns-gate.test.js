@@ -11,10 +11,10 @@ const {
 
 function canary(overrides = {}) {
   return {
-    id: "shelly1pmminig3-34b7dac7defc",
-    name: "Shelly-1OG-Flur",
-    hostname: "shelly1pmminig3-34b7dac7defc",
-    ip: "192.168.4.26",
+    id: "shelly1pmminig3-aabbccddeeff",
+    name: "Shelly-Canary",
+    hostname: "shelly1pmminig3-aabbccddeeff",
+    ip: "192.0.2.26",
     generation: 3,
     reachable: true,
     model: "S3SW-001P8EU",
@@ -38,7 +38,7 @@ function planningService(resolveDns, overrides = {}) {
       async issueCertificate() { issues += 1; throw new Error("certificate issuance must not be reached"); }
     },
     resolveDns,
-    options: { enabled: true, dnsSuffix: "schulte.local", includeIpSan: true, requireFreshBackup: true }
+    options: { enabled: true, dnsSuffix: "home.arpa", includeIpSan: true, requireFreshBackup: true }
   });
   service.capability = async () => ({ supported: true, reason: null, requiredMethods: [], missingMethods: [], methods: [] });
   service.brokerHealth = async () => ({ ok: true, status: "ok" });
@@ -52,12 +52,12 @@ test("0.7.2 derives the Canary DNS SAN from the inventory name and keeps the cur
   const device = canary();
   const service = planningService(async () => [{ address: device.ip, family: 4 }]);
   const desired = service.desiredCertificate(device, { inventoryDevices: [device] });
-  assert.equal(desired.dnsName, "shelly-1og-flur.schulte.local");
-  assert.deepEqual(desired.dnsSans, ["shelly-1og-flur.schulte.local"]);
-  assert.deepEqual(desired.ipSans, ["192.168.4.26"]);
+  assert.equal(desired.dnsName, "shelly-canary.home.arpa");
+  assert.deepEqual(desired.dnsSans, ["shelly-canary.home.arpa"]);
+  assert.deepEqual(desired.ipSans, ["192.0.2.26"]);
   assert.equal(desired.dnsNameSource, "inventory-name");
   assert.equal(desired.dnsNameFallback, false);
-  assert.equal(device.id, "shelly1pmminig3-34b7dac7defc");
+  assert.equal(device.id, "shelly1pmminig3-aabbccddeeff");
 });
 
 test("inventory names are safely normalized to deterministic DNS labels", () => {
@@ -74,7 +74,7 @@ test("empty or unusable inventory names use the documented stable device-id fall
   const service = planningService(async () => []);
   for (const name of ["", "   ", "🔌💡"]) {
     const desired = service.desiredCertificate(canary({ name }), { inventoryDevices: [canary({ name })] });
-    assert.equal(desired.dnsName, "shelly-shelly1pmminig3-34b7dac7defc.schulte.local");
+    assert.equal(desired.dnsName, "shelly-shelly1pmminig3-aabbccddeeff.home.arpa");
     assert.equal(desired.dnsNameSource, "device-id-fallback");
     assert.equal(desired.dnsNameFallback, true);
     assert.match(desired.dnsNameFallbackReason, /^inventory-name-(?:empty|invalid)$/);
@@ -88,8 +88,8 @@ test("colliding normalized inventory names fall back to distinct stable device-i
   const service = planningService(async () => []);
   const firstDesired = service.desiredCertificate(first, { inventoryDevices });
   const secondDesired = service.desiredCertificate(second, { inventoryDevices });
-  assert.equal(firstDesired.dnsName, "shelly-shelly-aabbcc.schulte.local");
-  assert.equal(secondDesired.dnsName, "shelly-shelly-ddeeff.schulte.local");
+  assert.equal(firstDesired.dnsName, "shelly-shelly-aabbcc.home.arpa");
+  assert.equal(secondDesired.dnsName, "shelly-shelly-ddeeff.home.arpa");
   assert.notEqual(firstDesired.dnsName, secondDesired.dnsName);
   assert.equal(firstDesired.dnsNameFallbackReason, "inventory-name-collision");
   assert.deepEqual(firstDesired.collisionDeviceIds, ["shelly-ddeeff"]);
@@ -98,14 +98,14 @@ test("colliding normalized inventory names fall back to distinct stable device-i
 test("a matching DNS lookup makes the Canary plan eligible", async () => {
   const device = canary();
   const service = planningService(async (hostname) => {
-    assert.equal(hostname, "shelly-1og-flur.schulte.local");
-    return [{ address: "192.168.4.26", family: 4 }];
+    assert.equal(hostname, "shelly-canary.home.arpa");
+    return [{ address: "192.0.2.26", family: 4 }];
   });
   const plan = await service.plan(device, { inventoryDevices: [device] });
   assert.equal(plan.eligible, true);
   assert.deepEqual(plan.reasons, []);
-  assert.deepEqual(plan.dnsGate.resolvedAddresses, ["192.168.4.26"]);
-  assert.equal(plan.dnsGate.inventoryIp, "192.168.4.26");
+  assert.deepEqual(plan.dnsGate.resolvedAddresses, ["192.0.2.26"]);
+  assert.equal(plan.dnsGate.inventoryIp, "192.0.2.26");
   assert.equal(plan.dnsGate.matched, true);
   assert.equal(plan.dnsGate.status, "matched");
 });
@@ -130,14 +130,14 @@ test("an unresolved DNS SAN makes the plan ineligible and blocks deployment", as
 test("a DNS address that differs from the current inventory IP blocks deployment", async () => {
   const device = canary();
   let probes = 0;
-  const service = planningService(async () => [{ address: "192.168.4.99", family: 4 }], {
+  const service = planningService(async () => [{ address: "192.0.2.99", family: 4 }], {
     client: { async probe() { probes += 1; return device; } }
   });
   const plan = await service.plan(device, { inventoryDevices: [device] });
   assert.equal(plan.eligible, false);
   assert.equal(plan.dnsGate.status, "mismatch");
   assert.equal(plan.dnsGate.reason, "dns-inventory-ip-mismatch");
-  assert.deepEqual(plan.dnsGate.resolvedAddresses, ["192.168.4.99"]);
+  assert.deepEqual(plan.dnsGate.resolvedAddresses, ["192.0.2.99"]);
   await assert.rejects(service.deploy(device, { inventoryDevices: [device] }), { code: "ERR_TLS_DNS_GATE" });
   assert.equal(probes, 0);
   assert.equal(service.issueCount(), 0);
@@ -152,7 +152,7 @@ test("the technical Shelly device id is still used for pre-deployment identity v
   });
   await assert.rejects(
     service.deploy(device, { inventoryDevices: [device] }),
-    (error) => error.code === "ERR_DEVICE_IDENTITY" && /shelly1pmminig3-34b7dac7defc/.test(error.message)
+    (error) => error.code === "ERR_DEVICE_IDENTITY" && /shelly1pmminig3-aabbccddeeff/.test(error.message)
   );
   assert.equal(service.issueCount(), 0);
 });

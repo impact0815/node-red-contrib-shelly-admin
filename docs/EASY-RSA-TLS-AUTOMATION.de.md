@@ -184,19 +184,19 @@ Fehlende Socket-Berechtigung bedeutet meist: falsche GID, der Container wurde na
 Empfohlen:
 
 1. DHCP-Reservierung pro Shelly;
-2. lokaler DNS-A/AAAA-Eintrag, z. B. `shelly-1og-flur.schulte.local`;
+2. lokaler DNS-A/AAAA-Eintrag, z. B. `shelly-canary.home.arpa`;
 3. Zertifikat primär für diesen DNS-Namen;
 4. IP-SAN nur bei stabiler Adresse.
 
-Ab Version 0.7.2 wird der Standardname aus dem im Inventar gespeicherten Gerätenamen gebildet: trimmen, Unicode-Diakritika in ASCII überführen, Kleinbuchstaben verwenden, alle Nicht-Alphanumerika zu einzelnen Bindestrichen zusammenfassen und DNS-sicher auf höchstens 63 Zeichen begrenzen. Beispiel: `Shelly-1OG-Flur` wird zu `shelly-1og-flur`. Die technische Shelly-ID bleibt unverändert für Inventar, Auswahl und Identitätsprüfung.
+Ab Version 0.7.2 wird der Standardname aus dem im Inventar gespeicherten Gerätenamen gebildet: trimmen, Unicode-Diakritika in ASCII überführen, Kleinbuchstaben verwenden, alle Nicht-Alphanumerika zu einzelnen Bindestrichen zusammenfassen und DNS-sicher auf höchstens 63 Zeichen begrenzen. Beispiel: `Shelly-Canary` wird zu `shelly-canary`. Die technische Shelly-ID bleibt unverändert für Inventar, Auswahl und Identitätsprüfung.
 
 Leere oder nicht in ein ASCII-DNS-Label überführbare Namen sowie Kollisionen nach der Normalisierung verwenden stabil `shelly-<technische-device-id>`. Bei überlangen Labels wird ein deterministischer SHA-256-Kurzsuffix angefügt. Der TLS-Plan weist Quelle und Fallback-Grund aus.
 
 Vor Ausstellung:
 
 ```bash
-getent hosts shelly-1og-flur.schulte.local
-ping -c 1 shelly-1og-flur.schulte.local
+getent hosts shelly-canary.home.arpa
+ping -c 1 shelly-canary.home.arpa
 ```
 
 Der exakt verwendete Zugriffsname muss im SAN stehen. Moderne TLS-Clients akzeptieren einen bloßen CN nicht als Ersatz. `tls-plan` löst den erzeugten DNS-SAN selbst auf und ist nur geeignet, wenn mindestens eine Adresse aufgelöst wird und die aktuelle Inventory-IP darunter ist. `tls-deploy` wiederholt dieses Gate unmittelbar vor der Ausstellung und blockiert bei `dns-unresolved` oder `dns-inventory-ip-mismatch` vor Broker-Aufruf und Upload.

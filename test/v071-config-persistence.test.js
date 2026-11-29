@@ -116,7 +116,7 @@ test("0.7.1 saves, exports and reloads every Easy-RSA setting without changing I
     tlsAutomationEnabled: true,
     pkiSocketPath: "/run/shelly-pki/broker.sock",
     pkiCaPath: "/etc/shelly-pki/ca.crt",
-    pkiDnsSuffix: "schulte.local",
+    pkiDnsSuffix: "home.arpa",
     pkiIncludeIpSan: true,
     pkiValidDays: 400,
     pkiRenewBeforeDays: 45,
@@ -148,7 +148,7 @@ test("0.7.1 saves, exports and reloads every Easy-RSA setting without changing I
   reopened.helpers.applyNewConfigDefaults(reloaded);
   reopened.helpers.applyNumericDefaults(reloaded);
   assert.equal(editorValue(reopened.fields, "tlsAutomationEnabled", true), true);
-  assert.equal(editorValue(reopened.fields, "pkiDnsSuffix", false), "schulte.local");
+  assert.equal(editorValue(reopened.fields, "pkiDnsSuffix", false), "home.arpa");
   for (const [name, value] of Object.entries(expected)) {
     const actual = editorValue(reopened.fields, name, typeof value === "boolean");
     assert.equal(typeof value === "number" ? Number(actual) : actual, value, `${name}: reloaded editor value`);
@@ -156,7 +156,7 @@ test("0.7.1 saves, exports and reloads every Easy-RSA setting without changing I
 
   const runtime = normalizeConfig(migrateConfig(reloaded));
   assert.equal(runtime.tlsAutomation.enabled, true);
-  assert.equal(runtime.tlsAutomation.dnsSuffix, "schulte.local");
+  assert.equal(runtime.tlsAutomation.dnsSuffix, "home.arpa");
   assert.equal(runtime.tlsAutomation.socketPath, expected.pkiSocketPath);
   assert.equal(runtime.tlsAutomation.caPath, expected.pkiCaPath);
   assert.equal(runtime.tlsAutomation.includeIpSan, true);
@@ -171,10 +171,10 @@ test("0.7.1 saves, exports and reloads every Easy-RSA setting without changing I
 
 test("0.7.1 save helpers never overwrite persisted TLS values when an editor input is unavailable", () => {
   const { definition } = loadEditor([]);
-  const config = { ...configuredNode(), tlsAutomationEnabled: true, pkiDnsSuffix: "schulte.local" };
+  const config = { ...configuredNode(), tlsAutomationEnabled: true, pkiDnsSuffix: "home.arpa" };
   definition.oneditsave.call(config);
   assert.equal(config.tlsAutomationEnabled, true);
-  assert.equal(config.pkiDnsSuffix, "schulte.local");
+  assert.equal(config.pkiDnsSuffix, "home.arpa");
 });
 
 test("0.7.0 configurations retain their safe migration defaults and runtime compatibility", () => {

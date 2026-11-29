@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1
+
+- Removed environment-specific device names, DNS suffixes, device identifiers, and private-network examples that were unintentionally retained in historical documentation and regression fixtures.
+- Replaced those values with clearly synthetic hostnames, identifiers, and RFC 5737 documentation addresses while preserving the tested behavior.
+- Added a release-privacy regression test so the disclosed values cannot re-enter source or package artifacts unnoticed.
+- Added bilingual 1.0.1 release notes and updated installation, upgrade, release, and build documentation.
+- Expanded both READMEs with aligned English/German safety disclaimers covering configuration, firmware, backup/restore planning, reboot, TLS, fleet, Canary, dry-run, recovery, credential, and private-CA risks.
+- Kept the 1.0.0 runtime, node contracts, dashboard behavior, TLS safeguards, and optional private-CA architecture unchanged.
+
 ## 1.0.0
 
 - Promoted the tested 0.8.1 runtime and fail-closed TLS fleet behavior to the first stable release.
@@ -43,7 +52,7 @@
 
 ## 0.7.2
 
-- Derived the default certificate DNS SAN from the persisted inventory/device name instead of the technical Shelly device ID; `Shelly-1OG-Flur` now plans `shelly-1og-flur.schulte.local`.
+- Derived the default certificate DNS SAN from the persisted inventory/device name instead of the technical Shelly device ID; `Shelly-Canary` now plans `shelly-canary.home.arpa`.
 - Added deterministic DNS-safe normalization, collision detection and a documented stable `shelly-<device-id>` fallback for empty, unusable or colliding names.
 - Added a fail-closed DNS gate to TLS planning and deployment. The generated DNS SAN must resolve and one resolved address must equal the current inventory IP; the gate is repeated immediately before certificate issuance.
 - Retained the technical device ID for inventory keys, selection, broker request names and pre-/post-deployment device-identity verification.
@@ -54,7 +63,7 @@
 ## 0.7.1
 
 - Fixed the config-node editor so Easy-RSA/TLS controls are captured from their live inputs without reapplying migration defaults during save.
-- Preserved `tlsAutomationEnabled: true`, custom DNS suffixes such as `schulte.local`, and every other Easy-RSA setting through save, flow serialization/export and editor reload.
+- Preserved `tlsAutomationEnabled: true`, custom DNS suffixes such as `home.arpa`, and every other Easy-RSA setting through save, flow serialization/export and editor reload.
 - Added regression coverage for the existing config-node ID `fdf7289dd829149e`, its Discovery/Monitor/Maintenance references, runtime normalization and the 0.7.0 migration path.
 - Kept Discovery, Maintenance, Monitor, Dashboard, PKI broker and public-CA behavior unchanged.
 

@@ -6,19 +6,19 @@
 
 For the first Canary:
 
-- Inventory name: `Shelly-1OG-Flur`
-- Technical device ID: `shelly1pmminig3-34b7dac7defc`
-- DNS suffix: `schulte.local`
-- Current inventory IP: `192.168.4.26`
+- Inventory name: `Shelly-Canary`
+- Technical device ID: `shelly1pmminig3-aabbccddeeff`
+- DNS suffix: `home.arpa`
+- Current inventory IP: `192.0.2.26`
 
 The plan now produces exactly:
 
 ```text
-DNS:shelly-1og-flur.schulte.local
-IP:192.168.4.26
+DNS:shelly-canary.home.arpa
+IP:192.0.2.26
 ```
 
-It no longer derives the default hostname `shelly-shelly1pmminig3-34b7dac7defc.schulte.local` for this named device.
+It no longer derives the default hostname `shelly-shelly1pmminig3-aabbccddeeff.home.arpa` for this named device.
 
 ## Changed
 
@@ -47,14 +47,14 @@ Every `tls-plan` resolves the generated DNS SAN and compares all resolved addres
 
 ## Canary-first acceptance
 
-Before the first real deployment, run `tls-plan` only for exact device ID `shelly1pmminig3-34b7dac7defc` and verify:
+Before the first real deployment, run `tls-plan` only for exact device ID `shelly1pmminig3-aabbccddeeff` and verify:
 
 ```text
-DNS SAN:       shelly-1og-flur.schulte.local
-Resolved IP:   192.168.4.26
-Inventory IP:  192.168.4.26
+DNS SAN:       shelly-canary.home.arpa
+Resolved IP:   192.0.2.26
+Inventory IP:  192.0.2.26
 DNS gate:      matched
-IP SAN:        192.168.4.26
+IP SAN:        192.0.2.26
 Plan:          eligible
 ```
 

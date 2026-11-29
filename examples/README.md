@@ -26,7 +26,7 @@ Import path: **Menu → Import → select the JSON file → Import**. Open every
 | `05-notify-routing.json` | you want to route only `notify === true` observations | No |
 | `06-fleet-dashboard-flowfuse.json` | you want the older standalone fleet dashboard | Relay controls and maintenance buttons can change devices |
 | `07-safe-change-pipeline.json` | you need backup, restore preview, snapshots, and drift | Backup can reboot; restore remains preview-only |
-| `08-dashboard-safe-change-tls.json` | you want the 1.0.0 dashboard, Safe Change, and optional TLS workflow | Yes, but destructive paths require explicit gates |
+| `08-dashboard-safe-change-tls.json` | you want the 1.0.1 dashboard, Safe Change, and optional TLS workflow | Yes, but destructive paths require explicit gates |
 
 ## First successful run
 
@@ -62,7 +62,7 @@ Import `07-safe-change-pipeline.json` only after the read-only flow works:
 4. A real backup uses `dryRun:false` and `confirm:true`; it can reboot the device.
 5. Copy the returned `backup.id` into the restore-preview message. `restore-plan` never uploads an archive.
 
-## Dashboard 1.0.0 walkthrough
+## Dashboard 1.0.1 walkthrough
 
 ### Prerequisite
 

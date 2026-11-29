@@ -11,8 +11,8 @@ const {
 } = require("../lib/network");
 
 test("enumerates CIDR hosts without network and broadcast addresses", () => {
-  assert.deepEqual(enumerateCidr("192.168.4.0/30"), ["192.168.4.1", "192.168.4.2"]);
-  assert.deepEqual(enumerateCidr("192.168.4.5/32"), ["192.168.4.5"]);
+  assert.deepEqual(enumerateCidr("192.0.2.0/30"), ["192.0.2.1", "192.0.2.2"]);
+  assert.deepEqual(enumerateCidr("192.0.2.5/32"), ["192.0.2.5"]);
 });
 
 test("parses full and short ranges and deduplicates targets", () => {

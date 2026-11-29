@@ -83,9 +83,9 @@ test("display fallback order and sorting cover case-insensitive names, type tie-
   assert.equal(deviceDisplayIdentity({ id: "id", ip: "192.0.2.1" }).displayName, "id");
   assert.equal(deviceDisplayIdentity({ ip: "192.0.2.1" }).displayName, "192.0.2.1");
   const devices = [
-    { id: "c", name: "beta", type: "switch", ip: "192.168.4.10" },
-    { id: "a", name: "Alpha", type: "switch", ip: "192.168.4.9" },
-    { id: "b", name: "alpha 2", type: "sensor", ip: "192.168.4.100" }
+    { id: "c", name: "beta", type: "switch", ip: "192.0.2.10" },
+    { id: "a", name: "Alpha", type: "switch", ip: "192.0.2.9" },
+    { id: "b", name: "alpha 2", type: "sensor", ip: "192.0.2.100" }
   ];
   assert.deepEqual(sortDevices(devices, "name").map((item) => item.id), ["a", "b", "c"]);
   assert.deepEqual(sortDevices(devices, "ip").map((item) => item.id), ["a", "c", "b"]);
@@ -123,8 +123,8 @@ test("all device editors persist sort selection and implement numeric IP orderin
     helper.sortStorage(key, "ip");
     assert.equal(helper.sortStorage(key), "ip");
     assert.deepEqual(Array.from(helper.sortDevices([
-      { id: "ten", ip: "192.168.4.10" },
-      { id: "nine", ip: "192.168.4.9" }
+      { id: "ten", ip: "192.0.2.10" },
+      { id: "nine", ip: "192.0.2.9" }
     ], "ip"), (item) => item.id), ["nine", "ten"]);
   }
 });

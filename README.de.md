@@ -35,13 +35,12 @@ Geräte und die eigene Umgebung geeignet ist.
 Die Nutzung der Software und insbesondere ihrer administrativen Funktionen
 erfolgt auf eigene Gefahr.
 
-## Neu in 1.0.0
+## Neu in 1.0.1
 
-- Die Gerätekacheln des FlowFuse Dashboards zeigen den HTTPS-Zustand direkt: verifiziert, nicht verifiziert, nicht unterstützt, Fehler oder ungeprüft.
-- Die Übersichtskachel fasst verifizierte, nicht unterstützte, prüfbedürftige und noch ungeprüfte Geräte zusammen.
-- TLS-Flottenoperationen behalten die Sicherheitslogik aus 0.8.1: nachweisbasierte Capability-Prüfung, strikt sequenzielle Verarbeitung, explizite Geräteergebnisse und Fortsetzung mit `failFast:false`.
-- Installation und Beispiele sind für Erstanwender neu strukturiert.
-- Eine eigene CA ist jetzt klar als **optionale erweiterte Einrichtung** getrennt und auf Englisch und Deutsch dokumentiert.
+- In 1.0.0 unbeabsichtigt enthaltene umgebungsspezifische Beispiel- und Testkennungen wurden entfernt.
+- Die Werte wurden durch synthetische Namen, Geräte-IDs, `home.arpa`-Hostnamen und RFC-5737-Dokumentationsadressen ersetzt.
+- Ein Regressionstest verhindert, dass die bekannten offengelegten Werte erneut in Quellen oder Release-Artefakte gelangen.
+- Laufzeitverhalten, Node-Verträge, Dashboard-HTTPS-Zustände, Sicherheitsschranken und die optionale Private-CA-Integration bleiben gegenüber 1.0.0 unverändert.
 
 ## Schnellstart für Erstanwender
 
@@ -68,14 +67,14 @@ Veröffentlichtes Paket:
 
 ```bash
 cd ~/.node-red
-npm install @impact0815/node-red-contrib-shelly-admin@1.0.0
+npm install @impact0815/node-red-contrib-shelly-admin@1.0.1
 ```
 
 Mitgeliefertes Release-Archiv:
 
 ```bash
 cd ~/.node-red
-npm install /pfad/zu/impact0815-node-red-contrib-shelly-admin-1.0.0.tgz
+npm install /pfad/zu/impact0815-node-red-contrib-shelly-admin-1.0.1.tgz
 ```
 
 Danach Node-RED neu starten.
@@ -158,10 +157,10 @@ Für Zertifikate aus einer eigenen Easy-RSA-CA:
 
 Der private CA-Schlüssel bleibt auf dem Host. PKI, Docker-Socket und CA-Key dürfen nicht in Node-RED eingebunden werden. Node-RED spricht über einen Unix-Socket mit dem mitgelieferten allow-list-basierten Broker und erhält nur das kurzzeitig benötigte Zertifikatsmaterial für eine bestätigte Operation.
 
-## Upgrade von 0.8.x
+## Upgrade von 0.8.x oder 1.0.0
 
 1. Node-RED-Benutzerverzeichnis oder Docker-`/data` sichern.
-2. `1.0.0` installieren und Node-RED neu starten.
+2. `1.0.1` installieren und Node-RED neu starten.
 3. Die vorhandene `shelly-admin-config`-Node und ihre Referenzen behalten; nicht neu anlegen oder verdrahten.
 4. Bei Dashboard-Nutzung die neue `examples/08-dashboard-safe-change-tls.json` importieren. Ein npm-Update kann einen bereits importierten Flow nicht verändern.
 5. Vollscan, einmaliges Monitoring, lesende Firmwareprüfung und lesenden TLS-Flottencheck ausführen.
@@ -218,14 +217,31 @@ Zuerst nur einen Flow importieren, nicht alle gleichzeitig:
 
 Voraussetzungen, Verkabelung, sichere Erstläufe und erwartete Ausgaben stehen in [examples/README.de.md](examples/README.de.md).
 
-## Sicherheit und Grenzen
+## Sicherheit und Haftungshinweis
 
-> **Nutzung auf eigene Gefahr – keine Gewährleistung.** Dies ist ein inoffizielles Community-Projekt ohne Verbindung zu oder Unterstützung durch Shelly/Allterco.
+Dieses Projekt führt administrative Vorgänge auf realen Shelly-Geräten aus. Dazu gehören Konfigurationsänderungen, Firmware-Wartung, das Erstellen von Backups und die Restore-Planung, Neustarts, das optionale Deployment von TLS-Zertifikaten sowie geräteübergreifende Flottenoperationen. Eine Restore-Ausführung ist nicht implementiert; die aktuelle Restore-Funktion ist ausschließlich eine Vorschau.
+
+Obwohl das Projekt Schutzmechanismen wie Dry-Run, Capability-Prüfungen, Bestätigungs- und Backup-Gates, DNS-Prüfung, sequenzielle Rollouts und Validierungen nach einem Vorgang enthält, können administrative Aktionen dennoch zu vorübergehender Nichterreichbarkeit, Konfigurationsänderungen, fehlgeschlagenen Updates, Verbindungsverlusten, unvollständiger Wiederherstellung oder anderen unerwarteten Auswirkungen führen.
+
+Vor schreibenden oder flottenweiten Aktionen:
+
+- Dry-Run-, Capability-, DNS- und Zielauswahl-Ergebnisse prüfen;
+- Änderungen zuerst an genau einem unkritischen, physisch erreichbaren Canary-Gerät testen;
+- ein aktuelles Backup erstellen und dessen Verwendbarkeit prüfen;
+- einen getesteten Recovery-Pfad und lokalen Zugriff bereithalten;
+- sequenziell ausrollen und bei unvollständigem Prüfnachweis stoppen; und
+- private CA-Schlüssel und Geräte-Zugangsdaten niemals in Node-RED-Flows, Nachrichten, Logs, Dashboards, Screenshots, Support-Pakete oder öffentliche Repositories übernehmen.
+
+Die Easy-RSA-/Private-CA-Integration ist **optional**, standardmäßig deaktiviert und nur für Anwender vorgesehen, die ihr lokales PKI-, Zertifikatsvertrauens-, Schlüsselschutz-, DNS- und Geräte-Recovery-Modell verstehen. Der private CA-Schlüssel muss außerhalb von Node-RED bleiben.
+
+Die Software wird ohne Gewährleistung bereitgestellt. Der Anwender ist dafür verantwortlich zu entscheiden, ob eine Aktion für die jeweiligen Geräte und die eigene Umgebung geeignet ist. **Die Nutzung der Software und insbesondere ihrer administrativen Funktionen erfolgt auf eigene Gefahr.** Dies ist ein inoffizielles Community-Projekt ohne Verbindung zu oder Unterstützung durch Shelly/Allterco.
+
+Weitere Grenzen:
 
 - Trendbeobachtungen sind keine garantierten Ausfallvorhersagen.
 - Das Projekt ersetzt weder Herstellerschutz, Rauchmelder, fachgerechte Elektroinstallation und Prüfung noch beaufsichtigte Wartung.
 - Automatische Temperaturabschaltung bleibt aus, solange sie nicht durch Richtlinienmodus und exakte Gerätepolicy aktiviert wird. Ausgänge werden niemals automatisch wieder eingeschaltet.
-- Restore bleibt eine Vorschau; Konfigurations-Restore ist kein Firmware-Rollback.
+- Konfigurations-Restore bleibt eine Vorschau und ist kein Firmware-Rollback.
 - Hardware- und Firmwarefähigkeiten unterscheiden sich. Fehlende Nachweise führen zu einem sicheren Abbruch.
 
 ## Dokumentationsübersicht
@@ -234,7 +250,7 @@ Voraussetzungen, Verkabelung, sichere Erstläufe und erwartete Ausgaben stehen i
 - [Message API – Deutsch](docs/MESSAGE-API.de.md) · [English](docs/MESSAGE-API.md)
 - [Optionale eigene CA](docs/OPTIONAL-CUSTOM-CA.de.md) · [English](docs/OPTIONAL-CUSTOM-CA.md)
 - [Release-Ablauf](RELEASE.md)
-- [Release Notes 1.0.0](RELEASE-NOTES-1.0.0.md)
+- [Release Notes 1.0.1](RELEASE-NOTES-1.0.1.de.md) · [English](RELEASE-NOTES-1.0.1.md)
 - [Changelog](CHANGELOG.md)
 - [Sicherheitsrichtlinie](SECURITY.md)
 

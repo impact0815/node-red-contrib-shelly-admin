@@ -4,42 +4,12 @@
 
 Safety-first, local Shelly fleet administration for Node-RED: discovery, inventory, monitoring, guarded firmware maintenance, encrypted native backups, configuration drift, scheduled reboots, and optional HTTPS certificate automation. The package supports Shelly Gen1–Gen4 through the local Gen1 and Gen2+ HTTP APIs; it does not require the Shelly cloud or MQTT.
 
-## Safety and disclaimer
+## What is new in 1.0.1
 
-This project performs administrative operations on real Shelly devices,
-including configuration changes, firmware maintenance, backups, reboots,
-and optional TLS certificate deployment.
-
-Although the project includes dry-run modes, capability checks, backup gates,
-DNS validation, sequential rollout, post-operation verification, and other
-safety mechanisms, administrative operations can still cause temporary device
-unavailability, configuration changes, loss of connectivity, or other
-unexpected effects.
-
-Before using write or fleet operations:
-
-- test changes on a non-critical device first;
-- keep a working recovery path available;
-- verify backups before relying on them;
-- review dry-run and capability results;
-- use sequential/canary rollout for critical environments;
-- do not expose private CA keys or device credentials to Node-RED flows,
-  logs, dashboards, or public repositories.
-
-The optional Easy-RSA/private-CA integration should only be enabled by users
-who understand their local PKI and certificate trust model.
-
-This software is provided without warranty. You are responsible for evaluating
-whether an operation is appropriate for your devices and environment.
-Use the software and its administrative functions at your own risk.
-
-## What is new in 1.0.0
-
-- The FlowFuse Dashboard device **cards** now show an immediately visible HTTPS state: verified, not verified, unsupported, error, or unchecked.
-- The overview tile summarizes verified HTTPS devices, unsupported devices, devices that need attention, and devices not checked yet.
-- TLS fleet operations retain the 0.8.1 safety behavior: evidence-based capability checks, strict sequential execution, explicit per-device outcomes, and continuation with `failFast:false`.
-- Installation and examples have been reorganized for first-time users.
-- Using your own CA is now clearly separated as an **optional advanced setup**, with English and German guides.
+- Removed environment-specific example and test identifiers that were unintentionally included in 1.0.0.
+- Replaced them with synthetic names, device IDs, `home.arpa` hostnames, and RFC 5737 documentation addresses.
+- Added a regression check that blocks the known disclosed values from returning to source or release artifacts.
+- Runtime behavior, node contracts, Dashboard HTTPS states, safety gates, and the optional private-CA workflow are unchanged from 1.0.0.
 
 ## Quick start for first-time users
 
@@ -66,14 +36,14 @@ Published package:
 
 ```bash
 cd ~/.node-red
-npm install @impact0815/node-red-contrib-shelly-admin@1.0.0
+npm install @impact0815/node-red-contrib-shelly-admin@1.0.1
 ```
 
 Supplied release archive:
 
 ```bash
 cd ~/.node-red
-npm install /path/to/impact0815-node-red-contrib-shelly-admin-1.0.0.tgz
+npm install /path/to/impact0815-node-red-contrib-shelly-admin-1.0.1.tgz
 ```
 
 Restart Node-RED after installation.
@@ -156,10 +126,10 @@ If you want certificates issued by your own Easy-RSA CA, follow:
 
 The CA private key must remain on the host. Do not mount the PKI, Docker socket, or CA key into Node-RED. Node-RED communicates with the supplied allow-listed broker over a Unix socket and receives only the short-lived device certificate material needed for a confirmed operation.
 
-## Upgrade from 0.8.x
+## Upgrade from 0.8.x or 1.0.0
 
 1. Back up the Node-RED user directory or Docker `/data` volume.
-2. Install `1.0.0` and restart Node-RED.
+2. Install `1.0.1` and restart Node-RED.
 3. Keep the existing `shelly-admin-config` node and its references; do not recreate or rewire it.
 4. Import the new `examples/08-dashboard-safe-change-tls.json` if you use the Dashboard. An npm package update cannot modify a flow that was already imported.
 5. Run a full scan, monitor once, a read-only firmware check, and the read-only TLS fleet check.
@@ -216,14 +186,31 @@ Start with one flow, not all flows at once:
 
 See [examples/README.md](examples/README.md) for prerequisites, wiring, safe first runs, and expected output.
 
-## Safety and limitations
+## Safety and disclaimer
 
-> **Use at your own risk — no warranty.** This is an unofficial community project and is not affiliated with or supported by Shelly/Allterco.
+This project performs administrative operations on real Shelly devices, including configuration changes, firmware maintenance, backup creation and restore planning, reboots, optional TLS certificate deployment, and multi-device fleet operations. Restore execution is not implemented; the current restore feature is preview-only.
+
+Although the project includes dry-run modes, capability checks, confirmation and backup gates, DNS validation, sequential rollout, post-operation verification, and other safeguards, administrative operations can still cause temporary device unavailability, configuration changes, failed updates, loss of connectivity, incomplete recovery, or other unexpected effects.
+
+Before using write or fleet operations:
+
+- review the dry-run, capability, DNS, and target-selection results;
+- test changes on one non-critical, physically recoverable Canary device first;
+- create and verify a current backup before relying on it;
+- keep a tested recovery path and local access available;
+- use sequential rollout and stop when verification evidence is incomplete; and
+- keep private CA keys and device credentials out of Node-RED flows, messages, logs, dashboards, screenshots, support bundles, and public repositories.
+
+The Easy-RSA/private-CA integration is **optional**, disabled by default, and intended only for users who understand their local PKI, certificate trust model, key protection, DNS, and device recovery process. The CA private key must remain outside Node-RED.
+
+This software is provided without warranty. You are responsible for deciding whether an operation is appropriate for your devices and environment. **Use the software and its administrative functions at your own risk.** This is an unofficial community project and is not affiliated with or supported by Shelly/Allterco.
+
+Additional limits:
 
 - Trend observations are not guaranteed failure predictions.
 - The project does not replace manufacturer protection, smoke alarms, professional electrical work, inspection, or supervised maintenance.
 - Automatic temperature shutdown remains off unless both explicit policy-action mode and an exact device policy enable it. Outputs are never automatically re-enabled.
-- Restore remains preview-only; configuration restore is not firmware rollback.
+- Configuration restore remains preview-only and is not firmware rollback.
 - Hardware and firmware capabilities vary. The software fails closed when required methods are not proven.
 
 ## Documentation map
@@ -232,7 +219,7 @@ See [examples/README.md](examples/README.md) for prerequisites, wiring, safe fir
 - [Message API](docs/MESSAGE-API.md) · [Deutsch](docs/MESSAGE-API.de.md)
 - [Optional custom CA](docs/OPTIONAL-CUSTOM-CA.md) · [Deutsch](docs/OPTIONAL-CUSTOM-CA.de.md)
 - [Release operations](RELEASE.md)
-- [Release notes 1.0.0](RELEASE-NOTES-1.0.0.md)
+- [Release notes 1.0.1](RELEASE-NOTES-1.0.1.md) · [Deutsch](RELEASE-NOTES-1.0.1.de.md)
 - [Changelog](CHANGELOG.md)
 - [Security policy](SECURITY.md)
 

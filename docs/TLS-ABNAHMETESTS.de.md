@@ -294,15 +294,15 @@ Zwei gültige Issue-Requests gleichzeitig in einer Test-PKI.
 
 **PASS:** Identität und Methoden geprüft; keine neue Issued-Datei und kein Geräte-Reboot.
 
-Für den Canary mit Inventory-Name `Shelly-1OG-Flur`, Device-ID `shelly1pmminig3-34b7dac7defc`, DNS-Suffix `schulte.local` und Inventory-IP `192.168.4.26` muss der Node-RED-TLS-Plan zusätzlich exakt ausgeben:
+Für den Canary mit Inventory-Name `Shelly-Canary`, Device-ID `shelly1pmminig3-aabbccddeeff`, DNS-Suffix `home.arpa` und Inventory-IP `192.0.2.26` muss der Node-RED-TLS-Plan zusätzlich exakt ausgeben:
 
 ```text
-DNS:shelly-1og-flur.schulte.local
-IP:192.168.4.26
+DNS:shelly-canary.home.arpa
+IP:192.0.2.26
 DNS-Gate: matched
 ```
 
-Der technische Name `shelly-shelly1pmminig3-34b7dac7defc.schulte.local` ist für diesen benannten Canary kein PASS-Ergebnis.
+Der technische Name `shelly-shelly1pmminig3-aabbccddeeff.home.arpa` ist für diesen benannten Canary kein PASS-Ergebnis.
 
 ### G2. Falsche Identität
 
@@ -334,7 +334,7 @@ Mit falscher CA auf HTTPS zugreifen.
 
 1. Den A/AAAA-Eintrag temporär entfernen: Plan muss mit `dns-unresolved` ungeeignet sein.
 2. Den Namen temporär auf eine andere Adresse zeigen lassen: Plan muss mit `dns-inventory-ip-mismatch` ungeeignet sein.
-3. `shelly-1og-flur.schulte.local` wieder auf `192.168.4.26` setzen: Plan muss `matched` melden.
+3. `shelly-canary.home.arpa` wieder auf `192.0.2.26` setzen: Plan muss `matched` melden.
 
 **PASS:** In beiden Negativfällen werden Broker-Ausstellung und Geräte-Upload nicht gestartet. Erst der Match-Fall darf am einzelnen Canary fortgesetzt werden.
 

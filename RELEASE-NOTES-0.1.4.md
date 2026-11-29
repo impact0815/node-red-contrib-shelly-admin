@@ -1,6 +1,6 @@
 # @impact0815/node-red-contrib-shelly-admin 0.1.4
 
-Version 0.1.4 incorporates the latest 24-device practical-test finding: a 250 ms timeout on device `10521c06e4ab` left the firmware check at `1/24`. The firmware runner now isolates each device failure and completes the remaining work.
+Version 0.1.4 incorporates the latest 24-device practical-test finding: a 250 ms timeout on device `112233445566` left the firmware check at `1/24`. The firmware runner now isolates each device failure and completes the remaining work.
 
 ## Highlights
 

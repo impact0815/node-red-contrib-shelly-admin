@@ -6,10 +6,10 @@
 
 The Canary evidence retained by this fix is:
 
-- device: `Shelly-1OG-Flur`;
-- technical device ID: `shelly1pmminig3-34b7dac7defc`;
-- DNS SAN: `shelly-1og-flur.schulte.local`;
-- IP SAN: `192.168.4.26`;
+- device: `Shelly-Canary`;
+- technical device ID: `shelly1pmminig3-aabbccddeeff`;
+- DNS SAN: `shelly-canary.home.arpa`;
+- IP SAN: `192.0.2.26`;
 - issuing CA: `SchultesHomeCA`;
 - certificate/key public-key SHA-256: `29362c4a9dd3ac9e3bcae2c1c4aff1c6bec8fdd26eeacd1527b1a6ad284f7cf8`;
 - private-key format: unencrypted PKCS#8;
@@ -36,7 +36,7 @@ A deployment succeeds only when the rebooted device passes all of these checks:
 
 1. the TLS chain is trusted by the configured public CA;
 2. the DNS SAN matches the planned inventory-derived hostname;
-3. every requested IP SAN, including `192.168.4.26` for the Canary, is present;
+3. every requested IP SAN, including `192.0.2.26` for the Canary, is present;
 4. the served SHA-256 fingerprint matches the issued certificate; and
 5. `Shelly.GetDeviceInfo` over verified HTTPS returns the expected technical device ID.
 

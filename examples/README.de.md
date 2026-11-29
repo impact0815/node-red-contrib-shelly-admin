@@ -26,7 +26,7 @@ Importpfad: **Menü → Importieren → JSON-Datei auswählen → Importieren**.
 | `05-notify-routing.json` | nur Observations mit `notify === true` weitergeleitet werden sollen | Nein |
 | `06-fleet-dashboard-flowfuse.json` | das ältere eigenständige Flotten-Dashboard benötigt wird | Schalt-/Wartungsaktionen können Geräte ändern |
 | `07-safe-change-pipeline.json` | Backup, Restore-Vorschau, Snapshots und Drift benötigt werden | Backup kann rebooten; Restore bleibt Vorschau |
-| `08-dashboard-safe-change-tls.json` | Dashboard 1.0.0, Safe Change und optionaler TLS-Ablauf gewünscht sind | Ja, aber reale Pfade verlangen ausdrückliche Schranken |
+| `08-dashboard-safe-change-tls.json` | Dashboard 1.0.1, Safe Change und optionaler TLS-Ablauf gewünscht sind | Ja, aber reale Pfade verlangen ausdrückliche Schranken |
 
 ## Erster erfolgreicher Lauf
 
@@ -62,7 +62,7 @@ Mitgelieferte Debug-Nodes öffnen beziehungsweise verbinden. Authentifizierungs-
 4. Echtes Backup nutzt `dryRun:false` und `confirm:true`; es kann das Gerät neu starten.
 5. Zurückgegebene `backup.id` in die Restore-Vorschau kopieren. `restore-plan` lädt kein Archiv hoch.
 
-## Dashboard-1.0.0-Anleitung
+## Dashboard-1.0.1-Anleitung
 
 ### Voraussetzung
 
