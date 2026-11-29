@@ -3,6 +3,37 @@
 [English (Standard)](README.md) · **Deutsch**
 
 Sicherheitsorientierte, lokale Shelly-Flottenverwaltung für Node-RED: Discovery, Inventar, Monitoring, abgesicherte Firmwarewartung, verschlüsselte native Backups, Konfigurationsdrift, geplante Neustarts und optionale HTTPS-Zertifikatsautomation. Das Paket unterstützt Shelly Gen1–Gen4 über die lokalen Gen1- und Gen2+-HTTP-APIs; Shelly Cloud und MQTT sind nicht erforderlich.
+## Sicherheit und Haftungshinweis
+
+Dieses Projekt führt administrative Vorgänge auf realen Shelly-Geräten aus.
+Dazu gehören unter anderem Konfigurationsänderungen, Firmware-Wartung,
+Backups, Neustarts und optional das Deployment von TLS-Zertifikaten.
+
+Obwohl das Projekt Schutzmechanismen wie Dry-Run, Capability-Prüfungen,
+Backup-Gates, DNS-Prüfung, sequenzielle Rollouts und Validierungen nach
+einem Vorgang enthält, können administrative Aktionen dennoch zu einer
+vorübergehenden Nichterreichbarkeit, Konfigurationsänderungen,
+Verbindungsverlusten oder anderen unerwarteten Auswirkungen führen.
+
+Vor schreibenden oder flottenweiten Aktionen:
+
+- Änderungen zuerst an einem unkritischen Gerät testen;
+- einen funktionierenden Recovery-Zugriff beibehalten;
+- Backups prüfen, bevor man sich darauf verlässt;
+- Dry-Run- und Capability-Ergebnisse kontrollieren;
+- bei kritischen Umgebungen Canary- und sequenzielle Rollouts verwenden;
+- private CA-Schlüssel und Geräte-Zugangsdaten niemals in Node-RED-Flows,
+  Logs, Dashboards oder öffentliche Repositories übernehmen.
+
+Die optionale Easy-RSA-/Private-CA-Integration sollte nur verwendet werden,
+wenn das lokale PKI- und Vertrauensmodell verstanden wird.
+
+Die Software wird ohne Gewährleistung bereitgestellt. Der Anwender ist dafür
+verantwortlich zu prüfen, ob eine administrative Aktion für die jeweiligen
+Geräte und die eigene Umgebung geeignet ist.
+
+Die Nutzung der Software und insbesondere ihrer administrativen Funktionen
+erfolgt auf eigene Gefahr.
 
 ## Neu in 1.0.0
 
