@@ -1,0 +1,32 @@
+# Merge this file with the existing Compose file, for example:
+#   docker compose -f docker-compose.yml -f examples/docker-compose.easyrsa.yml config
+#   docker compose -f docker-compose.yml -f examples/docker-compose.easyrsa.yml up -d
+#
+# Adapt the service name if the existing service is not named "node-red".
+# Set SHELLY_PKI_CLIENT_GID in .env to the numeric GID printed by:
+#   getent group shelly-pki-client | cut -d: -f3
+
+services:
+  node-red:
+    group_add:
+      - "${SHELLY_PKI_CLIENT_GID:?Set SHELLY_PKI_CLIENT_GID in .env}"
+    environment:
+      SHELLY_PKI_SOCKET: /run/shelly-pki/broker.sock
+      SHELLY_PKI_CA_FILE: /etc/shelly-pki/ca.crt
+      SHELLY_PKI_PROFILE: shelly-https-server
+      SHELLY_TLS_DEFAULT_VALID_DAYS: "365"
+      SHELLY_TLS_RENEW_BEFORE_DAYS: "30"
+      SHELLY_TLS_MAX_PARALLEL: "1"
+    volumes:
+      # The broker owns the socket. Node-RED can connect but cannot access the PKI.
+      - type: bind
+        source: /run/shelly-pki
+        target: /run/shelly-pki
+        read_only: true
+      # Public CA certificate only. Never mount the Easy-RSA PKI or private CA key.
+      - type: bind
+        source: /etc/shelly-pki/ca.crt
+        target: /etc/shelly-pki/ca.crt
+        read_only: true
+    security_opt:
+      - no-new-privileges:true

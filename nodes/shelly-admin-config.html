@@ -21,6 +21,19 @@
       });
     }
 
+    // Existing 0.5.x config nodes do not contain fields introduced in 0.6.x.
+    // Node-RED validates referenced config nodes before their editor is opened, so
+    // strict numeric validators would make an otherwise valid legacy reference
+    // appear as "Invalid properties: admin". Missing values are safe here because
+    // the runtime migration applies the documented defaults; malformed values are
+    // still rejected.
+    function optionalNumber() {
+      var number = RED.validators.number();
+      return function (value) {
+        return value === undefined || value === null || String(value).trim() === "" || number(value);
+      };
+    }
+
     var numericDefaults = {
       minimumAutoPrefix: 24,
       maxAddresses: 4096,
@@ -54,16 +67,83 @@
       temperatureCriticalC: 85,
       temperatureHysteresisC: 5,
       temperatureConsecutive: 3,
-      temperatureCooldownMinutes: 15
+      temperatureCooldownMinutes: 15,
+      pkiValidDays: 365,
+      pkiRenewBeforeDays: 30,
+      pkiChunkSize: 3000,
+      pkiRebootTimeoutSeconds: 120,
+      pkiHandshakeTimeoutSeconds: 5,
+      pkiBrokerTimeoutSeconds: 15
     };
 
-    function applyNumericDefaults(node, persist) {
+    var newConfigDefaults = {
+      protocol: "http",
+      tlsRejectUnauthorized: true,
+      tlsFingerprint256: "",
+      deviceCredentials: "{}",
+      desiredState: "{}",
+      backupDirectory: "",
+      tlsAutomationEnabled: false,
+      pkiSocketPath: "/run/shelly-pki/broker.sock",
+      pkiCaPath: "/etc/shelly-pki/ca.crt",
+      pkiDnsSuffix: "home.arpa",
+      pkiIncludeIpSan: true,
+      pkiRequireFreshBackup: true,
+      configurationSnapshotsEnabled: true
+    };
+
+    var tlsConfigFields = [
+      "tlsAutomationEnabled",
+      "pkiSocketPath",
+      "pkiCaPath",
+      "pkiDnsSuffix",
+      "pkiIncludeIpSan",
+      "pkiValidDays",
+      "pkiRenewBeforeDays",
+      "pkiChunkSize",
+      "pkiRebootTimeoutSeconds",
+      "pkiHandshakeTimeoutSeconds",
+      "pkiBrokerTimeoutSeconds",
+      "pkiRequireFreshBackup"
+    ];
+
+    function applyNewConfigDefaults(node) {
+      Object.keys(newConfigDefaults).forEach(function (name) {
+        var input = $("#node-config-input-" + name);
+        var value = node[name];
+        if (value === undefined || value === null) value = newConfigDefaults[name];
+        if (typeof newConfigDefaults[name] === "boolean") input.prop("checked", value !== false && value !== "false");
+        else input.val(value);
+      });
+    }
+
+    function persistNewConfigValues(node) {
+      Object.keys(newConfigDefaults).forEach(function (name) {
+        var input = $("#node-config-input-" + name);
+        // Node-RED normally keeps the edit template mounted while oneditsave is
+        // called. Do not replace an already captured value with a default when a
+        // host/editor variant has removed or not mounted an input, however.
+        if (!input.length) return;
+        node[name] = typeof newConfigDefaults[name] === "boolean" ? Boolean(input.prop("checked")) : input.val();
+      });
+    }
+
+    function applyNumericDefaults(node) {
       Object.keys(numericDefaults).forEach(function (name) {
         var input = $("#node-config-input-" + name);
         var value = node[name];
         if (value === undefined || value === null || String(value).trim() === "") value = numericDefaults[name];
         input.val(value);
-        if (persist) node[name] = Number(input.val());
+      });
+    }
+
+    function persistNumericValues(node) {
+      Object.keys(numericDefaults).forEach(function (name) {
+        var input = $("#node-config-input-" + name);
+        if (!input.length) return;
+        var value = input.val();
+        if (value === undefined || value === null || String(value).trim() === "") return;
+        node[name] = Number(value);
       });
     }
 
@@ -394,19 +474,19 @@
         name: { value: "" },
         targets: { value: "" },
         autoSubnets: { value: true },
-        minimumAutoPrefix: { value: 24, validate: RED.validators.number() },
-        maxAddresses: { value: 4096, validate: RED.validators.number() },
-        discoveryConcurrency: { value: 32, validate: RED.validators.number() },
-        monitorConcurrency: { value: 16, validate: RED.validators.number() },
-        timeoutMs: { value: 2500, validate: RED.validators.number() },
-        firmwareCheckTimeoutMs: { value: 2500, validate: RED.validators.number() },
+        minimumAutoPrefix: { value: 24, validate: optionalNumber() },
+        maxAddresses: { value: 4096, validate: optionalNumber() },
+        discoveryConcurrency: { value: 32, validate: optionalNumber() },
+        monitorConcurrency: { value: 16, validate: optionalNumber() },
+        timeoutMs: { value: 2500, validate: optionalNumber() },
+        firmwareCheckTimeoutMs: { value: 2500, validate: optionalNumber() },
         firmwarePolicy: { value: "stable" },
         showBetaFirmwareNotices: { value: false },
         monitoringEnabled: { value: true },
-        pollIntervalSeconds: { value: 60, validate: RED.validators.number() },
+        pollIntervalSeconds: { value: 60, validate: optionalNumber() },
         offlineDetectionEnabled: { value: true },
-        offlineFailureThreshold: { value: 3, validate: RED.validators.number() },
-        recoveryMinOfflineMinutes: { value: 5, validate: RED.validators.number() },
+        offlineFailureThreshold: { value: 3, validate: optionalNumber() },
+        recoveryMinOfflineMinutes: { value: 5, validate: optionalNumber() },
         notifyOffline: { value: true },
         notifyRecovery: { value: true },
         notifyFirmware: { value: true },
@@ -417,30 +497,55 @@
         deviceClassSettings: { value: "{}" },
         deviceSettings: { value: "{}" },
         scheduledRebootEnabled: { value: false },
-        scheduledRebootIntervalDays: { value: 7, validate: RED.validators.number() },
+        scheduledRebootIntervalDays: { value: 7, validate: optionalNumber() },
         scheduledRebootMode: { value: "maintenance-window" },
         scheduledRebootTime: { value: "03:00" },
-        maintenanceDeviceTimeoutSeconds: { value: 15, validate: RED.validators.number() },
-        maintenanceRunTimeoutSeconds: { value: 900, validate: RED.validators.number() },
-        fullScanIntervalHours: { value: 168, validate: RED.validators.number() },
+        maintenanceDeviceTimeoutSeconds: { value: 15, validate: optionalNumber() },
+        maintenanceRunTimeoutSeconds: { value: 900, validate: optionalNumber() },
+        fullScanIntervalHours: { value: 168, validate: optionalNumber() },
         contextStore: { value: "" },
-        rawRetentionHours: { value: 48, validate: RED.validators.number() },
-        aggregateRetentionDays: { value: 90, validate: RED.validators.number() },
-        bucketMinutes: { value: 60, validate: RED.validators.number() },
-        maxRawSamplesPerDevice: { value: 10000, validate: RED.validators.number() },
-        maxBucketsPerDevice: { value: 10000, validate: RED.validators.number() },
-        maxBytesPerDevice: { value: 1048576, validate: RED.validators.number() },
+        protocol: { value: "http" },
+        tlsRejectUnauthorized: { value: true },
+        tlsFingerprint256: { value: "" },
+        deviceCredentials: { value: "{}" },
+        desiredState: { value: "{}" },
+        backupDirectory: { value: "" },
+        backupRetentionCount: { value: 10, validate: optionalNumber() },
+        backupRetentionDays: { value: 90, validate: optionalNumber() },
+        backupFreshnessDays: { value: 30, validate: optionalNumber() },
+        backupChunkSize: { value: 8192, validate: optionalNumber() },
+        backupRebootTimeoutSeconds: { value: 120, validate: optionalNumber() },
+        tlsAutomationEnabled: { value: false },
+        pkiSocketPath: { value: "/run/shelly-pki/broker.sock" },
+        pkiCaPath: { value: "/etc/shelly-pki/ca.crt" },
+        pkiDnsSuffix: { value: "home.arpa" },
+        pkiIncludeIpSan: { value: true },
+        pkiValidDays: { value: 365, validate: optionalNumber() },
+        pkiRenewBeforeDays: { value: 30, validate: optionalNumber() },
+        pkiChunkSize: { value: 3000, validate: optionalNumber() },
+        pkiRebootTimeoutSeconds: { value: 120, validate: optionalNumber() },
+        pkiHandshakeTimeoutSeconds: { value: 5, validate: optionalNumber() },
+        pkiBrokerTimeoutSeconds: { value: 15, validate: optionalNumber() },
+        pkiRequireFreshBackup: { value: true },
+        configurationSnapshotsEnabled: { value: true },
+        configurationMaxSnapshots: { value: 20, validate: optionalNumber() },
+        rawRetentionHours: { value: 48, validate: optionalNumber() },
+        aggregateRetentionDays: { value: 90, validate: optionalNumber() },
+        bucketMinutes: { value: 60, validate: optionalNumber() },
+        maxRawSamplesPerDevice: { value: 10000, validate: optionalNumber() },
+        maxBucketsPerDevice: { value: 10000, validate: optionalNumber() },
+        maxBytesPerDevice: { value: 1048576, validate: optionalNumber() },
         anomalyProfile: { value: "Conservative" },
-        baselineWindowDays: { value: 30, validate: RED.validators.number() },
-        anomalyMinSamples: { value: 24, validate: RED.validators.number() },
-        anomalyWarmupSamples: { value: 12, validate: RED.validators.number() },
-        anomalyTriggerConsecutive: { value: 3, validate: RED.validators.number() },
-        anomalyClearConsecutive: { value: 3, validate: RED.validators.number() },
-        anomalyCooldownMinutes: { value: 120, validate: RED.validators.number() },
-        peerMinDevices: { value: 3, validate: RED.validators.number() },
+        baselineWindowDays: { value: 30, validate: optionalNumber() },
+        anomalyMinSamples: { value: 24, validate: optionalNumber() },
+        anomalyWarmupSamples: { value: 12, validate: optionalNumber() },
+        anomalyTriggerConsecutive: { value: 3, validate: optionalNumber() },
+        anomalyClearConsecutive: { value: 3, validate: optionalNumber() },
+        anomalyCooldownMinutes: { value: 120, validate: optionalNumber() },
+        peerMinDevices: { value: 3, validate: optionalNumber() },
         peerFirmwareMajor: { value: true },
-        restartWindowHours: { value: 24, validate: RED.validators.number() },
-        restartThreshold: { value: 3, validate: RED.validators.number() },
+        restartWindowHours: { value: 24, validate: optionalNumber() },
+        restartThreshold: { value: 3, validate: optionalNumber() },
         enableRecovery: { value: true },
         enableLatencyTrend: { value: true },
         enableTemperatureTrend: { value: true },
@@ -448,16 +553,18 @@
         enableResources: { value: true },
         enableElectrical: { value: true },
         enablePeerComparison: { value: true },
-        temperatureWarningC: { value: 70, validate: RED.validators.number() },
-        temperatureCriticalC: { value: 85, validate: RED.validators.number() },
-        temperatureHysteresisC: { value: 5, validate: RED.validators.number() },
-        temperatureConsecutive: { value: 3, validate: RED.validators.number() },
-        temperatureCooldownMinutes: { value: 15, validate: RED.validators.number() },
+        temperatureWarningC: { value: 70, validate: optionalNumber() },
+        temperatureCriticalC: { value: 85, validate: optionalNumber() },
+        temperatureHysteresisC: { value: 5, validate: optionalNumber() },
+        temperatureConsecutive: { value: 3, validate: optionalNumber() },
+        temperatureCooldownMinutes: { value: 15, validate: optionalNumber() },
         policies: { value: "[]" }
       },
       credentials: {
         username: { type: "text" },
-        password: { type: "password" }
+        password: { type: "password" },
+        credentialProfiles: { type: "password" },
+        tlsCa: { type: "password" }
       },
       label: function () { return this.name || text(this, "shelly-admin-config.label.default", {}, "Shelly administration"); },
       oneditprepare: function () {
@@ -466,7 +573,8 @@
         node._shellyDeviceSettings = parseMap(node.deviceSettings);
         node._shellyRuntimeDevices = {};
         node._shellyDeviceSettingsLoaded = false;
-        applyNumericDefaults(node, false);
+        applyNewConfigDefaults(node);
+        applyNumericDefaults(node);
         var select = $("#node-config-input-contextStore");
         function updateScheduledRebootVisibility() {
           var enabled = $("#node-config-input-scheduledRebootEnabled").prop("checked");
@@ -538,14 +646,18 @@
         activateConfigTab(node, "general");
       },
       oneditsave: function () {
-        applyNumericDefaults(this, true);
+        // Capture the live controls explicitly. This is deliberately separated
+        // from default population so a save can never reapply false/home.arpa
+        // over values the user selected in the editor.
+        persistNewConfigValues(this);
+        persistNumericValues(this);
         this.deviceClassSettings = JSON.stringify(this._shellyClassSettings || {});
         this.deviceSettings = JSON.stringify(this._shellyDeviceSettings || {});
         $("#node-config-input-deviceClassSettings").val(this.deviceClassSettings);
         $("#node-config-input-deviceSettings").val(this.deviceSettings);
       }
     });
-    if (typeof window !== "undefined") window.shellyAdminConfigEditor = { deviceIdentity: deviceIdentity, sortDevices: sortDevices, sortStorage: sortStorage, filterDeviceTypes: filterDeviceTypes, loadTypeFilter: loadTypeFilter, saveTypeFilter: saveTypeFilter, renderDeviceDropdown: renderDeviceDropdown, renderTypeFilter: renderTypeFilter, renderClassMembers: renderClassMembers };
+    if (typeof window !== "undefined") window.shellyAdminConfigEditor = { deviceIdentity: deviceIdentity, sortDevices: sortDevices, sortStorage: sortStorage, filterDeviceTypes: filterDeviceTypes, loadTypeFilter: loadTypeFilter, saveTypeFilter: saveTypeFilter, renderDeviceDropdown: renderDeviceDropdown, renderTypeFilter: renderTypeFilter, renderClassMembers: renderClassMembers, applyNewConfigDefaults: applyNewConfigDefaults, persistNewConfigValues: persistNewConfigValues, applyNumericDefaults: applyNumericDefaults, persistNumericValues: persistNumericValues, tlsConfigFields: tlsConfigFields.slice() };
   }());
 </script>
 
@@ -554,6 +666,7 @@
     .shelly-config-tabs{display:flex;gap:6px;margin-bottom:12px;border-bottom:1px solid #ccc}.shelly-config-tab-button{border:0;background:transparent;padding:8px 12px}.shelly-config-tab-button.active{border-bottom:3px solid #4b8bcb;font-weight:600}.shelly-device-setting-row,.shelly-device-effective-row{display:grid;grid-template-columns:minmax(180px,1.5fr) auto auto minmax(120px,1fr);gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #eee}.shelly-device-effective-row{grid-template-columns:minmax(180px,1.5fr) minmax(120px,1fr) 90px}.shelly-device-setting-value{width:100%}.shelly-device-settings-scroll{max-height:340px;overflow-y:auto;overflow-x:hidden;border:1px solid #ddd;padding:6px;margin-bottom:12px}.shelly-device-effective-row em{color:#666}.shelly-device-runtime-fields{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,2fr);gap:5px 12px;border:1px solid #ddd;padding:8px;margin-bottom:12px}.shelly-device-runtime-fields dt{font-weight:600}.shelly-device-runtime-fields dd{margin:0}.shelly-device-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.shelly-sort-refresh{display:flex;gap:8px;align-items:center;margin-left:auto;white-space:nowrap}.shelly-device-toolbar .shelly-compact-select{width:auto;min-width:75px;max-width:110px}.shelly-device-dropdown,.shelly-type-filter{position:relative;min-width:0}.shelly-device-dropdown{margin-bottom:10px}.shelly-device-dropdown-trigger{width:100%;display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shelly-device-dropdown-menu,.shelly-type-filter-menu{position:absolute;z-index:1001;top:100%;left:0;right:0;max-height:260px;overflow-y:auto;overflow-x:hidden;border:1px solid #bbb;background:var(--red-ui-secondary-background,#fff);box-shadow:0 4px 10px rgba(0,0,0,.18);padding:4px}.shelly-device-dropdown-option{display:block;width:100%;border:0;background:transparent;color:inherit;text-align:left;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shelly-device-dropdown-option:hover,.shelly-device-dropdown-option:focus,.shelly-device-dropdown-option.active{background:var(--red-ui-list-item-background-hover,#e8e8e8);outline:none}.shelly-device-part.fallback,#node-config-device-heading.fallback,.shelly-class-member strong.fallback{font-style:italic;color:#6b7280}.shelly-type-filter-trigger{white-space:nowrap}.shelly-type-filter-menu{right:0;left:auto;min-width:220px}.shelly-type-filter-actions{display:flex;gap:4px;padding:3px}.shelly-type-filter-option{display:flex;gap:7px;align-items:center;padding:5px;min-width:0}.shelly-type-filter-option span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shelly-type-filter-option input{width:auto;margin:0}.shelly-class-window-summary{font-weight:600;margin:7px 0}.shelly-class-member{display:flex;flex-direction:column;padding:5px 0;border-bottom:1px solid #eee;min-width:0}.shelly-class-member strong,.shelly-class-member span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
     .shelly-type-filter{flex:0 1 280px;width:280px;max-width:100%;min-width:0}.shelly-type-filter-trigger{width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis}.shelly-type-filter-menu{left:0;right:auto;width:100%;min-width:100%;max-width:100%;box-sizing:border-box}.shelly-type-filter-option{white-space:normal;box-sizing:border-box;align-items:flex-start}.shelly-type-filter-option span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;min-width:0}
+    .shelly-config-inline-help{margin:-4px 0 12px 105px;max-width:calc(70% - 5px);line-height:1.35}.shelly-config-inline-help code{white-space:normal;overflow-wrap:anywhere}@media(max-width:600px){.shelly-config-inline-help{margin-left:0;max-width:none}}
   </style>
   <div class="shelly-config-tabs" role="tablist">
     <button type="button" class="red-ui-button shelly-config-tab-button active" data-tab="general" data-i18n="shelly-admin-config.tab.general"></button>
@@ -564,6 +677,18 @@
   <div class="form-row"><label for="node-config-input-name"><i class="fa fa-tag"></i> <span data-i18n="shelly-admin-config.label.name"></span></label><input type="text" id="node-config-input-name"></div>
   <div class="form-row"><label for="node-config-input-username"><i class="fa fa-user"></i> <span data-i18n="shelly-admin-config.label.username"></span></label><input type="text" id="node-config-input-username" placeholder="admin"></div>
   <div class="form-row"><label for="node-config-input-password"><i class="fa fa-lock"></i> <span data-i18n="shelly-admin-config.label.password"></span></label><input type="password" id="node-config-input-password"></div>
+  <div class="form-row"><label for="node-config-input-protocol" data-i18n="shelly-admin-config.label.protocol"></label><select id="node-config-input-protocol"><option value="http" data-i18n="shelly-admin-config.option.transportHttp"></option><option value="https" data-i18n="shelly-admin-config.option.transportHttps"></option><option value="auto" data-i18n="shelly-admin-config.option.transportAuto"></option></select></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.protocol"></div>
+  <div class="form-row"><label for="node-config-input-tlsRejectUnauthorized" data-i18n="shelly-admin-config.label.tlsRejectUnauthorized"></label><input type="checkbox" id="node-config-input-tlsRejectUnauthorized" style="width:auto"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.tlsRejectUnauthorized"></div>
+  <div class="form-row"><label for="node-config-input-tlsCa" data-i18n="shelly-admin-config.label.tlsCa"></label><textarea id="node-config-input-tlsCa" rows="3" style="width:70%" data-i18n="[placeholder]shelly-admin-config.placeholder.tlsCa"></textarea></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.tlsCa"></div>
+  <div class="form-row"><label for="node-config-input-tlsFingerprint256" data-i18n="shelly-admin-config.label.tlsFingerprint256"></label><input type="text" id="node-config-input-tlsFingerprint256" data-i18n="[placeholder]shelly-admin-config.placeholder.tlsFingerprint256"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.tlsFingerprint256"></div>
+  <div class="form-row"><label for="node-config-input-credentialProfiles" data-i18n="shelly-admin-config.label.credentialProfiles"></label><textarea id="node-config-input-credentialProfiles" rows="3" style="width:70%" placeholder='{"garage":{"username":"admin","password":"...","protocol":"https"}}'></textarea></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.credentialProfiles"></div>
+  <div class="form-row"><label for="node-config-input-deviceCredentials" data-i18n="shelly-admin-config.label.deviceCredentials"></label><textarea id="node-config-input-deviceCredentials" rows="3" style="width:70%" placeholder='{"shelly-id":"garage"}'></textarea></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.deviceCredentials"></div>
   <h3 data-i18n="shelly-admin-config.group.discovery"></h3>
   <div class="form-row"><label for="node-config-input-targets"><i class="fa fa-sitemap"></i> <span data-i18n="shelly-admin-config.label.targets"></span></label><textarea id="node-config-input-targets" rows="4" style="width:70%" data-i18n="[placeholder]shelly-admin-config.placeholder.targets"></textarea></div>
   <div class="form-row"><label for="node-config-input-autoSubnets"><span data-i18n="shelly-admin-config.label.autoSubnets"></span></label><input type="checkbox" id="node-config-input-autoSubnets" style="width:auto"></div>
@@ -603,6 +728,50 @@
   <h3 data-i18n="shelly-admin-config.group.history"></h3>
   <div class="form-row"><label for="node-config-input-contextStore"><i class="fa fa-database"></i> <span data-i18n="shelly-admin-config.label.contextStore"></span></label><select id="node-config-input-contextStore" style="width:70%"></select></div>
   <div class="form-tips" id="node-config-contextStore-warning" style="display:none;color:#a94442"></div>
+  <h3 data-i18n="shelly-admin-config.group.changeSafety"></h3>
+  <div class="form-row"><label for="node-config-input-backupDirectory" data-i18n="shelly-admin-config.label.backupDirectory"></label><input type="text" id="node-config-input-backupDirectory" data-i18n="[placeholder]shelly-admin-config.placeholder.backupDirectory"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.backupDirectory"></div>
+  <div class="form-row"><label for="node-config-input-backupRetentionCount" data-i18n="shelly-admin-config.label.backupRetentionCount"></label><input type="number" id="node-config-input-backupRetentionCount" min="1" max="1000"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.backupRetentionCount"></div>
+  <div class="form-row"><label for="node-config-input-backupRetentionDays" data-i18n="shelly-admin-config.label.backupRetentionDays"></label><input type="number" id="node-config-input-backupRetentionDays" min="1" max="3650"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.backupRetentionDays"></div>
+  <div class="form-row"><label for="node-config-input-backupFreshnessDays" data-i18n="shelly-admin-config.label.backupFreshnessDays"></label><input type="number" id="node-config-input-backupFreshnessDays" min="1" max="3650"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.backupFreshnessDays"></div>
+  <div class="form-row"><label for="node-config-input-backupChunkSize" data-i18n="shelly-admin-config.label.backupChunkSize"></label><input type="number" id="node-config-input-backupChunkSize" min="512" max="32768" step="512"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.backupChunkSize"></div>
+  <div class="form-row"><label for="node-config-input-backupRebootTimeoutSeconds" data-i18n="shelly-admin-config.label.backupRebootTimeoutSeconds"></label><input type="number" id="node-config-input-backupRebootTimeoutSeconds" min="10" max="600"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.backupRebootTimeoutSeconds"></div>
+  <h3 data-i18n="shelly-admin-config.group.tlsAutomation"></h3>
+  <div class="form-row"><label for="node-config-input-tlsAutomationEnabled" data-i18n="shelly-admin-config.label.tlsAutomationEnabled"></label><input type="checkbox" id="node-config-input-tlsAutomationEnabled" style="width:auto"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.tlsAutomationEnabled"></div>
+  <div class="form-row"><label for="node-config-input-pkiSocketPath" data-i18n="shelly-admin-config.label.pkiSocketPath"></label><input type="text" id="node-config-input-pkiSocketPath"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiSocketPath"></div>
+  <div class="form-row"><label for="node-config-input-pkiCaPath" data-i18n="shelly-admin-config.label.pkiCaPath"></label><input type="text" id="node-config-input-pkiCaPath"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiCaPath"></div>
+  <div class="form-row"><label for="node-config-input-pkiDnsSuffix" data-i18n="shelly-admin-config.label.pkiDnsSuffix"></label><input type="text" id="node-config-input-pkiDnsSuffix"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiDnsSuffix"></div>
+  <div class="form-row"><label for="node-config-input-pkiIncludeIpSan" data-i18n="shelly-admin-config.label.pkiIncludeIpSan"></label><input type="checkbox" id="node-config-input-pkiIncludeIpSan" style="width:auto"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiIncludeIpSan"></div>
+  <div class="form-row"><label for="node-config-input-pkiValidDays" data-i18n="shelly-admin-config.label.pkiValidDays"></label><input type="number" id="node-config-input-pkiValidDays" min="7" max="825"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiValidDays"></div>
+  <div class="form-row"><label for="node-config-input-pkiRenewBeforeDays" data-i18n="shelly-admin-config.label.pkiRenewBeforeDays"></label><input type="number" id="node-config-input-pkiRenewBeforeDays" min="1" max="365"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiRenewBeforeDays"></div>
+  <div class="form-row"><label for="node-config-input-pkiChunkSize" data-i18n="shelly-admin-config.label.pkiChunkSize"></label><input type="number" id="node-config-input-pkiChunkSize" min="512" max="4096"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiChunkSize"></div>
+  <div class="form-row"><label for="node-config-input-pkiRebootTimeoutSeconds" data-i18n="shelly-admin-config.label.pkiRebootTimeoutSeconds"></label><input type="number" id="node-config-input-pkiRebootTimeoutSeconds" min="10" max="600"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiRebootTimeoutSeconds"></div>
+  <div class="form-row"><label for="node-config-input-pkiHandshakeTimeoutSeconds" data-i18n="shelly-admin-config.label.pkiHandshakeTimeoutSeconds"></label><input type="number" id="node-config-input-pkiHandshakeTimeoutSeconds" min="1" max="60"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiHandshakeTimeoutSeconds"></div>
+  <div class="form-row"><label for="node-config-input-pkiBrokerTimeoutSeconds" data-i18n="shelly-admin-config.label.pkiBrokerTimeoutSeconds"></label><input type="number" id="node-config-input-pkiBrokerTimeoutSeconds" min="1" max="120"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiBrokerTimeoutSeconds"></div>
+  <div class="form-row"><label for="node-config-input-pkiRequireFreshBackup" data-i18n="shelly-admin-config.label.pkiRequireFreshBackup"></label><input type="checkbox" id="node-config-input-pkiRequireFreshBackup" style="width:auto"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiRequireFreshBackup"></div>
+  <div class="form-row"><label for="node-config-input-configurationSnapshotsEnabled" data-i18n="shelly-admin-config.label.configurationSnapshotsEnabled"></label><input type="checkbox" id="node-config-input-configurationSnapshotsEnabled" style="width:auto"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.configurationSnapshotsEnabled"></div>
+  <div class="form-row"><label for="node-config-input-configurationMaxSnapshots" data-i18n="shelly-admin-config.label.configurationMaxSnapshots"></label><input type="number" id="node-config-input-configurationMaxSnapshots" min="2" max="100"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.configurationMaxSnapshots"></div>
+  <div class="form-row"><label for="node-config-input-desiredState" data-i18n="shelly-admin-config.label.desiredState"></label><textarea id="node-config-input-desiredState" rows="4" style="width:70%" placeholder='{"critical":{"config":{"sys":{"device":{"name":"Boiler"}}}}}'></textarea></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.desiredState"></div>
   <div class="form-row"><label for="node-config-input-rawRetentionHours"><span data-i18n="shelly-admin-config.label.rawRetentionHours"></span></label><input type="number" id="node-config-input-rawRetentionHours" min="1"></div>
   <div class="form-row"><label for="node-config-input-aggregateRetentionDays"><span data-i18n="shelly-admin-config.label.aggregateRetentionDays"></span></label><input type="number" id="node-config-input-aggregateRetentionDays" min="1"></div>
   <div class="form-row"><label for="node-config-input-bucketMinutes"><span data-i18n="shelly-admin-config.label.bucketMinutes"></span></label><input type="number" id="node-config-input-bucketMinutes" min="5"></div>

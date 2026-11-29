@@ -64,10 +64,40 @@
       "notifyReboot": "Notify: reboot",
       "deviceNote": "Default device note / label",
       "detailLevel": "Detail level",
-      "showBetaFirmwareNotices": "Show beta firmware notices"
+      "showBetaFirmwareNotices": "Show beta firmware notices",
+      "protocol": "Transport",
+      "tlsRejectUnauthorized": "Verify TLS certificate",
+      "tlsCa": "Trusted CA certificate (PEM)",
+      "tlsFingerprint256": "TLS SHA-256 fingerprint",
+      "credentialProfiles": "Credential profiles (JSON)",
+      "deviceCredentials": "Device credential references (JSON)",
+      "backupDirectory": "Backup directory",
+      "backupRetentionCount": "Backups per device",
+      "backupRetentionDays": "Backup retention (days)",
+      "backupFreshnessDays": "Backup freshness (days)",
+      "backupChunkSize": "Backup download chunk (bytes)",
+      "backupRebootTimeoutSeconds": "Backup reboot wait (s)",
+      "configurationSnapshotsEnabled": "Snapshot configuration on revision change",
+      "configurationMaxSnapshots": "Snapshots per device",
+      "desiredState": "Desired state by device/class (JSON)",
+      "tlsAutomationEnabled": "Enable Easy-RSA certificate automation",
+      "pkiSocketPath": "PKI broker socket",
+      "pkiCaPath": "Public CA certificate in container",
+      "pkiDnsSuffix": "DNS suffix for Shelly certificates",
+      "pkiIncludeIpSan": "Include current IP as SAN",
+      "pkiValidDays": "Certificate validity (days)",
+      "pkiRenewBeforeDays": "Renew before expiry (days)",
+      "pkiChunkSize": "Certificate upload chunk (bytes)",
+      "pkiRebootTimeoutSeconds": "HTTPS reboot wait (s)",
+      "pkiHandshakeTimeoutSeconds": "TLS handshake timeout (s)",
+      "pkiBrokerTimeoutSeconds": "PKI broker timeout (s)",
+      "pkiRequireFreshBackup": "Require fresh backup before deployment"
     },
     "placeholder": {
-      "targets": "192.168.1.0/24\n192.168.10.20-40\n10.0.0.8"
+      "targets": "192.168.1.0/24\n192.168.10.20-40\n10.0.0.8",
+      "tlsCa": "-----BEGIN CERTIFICATE-----",
+      "tlsFingerprint256": "optional 64-character SHA-256 fingerprint",
+      "backupDirectory": "default: <Node-RED userDir>/shelly-admin/backups"
     },
     "tip": {
       "policySafety": "Automatic shutdown is disabled unless an exact device policy opts in. No automatic re-enable. This is not a certified fire-protection system."
@@ -97,7 +127,10 @@
       "allowBeta": "Allow beta",
       "rebootImmediate": "Immediately after the interval",
       "rebootMaintenanceWindow": "At the next maintenance window",
-      "noAutomaticUpdates": "No automatic updates"
+      "noAutomaticUpdates": "No automatic updates",
+      "transportHttp": "HTTP",
+      "transportHttps": "HTTPS",
+      "transportAuto": "Auto (HTTPS, then HTTP)"
     },
     "group": {
       "identity": "Identity and credentials",
@@ -108,11 +141,40 @@
       "temperatureSafety": "Static temperature safety and policies",
       "scheduledReboot": "Scheduled reboots",
       "monitoring": "Monitoring and offline detection",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "changeSafety": "Backup and configuration snapshots",
+      "tlsAutomation": "Easy-RSA / HTTPS certificates"
     },
     "help": {
       "scheduledReboot": "Disabled by default. Choose immediate execution or the next local maintenance window. Default: every 7 days at 03:00. Results and recovery are recorded in maintenance history.",
-      "betaFirmwareNotices": "Off by default. When enabled, a beta-only firmware notice is emitted once per device and beta version; machine-readable beta availability remains visible when disabled."
+      "betaFirmwareNotices": "Off by default. When enabled, a beta-only firmware notice is emitted once per device and beta version; machine-readable beta availability remains visible when disabled.",
+      "protocol": "Purpose: default connection transport for devices without a profile override. Default: HTTP. Auto tries HTTPS first and falls back to HTTP; a credential profile can override this per device.",
+      "tlsRejectUnauthorized": "Purpose: verifies an HTTPS device certificate and hostname. Default: enabled. Untrusted, expired or mismatched certificates stop the request; disabling this weakens protection against impersonation.",
+      "tlsCa": "Purpose: trust a private or self-signed issuing CA for HTTPS. Default: empty (system trust only). Paste PEM certificate data; it is stored as a Node-RED credential and is not emitted in messages.",
+      "tlsFingerprint256": "Purpose: optional certificate pinning. Default: empty. Enter the server certificate SHA-256 fingerprint (64 hex characters; colons are accepted). A mismatch blocks the request; pinning does not replace CA/hostname validation while verification is enabled.",
+      "credentialProfiles": "Purpose: secret named connection profiles for mixed fleets. Default: {}. JSON values can set username, password, protocol, port, TLS and retry settings; profiles are stored in Node-RED credentials and override the general connection values when referenced.",
+      "deviceCredentials": "Purpose: assigns a named credential profile to a stable device ID, IP, MAC or hostname. Default: {}. This map is not secret; unmatched devices use the general username/password and transport.",
+      "backupDirectory": "Purpose: filesystem root for backup archives, separate encryption keys and the index. Default: when empty, <Node-RED userDir>/shelly-admin/backups. Changing it switches repositories; existing files are not moved automatically.",
+      "backupRetentionCount": "Purpose: maximum retained archives for each device. Unit: backups/device. Default: 10 (range 1–1000). When a new backup is pruned, older excess archives and their separate keys are deleted.",
+      "backupRetentionDays": "Purpose: maximum backup age. Unit: days. Default: 90 (range 1–3650). Backups older than this are deleted even when the per-device count limit has not been reached.",
+      "backupFreshnessDays": "Purpose: health threshold for classifying the latest device backup as fresh or stale. Unit: days. Default: 30 (range 1–3650). This affects status only and does not delete backups or start one automatically.",
+      "backupChunkSize": "Purpose: amount downloaded per native-backup request. Unit: bytes. Default: 8192 (range 512–32768). Smaller chunks reduce per-request size; larger chunks reduce request count without changing archive contents.",
+      "backupRebootTimeoutSeconds": "Purpose: maximum wait for the device to return after backup creation reboots it. Unit: seconds. Default: 120 (range 10–600). Exceeding the limit fails that device's backup run instead of waiting indefinitely.",
+      "configurationSnapshotsEnabled": "Purpose: automatically capture secret-redacted Gen2+ configuration when monitoring sees no snapshot or a changed configuration revision. Default: enabled. Disabling stops automatic capture; it does not delete existing snapshots or disable the manual snapshot action.",
+      "configurationMaxSnapshots": "Purpose: bounded configuration history per device. Unit: snapshots/device. Default: 20 (range 2–100). Saving another snapshot removes the oldest excess history entry.",
+      "desiredState": "Purpose: expected configuration used for drift comparison, resolved by device ID, then device class, then default. Default: {} (the accepted baseline is used). This is comparison-only: it never applies settings automatically.",
+      "tlsAutomationEnabled": "Default: off. Enable only after verifying the host broker, socket mount, public CA certificate and an uncritical canary device. The CA private key is never mounted into the container.",
+      "pkiSocketPath": "Unix socket of the allow-listed host broker. Default: /run/shelly-pki/broker.sock. Node-RED receives socket access only, not a host shell or PKI mount.",
+      "pkiCaPath": "Read-only mounted public CA certificate used for independent HTTPS trust verification. Default: /etc/shelly-pki/ca.crt. The private CA key must never be placed here.",
+      "pkiDnsSuffix": "Stable local DNS zone. The DNS SAN is derived from the inventory/device name; empty, unusable or colliding names use the stable shelly-<device-id> fallback. Planning and deployment require DNS to resolve to the current inventory IP.",
+      "pkiIncludeIpSan": "Default: on. Use only when the device IP is stable through DHCP reservation or static configuration. Prefer DNS SANs for changing addresses.",
+      "pkiValidDays": "Server certificate lifetime. Default: 365, allowed 7–825 days. Shorter lifetimes reduce exposure but increase rotation frequency.",
+      "pkiRenewBeforeDays": "Certificates are classified as expiring inside this window. Default: 30 days. Renewal remains a confirmed sequential maintenance operation.",
+      "pkiChunkSize": "ASCII PEM bytes per Shelly JSON-POST RPC upload. Default: 3000 bytes, allowed 512–4096. Every cumulative byte length is checked; the complete final key must report restart_required=true.",
+      "pkiRebootTimeoutSeconds": "Maximum time for controlled reboot and HTTPS verification after certificate/key upload. Default: 120 seconds.",
+      "pkiHandshakeTimeoutSeconds": "Timeout for each TLS connection attempt during planning and verification. Default: 5 seconds.",
+      "pkiBrokerTimeoutSeconds": "Timeout for health and issuance requests over the Unix socket. Default: 15 seconds.",
+      "pkiRequireFreshBackup": "Default: on. If the native backup is missing or stale, an encrypted backup is created before certificate mutation and its additional reboot is validated."
     },
     "tab": {
       "general": "General settings",

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/impact0815/node-red-contrib-shelly-admin/schemas/configuration-snapshot.schema.json",
+  "title": "Shelly Admin secret-redacted configuration snapshot",
+  "type": "object",
+  "required": ["schema", "id", "deviceId", "capturedAt", "sha256", "redacted", "value"],
+  "properties": {
+    "schema": {"const": "shelly-admin.configuration-snapshot/1"},
+    "id": {"type": "string", "minLength": 1},
+    "deviceId": {"type": "string", "minLength": 1},
+    "capturedAt": {"type": "string", "format": "date-time"},
+    "firmware": {"type": ["string", "null"]},
+    "configRevision": {"type": ["number", "string", "null"]},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "redacted": {"const": true},
+    "value": {"type": "object"}
+  },
+  "additionalProperties": false
+}

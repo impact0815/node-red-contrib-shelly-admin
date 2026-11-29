@@ -1,4 +1,4 @@
-# Message- und Action-API — 0.5.1
+# Message- und Action-API — 0.6.1
 
 Die Runtime akzeptiert Befehle am Node-Eingang (`msg.action`) und über Start-/Abbrechen-Schaltflächen im Editor-Dialog der deployten Node. Beide Wege verwenden denselben Action-Dispatcher und erzeugen dieselben Outputs. Unbekannte Aktionen liefern `ERR_ACTION` und die unterstützten Aktionen.
 
@@ -32,7 +32,7 @@ Der Abbruch verwendet `AbortController` von der Node über Parallelisierung, HTT
 
 Alle Outputs erhalten eingehende Message-Eigenschaften und ergänzen `topic`, `payload` sowie `shellyAdmin` mit Schema, Zeitstempel, `runId` und Zustand.
 
-Jede gerätespezifische Observation bzw. jedes Geräte-Event enthält in 0.5.1 zusätzlich:
+Jede gerätespezifische Observation bzw. jedes Geräte-Event enthält in 0.6.0:
 
 ```json
 {
@@ -124,10 +124,32 @@ Automatische Abschaltung erfordert weiterhin Monitor-Modus `actions` und eine ex
 | `check` | lesende Firmwareprüfung |
 | `update` | Firmwareupdate-Workflow |
 | `reboot` | Neustart plus Validierung |
+| `backup` | Verschlüsseltes natives Backup planen/erstellen; echte Ausführung startet das Gerät neu |
+| `restore-plan` | Kompatibilität/Risiken für `msg.backupRef` nur anzeigen, niemals wiederherstellen |
+| `snapshot` | Kanonischen geheimnisbereinigten Gen2+-Konfigurations-Snapshot erfassen |
+| `drift-check` | Snapshot erfassen, mit Baseline/Sollzustand vergleichen und Drift-Lifecycle aktualisieren |
+| `set-baseline` | Letzten/gewählten Snapshot als Baseline planen oder übernehmen |
+| `tls-plan` | Easy-RSA-/HTTPS-Capability, Broker, CA, Inventory-Namens-SAN, DNS-zu-Inventory-IP-Gate und Backup-Gate nur lesend planen |
+| `tls-deploy` | Bestätigtes sequenzielles Backup, erneutes DNS-Gate, Ausstellung/Upload, Reboot und HTTPS-Prüfung |
+| `tls-renew` | Standardmäßig Erneuerung planen; echte Rotation mit `dryRun:false` und Bestätigung |
 | `cancel` | Request, Validierung oder Staffelwartezeit abbrechen |
 | `status` | aktiven Lauf lesen |
 
-Auswahl und Sicherheit: `msg.devices` (exakte IDs/IPs/MACs), `msg.deviceClass` (`standard`, `critical`, `test`, `poor-connection`) als klassenweiter Selektor, `msg.allowAll:true`, `msg.dryRun`, für echte Updates/Reboots zwingend `msg.confirm:true`, `msg.firmwarePolicy`, `msg.condition` sowie die dokumentierten Zeitlimits/Staffelwerte.
+Auswahl und Sicherheit: `msg.devices` (exakte IDs/IPs/MACs), `msg.deviceClass` (`standard`, `critical`, `test`, `poor-connection`) als klassenweiter Selektor, `msg.allowAll:true`, `msg.dryRun`, für echte Updates/Reboots/Backups/TLS-Deployments zwingend `msg.confirm:true`, `msg.firmwarePolicy`, `msg.condition` sowie die dokumentierten Zeitlimits/Staffelwerte. Backup-/Konfigurationsfelder: `msg.encrypt` (Standard true), `msg.backupRef`, `msg.snapshotId`, `msg.setBaseline`. Für TLS darf `msg.certificate` `dnsName`, `dnsSuffix`, `includeIpSan`, `validDays` und `renewBeforeDays` für genau diese Operation überschreiben. Ohne `dnsName` wird der Inventory-/Gerätename normalisiert; bei leerem, unbrauchbarem oder kollidierendem Namen greift stabil `shelly-<geräte-id>`. Der DNS-SAN muss auf die aktuelle Inventory-IP auflösen, sonst brechen Planung und Deployment sicher ab. Private Schlüssel werden nie als Eingabe oder Ausgabe akzeptiert.
+
+`msg.deploymentMode` steuert `tls-deploy`: `selected` (Standard), `missing-only` (bereits verifiziertes HTTPS überspringen) oder `force` (unabhängig vom Ist-Zustand neu ausstellen und deployen). Flottenmodi verlangen `allowAll:true` und `confirm:true`; mit `failFast:false` stoppen nicht unterstützte Geräte den Rest der Flotte nicht. Nach erfolgreichem Deployment enthalten `response.recheck` und `response.tlsStatus` die erneute lesende TLS-Prüfung.
+
+Bei TLS-Flottenläufen überschreibt ein ausdrücklich in der Message gesetztes `failFast:false` die Editor-Einstellung. Wiederholbare Gerätefehler werden gespeichert; spätere Geräte laufen weiterhin sequenziell. `outcome` unterscheidet `already-secure`, `unsupported`, `dns-gate-failed`, `updated`, `deployment-failed`, `verification-failed` und `not-processed`. `results` enthält für jedes ausgewählte Gerät einen Eintrag; noch nicht gestartete Platzhalter erhöhen `summary.processed` nicht. Summary, Completion und Lifecycle liefern `selected`, `processed`, `completed`, `updated`, `failed`, `unsupported`, `skipped`, `alreadySecure`, `verified`, `rechecked` und `unprocessed`. Dabei sind completed alle verarbeiteten, nicht fehlgeschlagenen Endzustände; es gilt `selected = completed + failed + unprocessed`. Unsupported und alreadySecure sind Teilmengen von skipped.
+
+Die TLS-Zertifikatsfähigkeit arbeitet fail-closed. Gen1 ist nicht unterstützt. Bekannte Gen2/Plus-Firmware unter 2.0.0 erhält `firmware-below-2.0.0`. Fehlt bei Gen2+ `Shelly.PutHTTPServerCert` oder `Shelly.PutHTTPServerKey`, lautet der Grund `methods-not-advertised`. Unterstützt wird ein Gerät nur bei tatsächlich angebotenen beiden RPCs und nicht bekannter Firmware unter 2.0.0. Die Capability enthält Generation, Firmware, Mindestversion, fehlende Methoden, Erklärung und nächste Aktion.
+
+```json
+{"action":"tls-deploy","allowAll":true,"deploymentMode":"missing-only","dryRun":false,"confirm":true,"failFast":false}
+```
+
+```json
+{"action":"tls-deploy","allowAll":true,"deploymentMode":"force","dryRun":false,"confirm":true,"failFast":false}
+```
 
 ```json
 {"action":"check","allowAll":true,"firmwarePolicy":"stable"}
@@ -149,6 +171,18 @@ Klassenweite Prüfung:
 
 Ausgänge: (1) Abschluss, Geräteergebnisse, Firmwarebewertung, Validierung, Recovery, Completion und Lifecycle, (2) Start-, Geräte-, Warte-, Abbruch- und Abschlussfortschritt, (3) strukturierte Fehler mit effektiven Zeitlimits. Firmwareprüfungen laufen nach Gerätefehlern weiter. Bei `update` werden zuerst alle ausgewählten Geräte geprüft. Ergebnis und Fortschritt trennen `checked`, `eligible`, `skipped`, `updated`, `failed` und `timeouts`; nicht berechtigte Geräte erhalten `no-policy-eligible-update`. Nur policy-berechtigte Kandidaten durchlaufen seriell Update, Staffelung, Neustart und Validierung; `processed/total` der Updatephase bezieht sich nur auf diese Kandidaten. Der Dry-run liefert `plannedUpdates` mit Gerät, Kanal und Zielversion und führt keine Änderung oder Wartezeit aus. Stable-only verwirft Beta-only-Angebote. `completion.checkedDevices`, `availableUpdates`, `timeouts`, `errors`, `unprocessed` und `termination` machen das Ende prüfbar.
 
+OTA-Ergebnisse enthalten `response.reconciliation` mit `succeeded`, `failed-old-version`, `indeterminate` oder `timed-out`. Maßgeblich sind Zielversion, tatsächlich installierte Version und Wiederverbindungsnachweis.
+
+```json
+{"action":"backup","devices":["shellyplus1pm-aabbccddeeff"],"dryRun":false,"confirm":true,"encrypt":true}
+```
+
+```json
+{"action":"restore-plan","devices":["shellyplus1pm-aabbccddeeff"],"backupRef":"<backup-id>"}
+```
+
+Native Backups erkennen die Fähigkeiten aus der Methodenliste, starten explizit neu, laden alle Chunks, prüfen SHA-256 und speichern Archiv/Schlüssel getrennt. `restore-plan` ist rein lesend und meldet Modell/App, Schlüssel, Netzwerk-/Authentifizierungsrisiken, Zähler und `firmwareRollback:false`. Konfigurationsdrift verwendet `kind:"configuration-drift"`, Kategorie `configuration` und `opened|present|updated|cleared`.
+
 ### Editoransichten und Lese-API
 
 Der Dialog der deployten Wartungs-Node bietet **Einstellungen**, **Aktueller Status**, **Geräteübersicht** und **Historie**. In Einstellungen stehen Klassenauswahl und eigene Schaltflächen für klassenweite Prüfung, Aktualisierung und Neustart bereit. Sie verwenden denselben `deviceClass`-Pfad wie Messages; echte Klassenupdates/-neustarts verlangen weiterhin Non-Dry-Run-Bestätigung und laufen rollierend/seriell. Aktueller Status zeigt einen aktiven und den letzten abgeschlossenen Lauf. Die Geräteübersicht zeigt verständlich Identität, Erreichbarkeit, policy-bezogene Stable-/Beta-Verfügbarkeit und Berechtigung, letzte Prüfung/Aktualisierung/Erfolg/Fehlschlag, Fehler/Zeitüberschreitungen, Recovery nach Update sowie aktive/abgeschlossene Läufe. Filter sind Update verfügbar, Fehler, Offline, Erfolgreich aktualisiert und Übersprungen. Fehlende Werte erscheinen als **Nicht verfügbar**.
@@ -161,7 +195,15 @@ Es gilt dieselbe Regel für erstmaligen Tabwechsel, erneutes Öffnen und manuell
 
 ## Config-Node
 
-Die Config-Node hat keine Message-API. Sie verwaltet Credentials, autorisierte Scan-Ziele, Parallelität/Zeitlimits, Context-Persistenz, Historiengrenzen, Anomalieprofile/-kategorien, Temperaturschwellen und exakte Geräterichtlinien. Credentials verbleiben im Node-RED-Credential-Store. Operativer Zustand wird ausschließlich mit `node.context().get/set` gespeichert; für Neustartbeständigkeit einen `localfilesystem`-Store verwenden.
+Die Config-Node hat keine Message-API. Sie verwaltet Credentials/Transport, autorisierte Scan-Ziele, Parallelität/Zeitlimits, Backup-Aufbewahrung, Sollzustand, Context-Persistenz, Historiengrenzen, Anomalieprofile/-kategorien, Temperaturschwellen und exakte Geräterichtlinien. Credentials und optionale CA-Daten verbleiben im Node-RED-Credential-Store. Operativer Zustand wird mit `node.context().get/set` gespeichert; Binärbackups liegen im separaten Dateisystem-Repository. Für Neustartbeständigkeit einen `localfilesystem`-Store verwenden.
+
+Benannte Credential-Profile enthalten Benutzername, Passwort, `protocol` (`http|https|auto`), optional Port, TLS-Prüfung/CA/Fingerprint und Retry-Werte. Eine nicht geheime Zuordnung weist Geräte-ID, IP oder MAC einem Profil zu. Antworten nennen nur Profilnamen und Anzahl. Requests werden je Gerät serialisiert; Digest-Nonces werden mit Zähler wiederverwendet und `408`/`429`/ausgewählte `5xx` begrenzt wiederholt. TLS-Prüfung ist standardmäßig aktiv.
+
+### Backup- und Snapshot-Konfiguration
+
+Der Config-Editor zeigt für alle 0.6.x-Felder zu Transport, Credentials, Backup und Snapshots lokalisierte Inline-Hilfe mit Zweck, Standard, Einheit und Auswirkung. Ein leeres Backup-Verzeichnis wird zu `<Node-RED userDir>/shelly-admin/backups`. Die Aufbewahrung kombiniert das Limit je Gerät (Standard 10) mit dem Maximalalter (Standard 90 Tage); beim Bereinigen werden Archiv und getrennt gespeicherter Schlüssel gelöscht. Die Frische (Standard 30 Tage) wirkt nur auf den Status. Native Downloads verwenden standardmäßig 8192-Byte-Chunks und warten höchstens 120 Sekunden auf den Backup-Neustart.
+
+Automatische Konfigurations-Snapshots sind standardmäßig für erreichbare Gen2+-Geräte aktiv, wenn kein Snapshot vorliegt oder sich die gemeldete Revision ändert. Das Repository behält standardmäßig 20 Snapshots je Gerät. Das Abschalten der Automatik löscht weder vorhandene Snapshots noch die explizite `snapshot`-Action. Sollzustands-JSON wird nach Geräte-ID, dann Geräteklasse, dann `default` aufgelöst; es dient nur zum Vergleich und wendet nie Konfiguration an.
 
 
 ### Dreistufige Geräte-Einstellungen (0.5.0)

@@ -66,7 +66,15 @@
     "action": {
       "check": "firmware check",
       "update": "firmware update",
-      "reboot": "reboot"
+      "reboot": "reboot",
+      "backup": "Backup",
+      "restore-plan": "Restore preview",
+      "snapshot": "Snapshot",
+      "drift-check": "Drift check",
+      "set-baseline": "Baseline",
+      "tls-plan": "TLS plan",
+      "tls-deploy": "TLS certificate deployment",
+      "tls-renew": "TLS certificate renewal"
     },
     "phase": {
       "starting": "starting",
@@ -83,7 +91,20 @@
       "cancelled": "cancelled",
       "eligible": "eligibility complete",
       "planned": "plan ready",
-      "updated": "updated"
+      "updated": "updated",
+      "planning": "Planning",
+      "capturing": "Capturing",
+      "preflight": "Preflight",
+      "backup": "Backup",
+      "backup-creating": "Backup creation",
+      "backup-rebooting": "Backup reboot",
+      "backup-downloading": "Backup download",
+      "issuing": "Certificate issuance",
+      "uploading-certificate": "Certificate upload",
+      "uploading-private-key": "Private-key upload",
+      "verifying-https": "HTTPS verification",
+      "checking-current-tls": "Checking current TLS state",
+      "rechecking-https": "Rechecking TLS state"
     },
     "button": {
       "start": "Start configured action",

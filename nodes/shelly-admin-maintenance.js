@@ -97,7 +97,7 @@ module.exports = function registerShellyAdminMaintenance(RED) {
       try {
         const result = await node.admin.runtime.maintain({
           action,
-          selectors: msg.devices || config.deviceSelectors,
+           selectors: msg.allowAll === true && !Array.isArray(msg.devices) ? [] : msg.devices || config.deviceSelectors,
           deviceClass: msg.deviceClass || config.deviceClass || undefined,
           allowAll: msg.allowAll === true || config.allowAll === true,
           dryRun: msg.dryRun !== undefined ? msg.dryRun : config.dryRun !== false,
@@ -111,7 +111,18 @@ module.exports = function registerShellyAdminMaintenance(RED) {
           deviceTimeoutMs: (msg.deviceTimeoutSeconds ?? config.deviceTimeoutSeconds) * 1000,
           runTimeoutMs: (msg.runTimeoutSeconds ?? config.runTimeoutSeconds) * 1000,
           condition: msg.condition || conditionFromConfig(config),
-          failFast: msg.failFast === true || config.failFast === true,
+          // An explicit message value must override the node setting.  The old
+          // boolean OR made msg.failFast:false ineffective when the editor
+          // setting was true, which could stop a fleet run after one device.
+          failFast: msg.failFast !== undefined ? msg.failFast === true : config.failFast === true,
+          encrypt: msg.encrypt !== false,
+          backupRef: msg.backupRef,
+          snapshotId: msg.snapshotId,
+          setBaseline: msg.setBaseline === true,
+           certificate: msg.certificate,
+           planId: msg.planId,
+           deploymentMode: msg.deploymentMode || msg.tlsDeploymentMode,
+           rebootTimeoutMs: msg.rebootTimeoutSeconds ? Number(msg.rebootTimeoutSeconds) * 1000 : undefined,
           onProgress(progress) {
             node.activeProgress = progress;
             setProgressStatus(node, progress, text);

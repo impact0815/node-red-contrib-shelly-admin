@@ -33,7 +33,9 @@ try {
 
   const releaseNotes = path.join(dist, `RELEASE-NOTES-${pkg.version}.md`);
   fs.copyFileSync(path.join(root, `RELEASE-NOTES-${pkg.version}.md`), releaseNotes);
-  const artifacts = [tarball, projectZip, releaseZip, releaseNotes];
+  const dashboardFlow = path.join(dist, `08-dashboard-safe-change-tls-${pkg.version}.json`);
+  fs.copyFileSync(path.join(root, "examples", "08-dashboard-safe-change-tls.json"), dashboardFlow);
+  const artifacts = [tarball, projectZip, releaseZip, dashboardFlow, releaseNotes];
   const sums = artifacts.map((file) => `${sha256(file)}  ${path.basename(file)}`).join("\n") + "\n";
   fs.writeFileSync(path.join(dist, `SHA256SUMS-${pkg.version}.txt`), sums);
   console.log(`Created ${artifacts.length + 1} release files in ${dist}`);

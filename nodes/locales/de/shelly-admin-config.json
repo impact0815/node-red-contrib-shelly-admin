@@ -64,10 +64,40 @@
       "notifyReboot": "Melden: Neustart",
       "deviceNote": "Standard-Gerätenotiz / Bezeichnung",
       "detailLevel": "Detailgrad",
-      "showBetaFirmwareNotices": "Hinweise zu Beta-Firmware anzeigen"
+      "showBetaFirmwareNotices": "Hinweise zu Beta-Firmware anzeigen",
+      "protocol": "Transport",
+      "tlsRejectUnauthorized": "TLS-Zertifikat prüfen",
+      "tlsCa": "Vertrauenswürdiges CA-Zertifikat (PEM)",
+      "tlsFingerprint256": "TLS-SHA-256-Fingerprint",
+      "credentialProfiles": "Credential-Profile (JSON)",
+      "deviceCredentials": "Geräte-Credential-Zuordnung (JSON)",
+      "backupDirectory": "Backup-Verzeichnis",
+      "backupRetentionCount": "Backups je Gerät",
+      "backupRetentionDays": "Backup-Aufbewahrung (Tage)",
+      "backupFreshnessDays": "Backup-Frische (Tage)",
+      "backupChunkSize": "Backup-Download-Chunk (Bytes)",
+      "backupRebootTimeoutSeconds": "Backup-Neustartwartezeit (s)",
+      "configurationSnapshotsEnabled": "Konfiguration bei Revisionsänderung erfassen",
+      "configurationMaxSnapshots": "Snapshots je Gerät",
+      "desiredState": "Sollzustand je Gerät/Klasse (JSON)",
+      "tlsAutomationEnabled": "Easy-RSA-Zertifikatsautomation aktivieren",
+      "pkiSocketPath": "PKI-Broker-Socket",
+      "pkiCaPath": "Öffentliches CA-Zertifikat im Container",
+      "pkiDnsSuffix": "DNS-Suffix für Shelly-Zertifikate",
+      "pkiIncludeIpSan": "Aktuelle IP als SAN aufnehmen",
+      "pkiValidDays": "Zertifikatsgültigkeit (Tage)",
+      "pkiRenewBeforeDays": "Erneuern vor Ablauf (Tage)",
+      "pkiChunkSize": "Zertifikat-Upload-Chunk (Bytes)",
+      "pkiRebootTimeoutSeconds": "HTTPS-Neustartwartezeit (s)",
+      "pkiHandshakeTimeoutSeconds": "TLS-Handshake-Zeitlimit (s)",
+      "pkiBrokerTimeoutSeconds": "PKI-Broker-Zeitlimit (s)",
+      "pkiRequireFreshBackup": "Frisches Backup vor Deployment erzwingen"
     },
     "placeholder": {
-      "targets": "192.168.1.0/24\n192.168.10.20-40\n10.0.0.8"
+      "targets": "192.168.1.0/24\n192.168.10.20-40\n10.0.0.8",
+      "tlsCa": "-----BEGIN CERTIFICATE-----",
+      "tlsFingerprint256": "optionaler SHA-256-Fingerprint mit 64 Zeichen",
+      "backupDirectory": "Standard: <Node-RED userDir>/shelly-admin/backups"
     },
     "tip": {
       "policySafety": "Automatische Abschaltung ist nur nach expliziter Freigabe je Gerät aktiv. Kein automatisches Wiedereinschalten. Kein zertifiziertes Brandschutzsystem."
@@ -97,7 +127,10 @@
       "allowBeta": "Beta erlauben",
       "rebootImmediate": "Sofort nach der eingestellten Zeit",
       "rebootMaintenanceWindow": "Im nächsten Wartungsfenster",
-      "noAutomaticUpdates": "Keine automatischen Updates"
+      "noAutomaticUpdates": "Keine automatischen Updates",
+      "transportHttp": "HTTP",
+      "transportHttps": "HTTPS",
+      "transportAuto": "Automatisch (zuerst HTTPS, dann HTTP)"
     },
     "group": {
       "identity": "Identität und Zugangsdaten",
@@ -108,11 +141,40 @@
       "temperatureSafety": "Statische Temperatursicherheit und Richtlinien",
       "scheduledReboot": "Regelmäßige Neustarts",
       "monitoring": "Überwachung und Offline-Erkennung",
-      "notifications": "Benachrichtigungen"
+      "notifications": "Benachrichtigungen",
+      "changeSafety": "Backups und Konfigurations-Snapshots",
+      "tlsAutomation": "Easy-RSA / HTTPS-Zertifikate"
     },
     "help": {
       "scheduledReboot": "Standardmäßig deaktiviert. Wähle den sofortigen Neustart oder das nächste lokale Wartungsfenster. Standard: alle 7 Tage um 03:00 Uhr. Ergebnisse und Recovery werden in der Wartungshistorie gespeichert.",
-      "betaFirmwareNotices": "Standardmäßig aus. Wenn aktiviert, wird ein reiner Beta-Firmware-Hinweis je Gerät und Beta-Version nur einmal ausgegeben; maschinenlesbare Beta-Verfügbarkeit bleibt bei deaktivierter Option sichtbar."
+      "betaFirmwareNotices": "Standardmäßig aus. Wenn aktiviert, wird ein reiner Beta-Firmware-Hinweis je Gerät und Beta-Version nur einmal ausgegeben; maschinenlesbare Beta-Verfügbarkeit bleibt bei deaktivierter Option sichtbar.",
+      "protocol": "Zweck: Standardtransport für Geräte ohne Profil-Override. Standard: HTTP. Automatisch versucht zuerst HTTPS und fällt dann auf HTTP zurück; ein Credential-Profil kann dies je Gerät überschreiben.",
+      "tlsRejectUnauthorized": "Zweck: Prüft bei HTTPS das Gerätezertifikat und den Hostnamen. Standard: aktiviert. Nicht vertrauenswürdige, abgelaufene oder unpassende Zertifikate stoppen den Request; Deaktivieren schwächt den Schutz vor Geräte-Imitation.",
+      "tlsCa": "Zweck: Vertraut bei HTTPS einer privaten oder selbstsignierten Aussteller-CA. Standard: leer (nur Systemvertrauen). PEM-Zertifikat einfügen; es wird als Node-RED-Credential gespeichert und nicht in Messages ausgegeben.",
+      "tlsFingerprint256": "Zweck: optionale Zertifikatsbindung. Standard: leer. SHA-256-Fingerprint des Serverzertifikats eingeben (64 Hex-Zeichen; Doppelpunkte sind erlaubt). Eine Abweichung blockiert den Request; bei aktiver Prüfung ersetzt der Fingerprint nicht CA- und Hostnamenprüfung.",
+      "credentialProfiles": "Zweck: geheime benannte Verbindungsprofile für gemischte Flotten. Standard: {}. JSON-Werte können Benutzername, Passwort, Protokoll, Port, TLS und Retry-Einstellungen setzen; referenzierte Profile überschreiben die allgemeinen Verbindungswerte.",
+      "deviceCredentials": "Zweck: Ordnet einer stabilen Geräte-ID, IP, MAC oder einem Hostnamen ein Credential-Profil zu. Standard: {}. Diese Zuordnung ist nicht geheim; nicht zugeordnete Geräte verwenden allgemeine Zugangsdaten und Transport.",
+      "backupDirectory": "Zweck: Dateisystem-Wurzel für Backup-Archive, getrennte Verschlüsselungsschlüssel und Index. Standard: bei leerem Feld <Node-RED userDir>/shelly-admin/backups. Eine Änderung wechselt das Repository; vorhandene Dateien werden nicht automatisch verschoben.",
+      "backupRetentionCount": "Zweck: maximale Zahl aufbewahrter Archive je Gerät. Einheit: Backups/Gerät. Standard: 10 (Bereich 1–1000). Beim Bereinigen werden ältere überzählige Archive und ihre getrennten Schlüssel gelöscht.",
+      "backupRetentionDays": "Zweck: maximales Backup-Alter. Einheit: Tage. Standard: 90 (Bereich 1–3650). Ältere Backups werden auch dann gelöscht, wenn das Anzahl-Limit noch nicht erreicht ist.",
+      "backupFreshnessDays": "Zweck: Zustandsschwelle, ab der das neueste Geräte-Backup als frisch oder veraltet gilt. Einheit: Tage. Standard: 30 (Bereich 1–3650). Dies ändert nur den Status und löscht oder startet keine Backups.",
+      "backupChunkSize": "Zweck: Datenmenge je nativem Backup-Download-Request. Einheit: Bytes. Standard: 8192 (Bereich 512–32768). Kleinere Chunks verkleinern einzelne Requests; größere reduzieren deren Anzahl, ohne den Archivinhalt zu ändern.",
+      "backupRebootTimeoutSeconds": "Zweck: maximale Wartezeit auf das Gerät nach dem durch die Backup-Erstellung ausgelösten Neustart. Einheit: Sekunden. Standard: 120 (Bereich 10–600). Nach Überschreitung schlägt das Geräte-Backup fehl, statt unbegrenzt zu warten.",
+      "configurationSnapshotsEnabled": "Zweck: Erfasst automatisch eine geheimnisbereinigte Gen2+-Konfiguration, wenn beim Monitoring kein Snapshot oder eine geänderte Konfigurationsrevision erkannt wird. Standard: aktiviert. Deaktivieren stoppt nur die Automatik; vorhandene Snapshots und die manuelle Snapshot-Action bleiben erhalten.",
+      "configurationMaxSnapshots": "Zweck: begrenzte Konfigurationshistorie je Gerät. Einheit: Snapshots/Gerät. Standard: 20 (Bereich 2–100). Beim nächsten Snapshot wird der älteste überzählige Historieneintrag entfernt.",
+      "desiredState": "Zweck: erwartete Konfiguration für den Drift-Vergleich; Auflösung nach Geräte-ID, dann Geräteklasse, dann default. Standard: {} (die akzeptierte Baseline wird verwendet). Nur Vergleich: Einstellungen werden niemals automatisch angewendet.",
+      "tlsAutomationEnabled": "Standard: aus. Aktivieren Sie dies erst, nachdem der Host-Broker, der Socket-Mount, das öffentliche CA-Zertifikat und ein unkritisches Canary-Gerät geprüft wurden. Der CA-Private-Key wird niemals in den Container eingebunden.",
+      "pkiSocketPath": "Unix-Socket des allow-list-basierten Host-Brokers. Standard: /run/shelly-pki/broker.sock. Node-RED erhält nur Socketzugriff, keine Host-Shell und keinen PKI-Mount.",
+      "pkiCaPath": "Read-only eingebundenes öffentliches CA-Zertifikat für die unabhängige HTTPS-Vertrauensprüfung. Standard: /etc/shelly-pki/ca.crt. Der private CA-Schlüssel darf hier niemals liegen.",
+      "pkiDnsSuffix": "Stabiler lokaler DNS-Bereich. Der DNS-SAN wird aus dem Inventory-/Gerätenamen abgeleitet; leere, unbrauchbare oder kollidierende Namen verwenden stabil shelly-<geräte-id>. Planung und Deployment verlangen eine DNS-Auflösung auf die aktuelle Inventory-IP.",
+      "pkiIncludeIpSan": "Standard: an. Nur verwenden, wenn die Geräte-IP durch DHCP-Reservierung oder statische Konfiguration stabil ist. Bei wechselnden IPs DNS-SAN bevorzugen.",
+      "pkiValidDays": "Gültigkeit des Serverzertifikats. Standard: 365, zulässig 7–825 Tage. Kürzere Laufzeiten reduzieren das Risiko, erhöhen aber die Rotationshäufigkeit.",
+      "pkiRenewBeforeDays": "Zertifikate gelten innerhalb dieses Fensters als auslaufend. Standard: 30 Tage. Eine Erneuerung bleibt eine bestätigungspflichtige, sequentielle Wartungsoperation.",
+      "pkiChunkSize": "ASCII-PEM-Daten je Shelly-JSON-POST-RPC-Upload. Standard: 3000 Bytes, zulässig 512–4096. Jede kumulative Bytelänge wird geprüft; der vollständige letzte Key muss restart_required=true melden.",
+      "pkiRebootTimeoutSeconds": "Maximale Zeit für kontrollierten Reboot und HTTPS-Verifikation nach Zertifikat/Key-Upload. Standard: 120 Sekunden.",
+      "pkiHandshakeTimeoutSeconds": "Zeitlimit je TLS-Verbindungsversuch während Planung und Verifikation. Standard: 5 Sekunden.",
+      "pkiBrokerTimeoutSeconds": "Zeitlimit für Health- und Ausstellungsanfragen über den Unix-Socket. Standard: 15 Sekunden.",
+      "pkiRequireFreshBackup": "Standard: an. Bei fehlendem oder veraltetem nativem Backup wird vor der Zertifikatsmutation ein verschlüsseltes Backup erstellt und der zusätzliche Reboot validiert."
     },
     "tab": {
       "general": "Allgemeine Einstellungen",

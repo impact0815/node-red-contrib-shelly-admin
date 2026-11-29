@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/impact0815/node-red-contrib-shelly-admin/schemas/maintenance-message.schema.json",
+  "title": "Shelly Admin 0.6.0 maintenance input",
+  "type": "object",
+  "required": ["action"],
+  "properties": {
+    "action": {"enum": ["start", "check", "update", "reboot", "backup", "restore-plan", "snapshot", "drift-check", "set-baseline", "cancel", "status"]},
+    "devices": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
+    "deviceClass": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
+    "allowAll": {"type": "boolean"},
+    "dryRun": {"type": "boolean"},
+    "confirm": {"type": "boolean"},
+    "encrypt": {"type": "boolean"},
+    "backupRef": {"type": "string"},
+    "snapshotId": {"type": "string"},
+    "setBaseline": {"type": "boolean"},
+    "firmwarePolicy": {"enum": ["stable", "allow-beta", "disabled"]}
+  },
+  "allOf": [
+    {"if": {"properties": {"action": {"const": "restore-plan"}}}, "then": {"required": ["backupRef"]}},
+    {"if": {"properties": {"action": {"enum": ["update", "reboot", "backup"]}, "dryRun": {"const": false}}, "then": {"properties": {"confirm": {"const": true}}, "required": ["confirm"]}}
+  ],
+  "additionalProperties": true
+}

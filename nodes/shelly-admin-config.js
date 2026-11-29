@@ -51,7 +51,32 @@ const CONFIG_DEFAULTS = Object.freeze({
   enableRestartPattern: true,
   enableResources: true,
   enableElectrical: true,
-  enablePeerComparison: true
+  enablePeerComparison: true,
+  protocol: "http",
+  tlsRejectUnauthorized: true,
+  tlsFingerprint256: "",
+  deviceCredentials: "{}",
+  desiredState: "{}",
+  backupDirectory: "",
+  backupRetentionCount: 10,
+  backupRetentionDays: 90,
+  backupFreshnessDays: 30,
+  backupChunkSize: 8192,
+  backupRebootTimeoutSeconds: 120,
+  tlsAutomationEnabled: false,
+  pkiSocketPath: "/run/shelly-pki/broker.sock",
+  pkiCaPath: "/etc/shelly-pki/ca.crt",
+  pkiDnsSuffix: "home.arpa",
+  pkiIncludeIpSan: true,
+  pkiValidDays: 365,
+  pkiRenewBeforeDays: 30,
+  pkiChunkSize: 3000,
+  pkiRebootTimeoutSeconds: 120,
+  pkiHandshakeTimeoutSeconds: 5,
+  pkiBrokerTimeoutSeconds: 15,
+  pkiRequireFreshBackup: true,
+  configurationSnapshotsEnabled: true,
+  configurationMaxSnapshots: 20
 });
 
 module.exports = function registerShellyAdminConfig(RED) {
@@ -116,7 +141,9 @@ module.exports = function registerShellyAdminConfig(RED) {
   RED.nodes.registerType("shelly-admin-config", ShellyAdminConfigNode, {
     credentials: {
       username: { type: "text" },
-      password: { type: "password" }
+      password: { type: "password" },
+      credentialProfiles: { type: "password" },
+      tlsCa: { type: "password" }
     }
   });
 };

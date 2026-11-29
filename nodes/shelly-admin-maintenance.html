@@ -271,6 +271,20 @@
       addDefinition(fields, label(node, "devices.error", "Error / timeout", "Fehler / Zeitüberschreitung"), device.error ? [device.error.code || missing(node), device.error.message || missing(node), device.error.timeoutMs === null || device.error.timeoutMs === undefined ? null : device.error.timeoutMs + " ms"].filter(Boolean).join(" · ") : missing(node));
       addDefinition(fields, label(node, "devices.recovery", "Recovery after update", "Recovery nach Update"), device.recoveryAfterUpdate ? booleanText(node, device.recoveryAfterUpdate.reachable, "Reachable", "Erreichbar", "Not reachable", "Nicht erreichbar") + " · " + timestampText(node, device.recoveryAfterUpdate.checkedAt) : missing(node));
       addDefinition(fields, label(node, "devices.maintenance", "Maintenance run", "Wartungslauf"), device.maintenance ? [device.maintenance.active ? (german() ? "Aktiv" : "Active") : stateLabel(node, device.maintenance.state), device.maintenance.action || missing(node), timestampText(node, device.maintenance.startedAt || device.maintenance.completedAt)].join(" · ") : missing(node));
+      var tls = device.tls || {};
+      var capability = tls.capability || {};
+      addDefinition(fields, label(node, "devices.tlsStatus", "HTTPS certificate state", "HTTPS-Zertifikatsstatus"), tls.status ? [tls.status, tls.verified ? (german() ? "verifiziert" : "verified") : (german() ? "nicht verifiziert" : "not verified")].join(" · ") : missing(node));
+      addDefinition(fields, label(node, "devices.tlsCapability", "TLS certificate capability", "TLS-Zertifikatsfähigkeit"), capability.supported === true ? (german() ? "Unterstützt" : "Supported") : capability.reason ? (german() ? "Nicht unterstützt" : "Unsupported") + " · " + capability.reason : missing(node));
+      addDefinition(fields, label(node, "devices.tlsCapabilityReason", "Capability explanation", "Capability-Erklärung"), display(node, capability.message));
+      addDefinition(fields, label(node, "devices.tlsFirmware", "Firmware / minimum", "Firmware / Minimum"), capability.firmware ? [capability.firmware, capability.minimumFirmware ? ">= " + capability.minimumFirmware : null].filter(Boolean).join(" · ") : missing(node));
+      addDefinition(fields, label(node, "devices.tlsMissingRpc", "Missing TLS RPC methods", "Fehlende TLS-RPC-Methoden"), (capability.missingMethods || []).join(", ") || missing(node));
+      addDefinition(fields, label(node, "devices.tlsNextAction", "TLS next action", "Nächste TLS-Aktion"), display(node, capability.nextAction));
+      addDefinition(fields, label(node, "devices.tlsDnsGate", "TLS DNS gate", "TLS-DNS-Gate"), tls.dnsGate ? (tls.dnsGate.matched ? (german() ? "Bestanden" : "Passed") : (tls.dnsGate.reason || (german() ? "Fehlgeschlagen" : "Failed"))) : missing(node));
+      addDefinition(fields, label(node, "devices.tlsChecked", "Last TLS check", "Letzte TLS-Prüfung"), timestampText(node, tls.checkedAt));
+      addDefinition(fields, label(node, "devices.tlsExpiry", "Certificate expiry", "Zertifikat gültig bis"), timestampText(node, tls.notAfter));
+      addDefinition(fields, label(node, "devices.tlsSans", "Certificate SANs", "Zertifikat-SANs"), [].concat(tls.dnsSans || [], tls.ipSans || []).join(", ") || display(node, tls.subjectAltName));
+      addDefinition(fields, "SHA-256", display(node, tls.fingerprintSha256));
+      addDefinition(fields, label(node, "devices.tlsValidation", "TLS validation", "TLS-Validierung"), tls.status ? ["CA " + booleanText(node, tls.caTrusted, "trusted", "vertraut", "untrusted", "nicht vertraut"), "SAN " + booleanText(node, tls.hostnameMatched, "matched", "passend", "mismatch", "abweichend"), "ID " + booleanText(node, tls.identityMatched, "matched", "passend", "mismatch", "abweichend")].join(" · ") : missing(node));
     }
     function renderDevices(node, result, state) {
       node._shellyMaintenanceDeviceData = result || {};
@@ -294,7 +308,9 @@
         display(node, summary.updateAvailable) + " " + label(node, "filters.updateAvailable", "update available", "Update verfügbar"),
         display(node, summary.error) + " " + label(node, "filters.error", "errors", "Fehler"),
         display(node, summary.offline) + " offline",
-        display(node, summary.rebootDue) + " " + label(node, "filters.rebootDue", "reboot due", "Neustart fällig")
+        display(node, summary.rebootDue) + " " + label(node, "filters.rebootDue", "reboot due", "Neustart fällig"),
+        display(node, summary.tlsVerified) + " " + label(node, "filters.tlsVerified", "TLS verified", "TLS verifiziert"),
+        display(node, summary.tlsMissing) + " " + label(node, "filters.tlsMissing", "without HTTPS", "ohne HTTPS")
       ].join(" · ")).appendTo(host);
       if (!devices.length) {
         $("<div>").addClass("shelly-view-state shelly-view-state-empty").text(label(node, "devices.empty", "No devices match this filter.", "Keine Geräte entsprechen diesem Filter.")).appendTo(host);

@@ -6,7 +6,7 @@
 
 ## Use at your own risk – no warranty
 
-The software is provided **“as is”** under the MIT License, without warranty of any kind. Device APIs and firmware can change. Discovery, firmware updates, reboots, relay actions and automatic shutdown can cause interruption, equipment or electrical damage, building or data damage, consequential loss, outages or costs. Use dry-run, a small pilot group, staged rollout, supervision, stable power/network service and professional electrical installation.
+The software is provided **“as is”** under the MIT License, without warranty of any kind. Device APIs and firmware can change. Discovery, firmware updates, reboots, native backup/restore operations, relay actions and automatic shutdown can cause interruption, credential exposure, equipment or electrical damage, building or data damage, consequential loss, outages or costs. Use dry-run, a small pilot group, staged rollout, supervision, stable power/network service and professional electrical installation.
 
 Temperature monitoring is not a certified fire-protection or life-safety system. It does not replace smoke alarms, protective equipment, inspection, supervision or applicable electrical/building requirements. Automatic switch-off is disabled unless enabled for an exact device and outputs are not automatically re-enabled.
 

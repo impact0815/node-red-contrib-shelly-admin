@@ -1,4 +1,4 @@
-# Message and action API — 0.5.1
+# Message and action API — 0.6.1
 
 The runtime accepts commands through a node input (`msg.action`) and through Start/Cancel controls in the deployed node's editor dialog. Both paths call the same action dispatcher and produce the same outputs. Unknown actions return `ERR_ACTION` and list the supported actions.
 
@@ -45,7 +45,7 @@ All outputs preserve incoming message properties and add:
 }
 ```
 
-Every device-specific observation/event in 0.5.1 also contains:
+Every device-specific observation/event in 0.6.0 contains:
 
 ```json
 {
@@ -173,6 +173,14 @@ Automatic output shutdown still requires monitor `actions` mode and an exact per
 | `check` | Read-only firmware check |
 | `update` | Firmware update workflow |
 | `reboot` | Reboot and post-action validation |
+| `backup` | Plan or create a rolling encrypted native backup; real execution reboots and requires confirmation |
+| `restore-plan` | Preview compatibility and risks for `msg.backupRef`; never uploads or restores |
+| `snapshot` | Capture and persist a canonical secret-redacted Gen2+ configuration snapshot |
+| `drift-check` | Capture a snapshot, compare it with baseline/desired state and update drift lifecycle |
+| `set-baseline` | Preview or accept the latest/selected snapshot as the device baseline |
+| `tls-plan` | Read-only Easy-RSA/HTTPS capability, broker, CA, inventory-name SAN, DNS-to-inventory-IP gate and backup-gate plan |
+| `tls-deploy` | Confirmed sequential backup, repeated DNS gate, certificate issue/upload, reboot and HTTPS verification |
+| `tls-renew` | Plan renewal by default; set `dryRun:false` and confirm for a real rotation |
 | `cancel` | Abort active request, validation, or stagger wait |
 | `status` | Return active-run snapshot |
 
@@ -182,10 +190,27 @@ Selection and safety inputs:
 - `msg.deviceClass`: class-wide selector: `standard`, `critical`, `test`, or `poor-connection`. It may be used without `allowAll`; when combined with `msg.devices`, both constraints form an intersection.
 - `msg.allowAll:true`: explicit fleet-wide selection; an empty selection otherwise fails closed.
 - `msg.dryRun`: defaults from editor and should remain true for planning.
-- `msg.confirm:true`: mandatory for real input/editor-triggered `update` or `reboot`.
+- `msg.confirm:true`: mandatory for real input/editor-triggered `update`, `reboot`, `backup`, `tls-deploy`, or real `tls-renew`.
 - `msg.firmwarePolicy`: `stable` (default) or `allow-beta`.
 - `msg.condition`: `{type:"always|restartRequired|uptimeAboveSec|ramFreeBelowPct|firmwareAvailable", value?:number}`.
 - `msg.firmwareCheckTimeoutMs`, `deviceTimeoutSeconds`, `runTimeoutSeconds`, `staggerSeconds`, `waitBeforeValidationSeconds`, `validationTimeoutSeconds`, `failFast`.
+- Backup/configuration inputs: `msg.encrypt` (default true), `msg.backupRef`, `msg.snapshotId`, and `msg.setBaseline`.
+- TLS inputs: `msg.certificate` may override `dnsName`, `dnsSuffix`, `includeIpSan`, `validDays`, and `renewBeforeDays` for the current operation. Without `dnsName`, the persisted inventory/device name is normalized; empty, unusable or colliding names use the stable `shelly-<device-id>` fallback. The generated/overridden DNS SAN must resolve to the current inventory IP or planning/deployment fails closed. Private key material is never accepted or emitted.
+- `msg.deploymentMode` for `tls-deploy`: `selected` (default), `missing-only` (skip already verified HTTPS endpoints), or `force` (re-issue and redeploy regardless of current state). Fleet modes require `allowAll:true`, `confirm:true`, and should use `failFast:false` so an unsupported device does not stop later devices. A successful deployment includes a read-only `response.recheck` and compact `response.tlsStatus`.
+
+For TLS fleet runs, an explicit message-level `failFast:false` overrides the editor setting. Retryable per-device failures are recorded and later devices continue sequentially. Per-device `outcome` distinguishes `already-secure`, `unsupported`, `dns-gate-failed`, `updated`, `deployment-failed`, `verification-failed`, and `not-processed`. `results` contains one record per selected device; not-started devices are placeholders and do not increase `summary.processed`. Summary, completion and lifecycle expose `selected`, `processed`, `completed`, `updated`, `failed`, `unsupported`, `skipped`, `alreadySecure`, `verified`, `rechecked`, and `unprocessed`. Here `completed` is every processed non-failed terminal outcome, so `selected = completed + failed + unprocessed`; `unsupported` and `alreadySecure` are subsets of `skipped`.
+
+TLS certificate capability is fail-closed. Gen1 is unsupported. A known Gen2/Plus firmware below 2.0.0 is `firmware-below-2.0.0`. Any Gen2+ device missing `Shelly.PutHTTPServerCert` or `Shelly.PutHTTPServerKey` is `methods-not-advertised`. Support is true only when both RPC methods are actually advertised and known firmware is not below 2.0.0. Capability output includes generation, firmware, minimum firmware, missing methods, explanation and next action.
+
+TLS fleet rollout examples:
+
+```json
+{"action":"tls-deploy","allowAll":true,"deploymentMode":"missing-only","dryRun":false,"confirm":true,"failFast":false}
+```
+
+```json
+{"action":"tls-deploy","allowAll":true,"deploymentMode":"force","dryRun":false,"confirm":true,"failFast":false}
+```
 
 ```json
 {"action":"check","allowAll":true,"firmwarePolicy":"stable"}
@@ -205,6 +230,26 @@ Class-wide check:
 {"action":"update","devices":["shellyplus1pm-aabbccddeeff"],"dryRun":false,"confirm":true,"firmwarePolicy":"stable"}
 ```
 
+Encrypted native backup plan and execution:
+
+```json
+{"action":"backup","devices":["shellyplus1pm-aabbccddeeff"],"dryRun":true,"encrypt":true}
+```
+
+```json
+{"action":"backup","devices":["shellyplus1pm-aabbccddeeff"],"dryRun":false,"confirm":true,"encrypt":true}
+```
+
+Restore preview and drift check:
+
+```json
+{"action":"restore-plan","devices":["shellyplus1pm-aabbccddeeff"],"backupRef":"<backup-id>"}
+```
+
+```json
+{"action":"drift-check","devices":["shellyplus1pm-aabbccddeeff"]}
+```
+
 ### Outputs
 
 1. `shelly-admin/maintenance/result`: result, per-device records, firmware assessment, validation, recovery events, completion and lifecycle.
@@ -212,6 +257,14 @@ Class-wide check:
 3. `shelly-admin/maintenance/errors`: structured errors with effective timeouts.
 
 Firmware checks continue after individual failures/timeouts. For `update`, every selected device is checked before mutation starts. Results and progress expose `checked`, `eligible`, `skipped`, `updated`, `failed`, and `timeouts`; non-eligible devices use reason `no-policy-eligible-update`. Only policy-eligible candidates enter sequential update, stagger, restart and validation work, and update-phase `processed/total` is candidate-scoped. Dry-run returns `plannedUpdates` with device, channel and target version and performs no mutation or waiting. Stable-only rejects beta-only availability. `completion.checkedDevices`, `availableUpdates`, `timeouts`, `errors`, `unprocessed`, and `termination` make the end state auditable.
+
+Every update result also carries `response.reconciliation` (`shelly-admin.ota-reconciliation/1`). Terminal state is `succeeded`, `failed-old-version`, `indeterminate`, or `timed-out`, based on target version, actual version and reconnect evidence.
+
+Native backup capability is detected from the device method list rather than generation alone. A real backup calls `Sys.CreateBackup`, records the separately returned key, explicitly reboots, waits for a newer `Sys.GetStatus.backup.created`, downloads every `Sys.DownloadBackup` chunk, calculates SHA-256 and atomically stores the archive. Archives and keys are separate files; neither key material nor archive bytes enter Node-RED Context or outputs.
+
+`restore-plan` is read-only. It reports exact model/application compatibility, restore-method capability, encryption-key availability, expected reboot/loss of contact, possible network/authentication and energy-counter changes, and `firmwareRollback:false`.
+
+Configuration observations use `kind:"configuration-drift"`, category `configuration`, and lifecycle `opened|present|updated|cleared`. Snapshot values are canonical and secret-redacted; KVS values and script content are represented by hashes. Desired state can be keyed by device ID, class, or `default` in the config node.
 
 ### Editor views and read API
 
@@ -225,7 +278,19 @@ The same one-time-on-first-selection/reopen/manual-Refresh rule applies; status 
 
 ## Config node
 
-The config node has no message input/output. It owns credentials, authorized scan targets, concurrency/timeouts, Context-store persistence, history limits, anomaly profiles/categories, temperature thresholds and exact device policies. Credentials stay in Node-RED credentials. Persisted operational state uses only `node.context().get/set`; use a `localfilesystem` Context store for restart durability.
+The config node has no message input/output. It owns credentials/transport, authorized scan targets, concurrency/timeouts, backup retention, desired state, Context-store persistence, history limits, anomaly profiles/categories, temperature thresholds and exact device policies. Credentials and optional CA material stay in Node-RED credentials. Persisted operational state uses only `node.context().get/set`; binary backup archives use the dedicated filesystem repository. Use a `localfilesystem` Context store for restart durability.
+
+### Mixed credentials and HTTPS
+
+The secret credential-profile map accepts named objects with `username`, `password`, `protocol` (`http|https|auto`), optional `port`, `tls.rejectUnauthorized`, `tls.ca`/credential CA, `tls.fingerprint256`, `maxRetries`, and `retryBaseMs`. The non-secret device map assigns an inventory ID, IP or MAC to a profile name. Runtime/editor summaries expose only profile names/counts, never passwords.
+
+Requests are serialized per device/origin. Digest challenges reuse the nonce with increasing nonce counters; stale challenges are renewed. Transient `408`, `429`, `500`, `502`, `503`, and `504` responses use bounded exponential backoff. TLS verification defaults on; disabling it should be a temporary diagnostic choice, not normal operation.
+
+### Backup and snapshot configuration
+
+The config editor provides localized inline purpose/default/unit/impact help for every 0.6.x transport, credential, backup and snapshot field. An empty backup directory resolves to `<Node-RED userDir>/shelly-admin/backups`. Retention is the intersection of the per-device count (default 10) and maximum age (default 90 days); pruning removes both an archive and its separately stored key. Freshness (default 30 days) is status-only. Native downloads use 8192-byte chunks by default and wait up to 120 seconds for the backup reboot.
+
+Automatic configuration snapshots are enabled by default for reachable Gen2+ devices when no snapshot exists or the reported revision changes. The repository keeps 20 snapshots per device by default. Disabling automatic capture does not delete existing snapshots or disable the explicit `snapshot` action. Desired-state JSON resolves by device ID, then device class, then `default`; it is comparison-only and never applies configuration.
 
 
 ### Three-level device settings (0.5.0)

@@ -1,125 +1,170 @@
 # Importierbare Beispiele
 
-Alle JSON-Dateien sind vollständige Node-RED-Flows: **Menü → Import → Zwischenablage/Datei → Importieren → Deploy**. Öffne vor dem Deploy die Shelly-Administrations-Config-Node und beschränke `targets` auf Netzwerke, die du scannen darfst. Wähle einen `localfilesystem`-Context-Store, damit Inventar und Verlauf einen Neustart überstehen.
+[English (Standard)](README.md) · **Deutsch**
 
-| Flow | Zweck |
-|---|---|
-| `01-discovery-monitor.json` | Kompakter Einstieg für Discovery und Monitoring |
-| `02-safe-maintenance.json` | Kompakter Einstieg für abgesicherte Wartung |
-| `03-complete-operations-en.json` | Vollständiger englischer Betriebs-Flow mit Aktions-Injects, Abbruch, Status, Benachrichtigungs-Routing, Dashboard, Debugging, Firmware-Workflows, Recovery, Temperatur-, Anomalie- und Trendbehandlung |
-| `04-kompletter-betrieb-de.json` | Funktional gleichwertiger vollständiger deutscher Flow |
-| `05-notify-routing.json` | Minimales Routing-Beispiel, das nur Observations mit `notify === true` weiterleitet; den letzten Node mit einem freigegebenen Signal-Sender verbinden |
-| `06-fleet-dashboard-flowfuse.json` | Zweisprachiges (DE/EN) Flotten-Dashboard für FlowFuse Dashboard 2.0 mit Schalten von Relais und Steckdosen; benötigt `@flowfuse/node-red-dashboard` |
+Jede JSON-Datei ist ein vollständiger Node-RED-Flow. Zuerst **ein** Beispiel importieren und seine Ausgaben verstehen; erst danach das nächste ergänzen. Mehrere vollständige Flows gleichzeitig können doppelte Config-Nodes, Zeitpläne, Dashboard-Seiten und Link-Nodes erzeugen.
 
-## Rundgang durch den vollständigen Flow
+## Vor jedem Import
 
-1. **Discovery:** `action:"scan"` mit `mode:"full"` injizieren; Abbruch mit `action:"cancel"`. Inventar und Lifecycle/Fortschritt werden angezeigt und für das Dashboard zwischengespeichert.
-2. **Monitor:** sofort ausführen, abbrechen, Status abfragen oder den periodischen Zeitplan ein-/ausschalten. Öffne die deployte Node für die anklickbaren Ansichten **Einstellungen**, **Aktuelle Befunde**, **Verlauf** und **Gerätedetails**. Eine Ergebnisansicht lädt einmal bei der ersten Auswahl und danach nur über ihren Aktualisieren-Button; es gibt keine periodische Aktualisierung im Editor. Die lesegeschützten Admin-Endpunkte zeigen Lade-, Fehler- und Leerzustände sichtbar an. Der Health-Pfad liefert kompakte Felder `summaryText`/`summaryTextDe`/`humanSummary`/`findingsSummary`/`cards`, während der Router strukturierte Observations für Benachrichtigung, Recovery, Temperatur-, Ressourcen-, elektrische und Trendbehandlung beibehält.
-3. **Benachrichtigungen:** Observations ab 0.5.0 enthalten bereits die effektive `notify`-Entscheidung und `deviceClass`. Das eigene Beispiel leitet nur `notify === true` weiter; ersetze dessen Debug-Node durch deine freigegebene Signal-, E-Mail-, Teams-, MQTT- oder Webhook-Node.
-4. **Dashboard:** im Browser `/shelly-admin-dashboard-de` (oder `-en`) öffnen. Es nutzt nur Node-RED-Core-Nodes (HTTP/Function/Response) und aktualisiert sich alle 15 Sekunden. Eine Alternative für FlowFuse Dashboard 2.0 findest du unten unter [Flotten-Dashboard](#flotten-dashboard-flowfuse-dashboard-20).
-5. **Firmware:** die Prüfung ist nur lesend. Öffne die deployte Maintenance-Node für **Einstellungen**, **Aktueller Status**, **Geräteübersicht** und **Verlauf**. Diese Ansichten verwenden dasselbe einmalige/manuelle Aktualisieren. Die Geräteübersicht bietet lesbare Firmware-/Update-/Recovery-Felder sowie die Filter Update verfügbar, Fehler, Offline, Erfolgreich aktualisiert und Übersprungen. Ein Update prüft zuerst alle ausgewählten Geräte und verarbeitet danach nur richtlinienkonforme Kandidaten. Der Dry-run liefert `plannedUpdates` und löst kein Update, keine Staffelung und keine Validierungswartezeit aus. Der echte Update-Pfad bleibt gesperrt, solange der Flow-Context `shellyAdminArmRealUpdate` nicht exakt `true` ist; er erfordert `confirm:true` und zielt weiterhin auf den nicht passenden Platzhalter `REPLACE-WITH-EXACT-DEVICE-ID`, bis dieser bewusst geändert wird.
-6. **Recovery und Sicherheit:** Recovery-Lifecycle, Temperaturwarnungen, Protokolle automatischer Aktionen, Firmware-Observations, Neustartmuster, Ressourcen-/elektrische Anomalien sowie Latenz-/Temperaturtrends werden an beschriftete Debug-Nodes geleitet.
+1. Node-RED-Benutzerverzeichnis oder Docker-`/data` sichern.
+2. Einen `localfilesystem`-Context-Store in `settings.js` konfigurieren und Node-RED neu starten.
+3. Netzwerkzugriff des Node-RED-Hosts auf die Shelly-Geräte prüfen.
+4. Das exakte autorisierte Zielnetz festlegen, z. B. `192.168.10.0/24`.
+5. Beim Kennenlernen alle echten Wartungsaktionen deaktiviert lassen.
 
-Die Start-/Abbrechen-Schaltflächen im Editor funktionieren erst, wenn die Node deployt ist. Ihre Aktionen entsprechen Nachrichten mit `msg.action`.
+Importpfad: **Menü → Importieren → JSON-Datei auswählen → Importieren**. Vor **Deployen** jede importierte Config-Node öffnen.
 
+## Welcher Flow passt?
 
-## Uptime- und Beta-Hinweis-Felder ab 0.5.0
-
-Alle Beispiel-Config-Nodes speichern `showBetaFirmwareNotices:false`; aktiviere es nur, wenn ein reiner Beta-Hinweis je Gerät/Version gewünscht ist. Observations mit Warning/Critical liefern `uptimeSec`, `uptimeText` und `uptimeTextDe`. Die vollständigen englischen/deutschen Flows und `05-notify-routing.json` erzeugen Benachrichtigungstexte mit lesbarer Uptime und behalten die Bedingung `notify === true` bei.
-
-
-## Flotten-Dashboard (FlowFuse Dashboard 2.0)
-
-![Shelly-Flotten-Dashboard](https://raw.githubusercontent.com/impact0815/node-red-contrib-shelly-admin/main/docs/images/fleet-dashboard.jpg)
-
-`06-fleet-dashboard-flowfuse.json` ist eine Alternative zum Core-Node-Dashboard der Beispiele 03/04. Es stellt die Ausgaben deiner vorhandenen Discovery-, Monitor- und Maintenance-Nodes in [FlowFuse Dashboard 2.0](https://dashboard.flowfuse.com/) dar und kann Relais und Steckdosen schalten. Es wird keine zusätzliche Config-Node und kein zusätzlicher Scan benötigt.
-
-### Funktionen
-
-- **Kennzahlen-Kopf:** online, offline, eingeschaltete Kanäle, Hinweise, verfügbare Updates, Gesamtleistung, wärmstes Gerät; Klick auf eine Kennzahl filtert.
-- **Laufstatus** mit Fortschritt für Discovery, Monitor und Wartung.
-- **Schalten:** Relais und Steckdosen mit bis zu 4 Kanälen, direkt über die lokale Shelly-API. Kanalnamen aus der Shelly-App werden angezeigt, der Knopf zeigt den neuen Zustand sofort und wird durch Nachlesen am Gerät bestätigt. Geräte der Klasse *kritisch* erfordern einen zweiten Klick.
-- **Leistungswerte:** Kanalleistungen (Gen2+ `switch:N`/`pm1:N`/`em:N`/`em1:N`, Gen1 `meters`/`emeters`) werden je Gerät summiert; Geräte ohne Messung zeigen keinen Wert statt 0 W.
-- **Ansichten:** Kacheln, sortierbare Tabelle (inkl. Schalt-Spalte), Hinweise (aktive Observations, Lifecycle-Verlauf, technische Fehler) und Firmware (aktuelle/Ziel-Version, Beta-Angebote, Dry-run und Update für ausgewählte Geräte).
-- **Suchen, Filtern, Sortieren, Gruppieren:** Volltextsuche über Name, IP, Modell, App, ID und MAC; Filter nach Geräteart, Generation, Geräteklasse und Status; 13 Sortierungen inklusive numerischer IP-Sortierung; Gruppierung nach Geräteart, Generation, Geräteklasse oder Status.
-- **Gerätedetails:** Stammdaten und Messwerte (fehlende Werte erscheinen als „Nicht verfügbar“, nie als 0), Schaltkanäle mit Leistung, Spannung, Strom und Energie, 24-h-Verläufe für Temperatur, Leistung und WLAN, aktive Observations, Link zur Weboberfläche, Abfragen, Firmwareprüfung, Neustart, Update und Rohdaten.
-- **Sprachen:** Deutsch und Englisch, im Kopf umschaltbar und im Browser gespeichert; standardmäßig gilt die Browsersprache. Zahlen, Datumsangaben und relative Zeiten folgen der gewählten Sprache; Observation-Texte nutzen `summaryTextDe` bzw. `summaryText`.
-
-### Geräte-Einordnung
-
-Geräte werden vorrangig über ihren **Shelly-Modellcode** eingeordnet. Bei Gen2+ (`SN` Plus, `SP` Pro, `S3` Gen3, `S4` Gen4) bestimmen die zwei Buchstaben nach dem Präfix die Geräteart:
-
-| Code | Geräteart | Beispiele |
+| Flow | Verwenden, wenn… | Verändert Geräte? |
 |---|---|---|
-| `SW` | Relais / Schalter | `SNSW-001P8EU` (Plus 1PM Mini), `S3SW-…` (1PM Gen3) |
-| `PM`, `EM` | Energiemessung | `S3PM-001PCEU16` (PM Mini Gen3), `S4EM-001PXCEU16` (EM Mini Gen4), `SPEM-…` (Pro 3EM) |
-| `PL` | Steckdose | `SNPL-…` (Plus Plug S), `S4PL-…` (Power Strip Gen4) |
-| `DM` / `DC` | Dimmer / RGBW | `SNDM-…`, `SNDC-…` |
-| `SN` | Sensor (`SNSN-0024X` i4 als Eingang) | `SNSN-0013A` (Plus H&T) |
+| `00-first-time-user.json` | dies die erste Installation ist | Nein, mit den nummerierten Standardschritten |
+| `01-discovery-monitor.json` | ein kompakter lesender Scanner/Monitor gesucht wird | Nein |
+| `02-safe-maintenance.json` | Discovery verstanden ist und abgesicherte Wartung benötigt wird | Erst nach bewusster Dry-run-/Bestätigungsänderung |
+| `03-complete-operations-en.json` | der vollständige englische Betriebsflow gewünscht ist | Einige Pfade können; echte Pfade sind gesperrt |
+| `04-kompletter-betrieb-de.json` | der gleichwertige deutsche Betriebsflow gewünscht ist | Einige Pfade können; echte Pfade sind gesperrt |
+| `05-notify-routing.json` | nur Observations mit `notify === true` weitergeleitet werden sollen | Nein |
+| `06-fleet-dashboard-flowfuse.json` | das ältere eigenständige Flotten-Dashboard benötigt wird | Schalt-/Wartungsaktionen können Geräte ändern |
+| `07-safe-change-pipeline.json` | Backup, Restore-Vorschau, Snapshots und Drift benötigt werden | Backup kann rebooten; Restore bleibt Vorschau |
+| `08-dashboard-safe-change-tls.json` | Dashboard 1.0.0, Safe Change und optionaler TLS-Ablauf gewünscht sind | Ja, aber reale Pfade verlangen ausdrückliche Schranken |
 
-Gen1-Geräte werden über ihre `SH…`-Präfixe erkannt. Geräte im Rollladenprofil erscheinen als Rollläden und sind nicht schaltbar. Ohne Modellcode werden App-Name und zuletzt Modellname verwendet: „1PM/2PM“ gilt als Schalter mit Messung, „PM/EM“ ohne vorangestellte Ziffer als Messgerät.
+## Erster erfolgreicher Lauf
 
-### Einrichtung
+### Schritt 1 — `00-first-time-user.json` importieren
 
-1. Dashboard-Paket installieren: `npm install @flowfuse/node-red-dashboard`
-2. `06-fleet-dashboard-flowfuse.json` importieren und deployen.
-3. Die sieben Link-Out-Nodes **„Shelly → Dashboard …“** in den Tab mit deinen shelly-admin-Nodes verschieben (`Ctrl+X`, `Ctrl+V`; Link-Verbindungen bleiben erhalten) und verbinden:
+In der Shelly-Admin-Config-Node setzen:
 
-   | Node | Ausgang 1 | Ausgang 2 | Ausgang 3 |
-   |---|---|---|---|
-   | Discovery | Inventory | Events | Errors |
-   | Monitor | Health | Alerts | Errors |
-   | Maintenance | Maintenance result | Maintenance progress | Errors |
+- **Targets:** `192.168.1.0/24` durch autorisiertes Netz ersetzen;
+- **Context store:** dateibasierten Store auswählen;
+- **Zugangsdaten:** nur Credential-Felder verwenden, nie Function-/Inject-Nodes;
+- **Firmware-Richtlinie:** Stable-only beibehalten;
+- **Geplante Neustarts:** deaktiviert lassen.
 
-4. Die drei Link-In-Nodes **„Dashboard command → …“** in denselben Tab verschieben und jeweils mit dem **Eingang** der passenden Discovery-, Monitor- oder Maintenance-Node verbinden.
-5. Deployen, `/dashboard/shellies` öffnen und **Inventar prüfen** klicken. Die Schaltknöpfe erscheinen nach etwa 10 Sekunden.
+Deployen und die nummerierten Inject-Nodes verwenden:
 
-Pro Node-RED-Instanz wird nur eine `ui-base` unterstützt. Wenn du Dashboard 2.0 bereits nutzt, lösche die importierte `ui-base` „Shelly Admin“ aus den Konfigurations-Nodes und weise die Seite „Shellies“ deinem eigenen Dashboard zu.
+1. **Vollscan** — erwartete Ausgabe ist ein Inventar mit gefundenen Geräten.
+2. **Einmal überwachen** — erwartete Ausgabe ist aktueller Zustand; fehlende Messwerte erscheinen als nicht verfügbar, nicht als Null.
+3. **Firmware prüfen** — erwartete Ausgabe zeigt Verfügbarkeit, installiert aber nichts.
 
-### Schalten
+Erscheint kein Gerät, Zielbereich, Routing/Firewall, lokale API und Zugangsdaten prüfen. Discovery arbeitet lokal und nutzt die Shelly Cloud nicht.
 
-Das Schalten nutzt nicht die shelly-admin-Nodes; der Flow spricht die Geräte direkt an:
+### Schritt 2 — Fehler vor dem Fortfahren prüfen
 
-| | Zustand lesen | Kanalnamen | Schalten |
-|---|---|---|---|
-| Gen2+ | `/rpc/Shelly.GetStatus` | `/rpc/Shelly.GetConfig` | `/rpc/Switch.Set?id=N&on=true` |
-| Gen1 | `/status` | `/settings` | `/relay/N?turn=on` |
+Mitgelieferte Debug-Nodes öffnen beziehungsweise verbinden. Authentifizierungs-, Timeout- und Erreichbarkeitsfehler zuerst beheben. Nicht durch größere Scanbereiche oder `allowAll:true` umgehen.
 
-- Der Zustand wird alle 30 Sekunden gelesen (max. 5 Anfragen pro Sekunde), die Kanalnamen alle 6 Stunden.
-- Geschaltet werden nur Relais und Steckdosen, nur bekannte Kanäle und nur Geräte, die online sind; die Prüfung erfolgt serverseitig im Flow.
-- Weise Geräten, die nicht versehentlich ausgeschaltet werden dürfen (z. B. die Steckdose von Router oder Node-RED-Host), die Geräteklasse *kritisch* zu; sie erfordern einen zweiten Klick.
-- **Passwortgeschützte Geräte:** in der Node **„Shelly HTTP“** die Authentifizierung eintragen – *Digest* für Gen2+, *Basic* für Gen1, Benutzer `admin`. Das funktioniert, wenn alle Geräte dasselbe Passwort haben.
+### Schritt 3 — sichere Änderungen ergänzen
 
-Das Schalten benötigt keine Wartungsfreigabe; diese bleibt Firmwareupdates und Neustarts vorbehalten.
+`07-safe-change-pipeline.json` erst importieren, wenn der lesende Flow funktioniert:
 
-### Sicherheit
+1. Exakte gefundene Geräte-ID in das Beispiel kopieren.
+2. Zuerst Backup-Plan ausführen.
+3. `dryRun:true` beibehalten, bis der Plan stimmt.
+4. Echtes Backup nutzt `dryRun:false` und `confirm:true`; es kann das Gerät neu starten.
+5. Zurückgegebene `backup.id` in die Restore-Vorschau kopieren. `restore-plan` lädt kein Archiv hoch.
 
-- Firmwareupdates und Neustarts sind nur möglich, solange die **Wartung im Dashboard freigeschaltet** ist (10 Minuten).
-- Nur ausgewählte Geräte, **max. 5 pro Befehl**.
-- **Zweistufige Bestätigung** im Dashboard, zusätzlich serverseitig im Flow geprüft.
-- Die Maintenance-Node erhält `confirm:true`; ihre Standardrichtlinie „nur Stable“ gilt weiterhin.
-- Firmwareprüfung und Dry-run sind nur lesend. „Aus Dashboard entfernen“ blendet ein Gerät nur im Dashboard aus; das Inventar bleibt unverändert.
-- Observations werden unabhängig von `notify` angezeigt; für Benachrichtigungen `05-notify-routing.json` verwenden.
+## Dashboard-1.0.0-Anleitung
 
-### Persistenz
+### Voraussetzung
 
-Dashboard-Modell und 24-h-Verlauf liegen im Context-Store `file`, mit Rückfall auf den Standard-Store (Daten gehen dann beim Neustart verloren):
+FlowFuse Dashboard 2.0 im Node-RED-Benutzerverzeichnis installieren:
 
-```javascript
-contextStorage: {
-    default: { module: "memory" },
-    file: { module: "localfilesystem", config: { flushInterval: 30 } }
-},
+```bash
+cd ~/.node-red
+npm install @flowfuse/node-red-dashboard
 ```
 
-### Fehlerbehebung
+Node-RED vor dem Dashboard-Import neu starten.
 
-| Symptom | Ursache / Lösung |
+### `08-dashboard-safe-change-tls.json` importieren und verbinden
+
+Das Beispiel enthält Dashboard-Seiten und benannte Link-Nodes. Vorhandene Shelly-Admin-Ausgänge so verbinden:
+
+| Quellausgang | Dashboard-Link-Node |
 |---|---|
-| „Noch keine Geräte“ | Link-Out-Nodes nicht verbunden oder noch kein Inventarlauf abgeschlossen. **Inventar prüfen** klicken. |
-| Leistung zeigt 0 W oder fehlt | Das Gerät misst nicht, oder die Payload hat eine andere Struktur. Debug-Node **„Diagnostics: device without power“** aktivieren, **Jetzt abfragen** klicken und ein Issue mit der Ausgabe anlegen. |
-| Keine Schaltknöpfe | Zustand noch nicht gelesen (30 s warten oder in der Detailansicht **Zustand lesen** klicken), oder das Gerät ist nicht als Relais/Steckdose eingeordnet. |
-| „Gerät verlangt Anmeldung“ | Authentifizierung in der Node **„Shelly HTTP“** eintragen (siehe *Schalten*). |
-| Gerät in falscher Kategorie | **Modell / Code** und **App / Profil** aus der Detailansicht notieren und ein Issue anlegen. |
-| Update-/Neustart-Button deaktiviert | Zuerst **Wartung freischalten** klicken. |
-| „not properly configured“ nach dem Import | Seite `Shellies` deinem Dashboard (`ui-base`) und die Gruppe der Seite zuweisen. |
+| Discovery-Inventar | `Dashboard Inventar` |
+| Discovery-Ereignisse | `Dashboard Ereignisse` |
+| Monitor-Health | `Dashboard Health` |
+| Monitor-Hinweise | `Dashboard Hinweise` |
+| Maintenance-Fortschritt | `Dashboard Wartung Fortschritt` |
+| Maintenance-Ergebnis | `Dashboard Wartung Ergebnis` |
+| Strukturierte Fehlerpfade | `Dashboard Fehler` |
+
+Dashboard-Befehlsausgänge mit den passenden deployten Nodes verbinden:
+
+- `Befehl an Discovery` → Discovery-Eingang;
+- `Befehl an Monitor` → Monitor-Eingang;
+- `Befehl an Maintenance` → Maintenance-Eingang.
+
+Die vorhandene gemeinsame Config-Node nicht ersetzen. ID und alle `admin`-Referenzen erhalten.
+
+### Bedeutung der HTTPS-Labels
+
+Gerätekacheln und Übersicht verwenden den letzten gespeicherten Safe-Change-/TLS-Nachweis:
+
+- **HTTPS verifiziert** — letzte Evidenz hat CA, SAN, Fingerprint und Identität bestanden;
+- **HTTPS nicht verifiziert** — fähig/geprüft, aber kein vollständig verifiziertes Ergebnis;
+- **HTTPS nicht unterstützt** — Capability-Evidenz schließt Deployment aus;
+- **HTTPS Fehler** — DNS-Gate, Deployment oder Prüfung ist fehlgeschlagen;
+- **HTTPS ungeprüft** — noch kein TLS-Ergebnis gespeichert.
+
+Kachel öffnen, um Ablaufdatum, CA-Vertrauen, SANs, Fingerprint, Capability-Grund, fehlende RPC-Methoden, Fehlerdetails und nächste Aktion zu sehen.
+
+Nach Import eines neueren Dashboard-Flows ältere importierte Dashboard-Nodes/-Seiten entfernen oder deaktivieren, damit keine doppelten UIs entstehen. Ein npm-Update kann einen bereits importierten Flow nicht verändern.
+
+## Optionale eigene CA und TLS-Operationen
+
+Für normalen HTTP-Betrieb ist keine CA nötig. Zertifikatsautomation deaktiviert lassen, solange keine privaten HTTPS-Zertifikate gewünscht sind.
+
+Für die optionale Einrichtung [Optionale eigene CA](../docs/OPTIONAL-CUSTOM-CA.de.md) ([English](../docs/OPTIONAL-CUSTOM-CA.md)) befolgen. Vor einer Flottenoperation einen lesenden Canary-Plan und ein beaufsichtigtes Canary-Deployment abschließen.
+
+Lesender Flottencheck:
+
+```json
+{"action":"tls-plan","allowAll":true,"dryRun":true,"failFast":false}
+```
+
+Bevorzugter erster Flottenrollout:
+
+```json
+{"action":"tls-deploy","allowAll":true,"deploymentMode":"missing-only","dryRun":false,"confirm":true,"failFast":false}
+```
+
+`force` stellt für jedes geeignete Gerät neu aus und ist nur für eine geplante Rotation vorgesehen. Die Verarbeitung bleibt strikt sequenziell.
+
+## Gemischte Zugangsdaten
+
+Profil-Secrets im Credential-Feld der Config-Node speichern:
+
+```json
+{"garage":{"username":"admin","password":"secret","protocol":"https","tls":{"rejectUnauthorized":true}}}
+```
+
+Geräte-ID/IP im nicht geheimen Feld dem Profil zuordnen:
+
+```json
+{"shellyplus1pm-aabbcc":"garage","192.168.10.55":"garage"}
+```
+
+Echte Secrets nicht mit einem Flow exportieren.
+
+## Sicherheitscheck vor echter Wartung
+
+Vor Update, Neustart, Backup oder Zertifikatsdeployment:
+
+- [ ] Exakte Geräte sind ausgewählt.
+- [ ] Dry-run-/Plan-Ausgabe ist geprüft.
+- [ ] Stabile Strom- und Netzwerkversorgung ist vorhanden.
+- [ ] Aktuelle Node-RED- und Geräte-Backups existieren.
+- [ ] Physisches Recovery-Verfahren ist bekannt.
+- [ ] Wartungsfenster wird beaufsichtigt.
+- [ ] `confirm:true` gilt nur für den beabsichtigten Lauf.
+- [ ] Finales Ergebnis enthält jedes ausgewählte Gerät oder explizite `not-processed`-Einträge.
+
+## Import-Probleme beheben
+
+- **Unbekannte Dashboard-Node:** `@flowfuse/node-red-dashboard` installieren, Node-RED neu starten und erneut importieren.
+- **Doppelte Config-Nodes:** die bereits referenzierte Node behalten und importierte Betriebsnodes darauf umstellen.
+- **Inventar nach Neustart weg:** konfigurierten Datei-Context-Store auswählen.
+- **Nur ein Gerät wird geändert:** Maintenance-Ergebnis/-Fortschritt prüfen und `allowAll:true`, Deployment-Modus sowie finale Geräteergebnisse kontrollieren.
+- **HTTPS-Kachel bleibt ungeprüft:** lesenden TLS-Plan/Recheck ausführen; ein Paketupdate erzeugt keine TLS-Evidenz.
+- **Kachel zeigt nicht unterstützt:** Firmware und exakt fehlende RPC-Methoden prüfen; die Generation allein reicht nicht.

@@ -1,0 +1,37 @@
+[Unit]
+Description=Shelly Easy-RSA PKI broker (Unix socket only)
+After=local-fs.target
+ConditionPathExists=/opt/shelly-pki-broker/shelly-pki-broker.py
+
+[Service]
+Type=simple
+User=shelly-pki
+Group=shelly-pki-client
+SupplementaryGroups=shelly-pki
+EnvironmentFile=/etc/shelly-pki/broker.env
+RuntimeDirectory=shelly-pki
+RuntimeDirectoryMode=0750
+UMask=0007
+ExecStart=/usr/bin/python3 /opt/shelly-pki-broker/shelly-pki-broker.py
+Restart=on-failure
+RestartSec=5s
+
+# Hardening. If EASYRSA_PKI is elsewhere, add that parent to ReadWritePaths.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/var/lib/easy-rsa /run/shelly-pki
+
+[Install]
+WantedBy=multi-user.target

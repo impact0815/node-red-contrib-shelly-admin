@@ -1,0 +1,150 @@
+[
+  {
+    "id": "c060000000000001",
+    "type": "tab",
+    "label": "Shelly Admin · Safe changes 0.6.0",
+    "disabled": false,
+    "info": "P0/P1/P2 examples. Replace the placeholder device ID only after discovery. Backup dry-run is safe; real backup reboots the selected device and requires dryRun:false plus confirm:true. restore-plan never restores."
+  },
+  {
+    "id": "c060000000000002",
+    "type": "shelly-admin-config",
+    "name": "Safe change configuration",
+    "targets": "192.168.1.0/24",
+    "autoSubnets": false,
+    "contextStore": "file",
+    "firmwarePolicy": "stable",
+    "pollIntervalSeconds": 60,
+    "offlineFailureThreshold": 3,
+    "recoveryMinOfflineMinutes": 5,
+    "protocol": "http",
+    "tlsRejectUnauthorized": true,
+    "deviceCredentials": "{}",
+    "desiredState": "{}",
+    "configurationSnapshotsEnabled": true,
+    "configurationMaxSnapshots": 20,
+    "backupRetentionCount": 10,
+    "backupRetentionDays": 90,
+    "backupFreshnessDays": 30
+  },
+  {
+    "id": "c060000000000003",
+    "type": "shelly-admin-maintenance",
+    "z": "c060000000000001",
+    "name": "Safe change pipeline",
+    "admin": "c060000000000002",
+    "action": "check",
+    "deviceSelectors": "REPLACE-WITH-EXACT-DEVICE-ID",
+    "allowAll": false,
+    "dryRun": true,
+    "firmwarePolicy": "stable",
+    "staggerSeconds": 30,
+    "validationTimeoutSeconds": 180,
+    "x": 560,
+    "y": 220,
+    "wires": [["c060000000000020"], ["c060000000000021"], ["c060000000000022"]]
+  },
+  {
+    "id": "c060000000000004",
+    "type": "inject",
+    "z": "c060000000000001",
+    "name": "Backup plan · no reboot",
+    "props": [{"p":"action","v":"backup","vt":"str"},{"p":"devices","v":"REPLACE-WITH-EXACT-DEVICE-ID","vt":"str"},{"p":"dryRun","v":"true","vt":"bool"},{"p":"encrypt","v":"true","vt":"bool"}],
+    "x": 210,
+    "y": 100,
+    "wires": [["c060000000000003"]]
+  },
+  {
+    "id": "c060000000000005",
+    "type": "inject",
+    "z": "c060000000000001",
+    "name": "REAL encrypted backup · reboots",
+    "props": [{"p":"action","v":"backup","vt":"str"},{"p":"devices","v":"REPLACE-WITH-EXACT-DEVICE-ID","vt":"str"},{"p":"dryRun","v":"false","vt":"bool"},{"p":"confirm","v":"false","vt":"bool"},{"p":"encrypt","v":"true","vt":"bool"}],
+    "x": 220,
+    "y": 140,
+    "wires": [["c060000000000003"]]
+  },
+  {
+    "id": "c060000000000006",
+    "type": "inject",
+    "z": "c060000000000001",
+    "name": "Restore preview only",
+    "props": [{"p":"action","v":"restore-plan","vt":"str"},{"p":"devices","v":"REPLACE-WITH-EXACT-DEVICE-ID","vt":"str"},{"p":"backupRef","v":"REPLACE-WITH-BACKUP-ID","vt":"str"}],
+    "x": 190,
+    "y": 200,
+    "wires": [["c060000000000003"]]
+  },
+  {
+    "id": "c060000000000007",
+    "type": "inject",
+    "z": "c060000000000001",
+    "name": "Capture snapshot + drift check",
+    "props": [{"p":"action","v":"drift-check","vt":"str"},{"p":"devices","v":"REPLACE-WITH-EXACT-DEVICE-ID","vt":"str"}],
+    "x": 220,
+    "y": 260,
+    "wires": [["c060000000000003"]]
+  },
+  {
+    "id": "c060000000000008",
+    "type": "inject",
+    "z": "c060000000000001",
+    "name": "Preview baseline change",
+    "props": [{"p":"action","v":"set-baseline","vt":"str"},{"p":"devices","v":"REPLACE-WITH-EXACT-DEVICE-ID","vt":"str"},{"p":"dryRun","v":"true","vt":"bool"}],
+    "x": 200,
+    "y": 320,
+    "wires": [["c060000000000003"]]
+  },
+  {
+    "id": "c060000000000009",
+    "type": "inject",
+    "z": "c060000000000001",
+    "name": "Accept latest snapshot as baseline",
+    "props": [{"p":"action","v":"set-baseline","vt":"str"},{"p":"devices","v":"REPLACE-WITH-EXACT-DEVICE-ID","vt":"str"},{"p":"dryRun","v":"false","vt":"bool"}],
+    "x": 230,
+    "y": 360,
+    "wires": [["c060000000000003"]]
+  },
+  {
+    "id": "c060000000000020",
+    "type": "debug",
+    "z": "c060000000000001",
+    "name": "Safe change result",
+    "active": true,
+    "complete": "true",
+    "x": 830,
+    "y": 180,
+    "wires": []
+  },
+  {
+    "id": "c060000000000021",
+    "type": "debug",
+    "z": "c060000000000001",
+    "name": "Per-device progress",
+    "active": true,
+    "complete": "true",
+    "x": 840,
+    "y": 240,
+    "wires": []
+  },
+  {
+    "id": "c060000000000022",
+    "type": "debug",
+    "z": "c060000000000001",
+    "name": "Safe change errors",
+    "active": true,
+    "complete": "true",
+    "x": 830,
+    "y": 300,
+    "wires": []
+  },
+  {
+    "id": "c060000000000023",
+    "type": "comment",
+    "z": "c060000000000001",
+    "name": "Safety lock: real backup inject starts with confirm=false",
+    "info": "Review the dry-run, use one exact device ID, verify a maintenance window and only then edit the real-backup inject to confirm=true. The restore action intentionally stops at preview in 0.6.0.",
+    "x": 620,
+    "y": 60,
+    "wires": []
+  }
+]

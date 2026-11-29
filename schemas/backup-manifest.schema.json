@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/impact0815/node-red-contrib-shelly-admin/schemas/backup-manifest.schema.json",
+  "title": "Shelly Admin native backup manifest",
+  "type": "object",
+  "required": ["schema", "id", "deviceId", "capturedAt", "size", "sha256", "encrypted", "archive"],
+  "properties": {
+    "schema": {"const": "shelly-admin.backup-manifest/1"},
+    "id": {"type": "string"},
+    "deviceId": {"type": "string"},
+    "deviceName": {"type": ["string", "null"]},
+    "model": {"type": ["string", "null"]},
+    "application": {"type": ["string", "null"]},
+    "firmware": {"type": ["string", "null"]},
+    "createdAt": {"type": "string"},
+    "capturedAt": {"type": "string", "format": "date-time"},
+    "size": {"type": "integer", "minimum": 1},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "encrypted": {"type": "boolean"},
+    "archive": {"type": "string"},
+    "keyRef": {"type": ["string", "null"]}
+  },
+  "additionalProperties": true
+}

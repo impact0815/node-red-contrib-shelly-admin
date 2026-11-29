@@ -73,6 +73,24 @@ test("passes the configured timeout to a Gen2 firmware check", async () => {
   assert.equal(result.available.stable, "1.5.0");
 });
 
+test("rpcPost sends Shelly RPC parameters as an exact JSON POST body", async () => {
+  let observed;
+  const client = new ShellyClient({
+    request: async (url, options) => {
+      observed = { url, options };
+      return { data: { len: 4, restart_required: false } };
+    }
+  });
+  const params = { data: "A+\nB", append: false };
+  const response = await client.rpcPost("192.0.2.42", "Shelly.PutHTTPServerCert", params, { timeoutMs: 4321 });
+  assert.equal(new URL(observed.url).pathname, "/rpc/Shelly.PutHTTPServerCert");
+  assert.equal(new URL(observed.url).search, "");
+  assert.equal(observed.options.method, "POST");
+  assert.deepEqual(observed.options.body, params);
+  assert.equal(observed.options.timeoutMs, 4321);
+  assert.equal(response.data.len, 4);
+});
+
 test("passes 5000 ms unchanged to every Gen1 firmware-check request", async () => {
   const requests = [];
   const client = new ShellyClient({

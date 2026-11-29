@@ -1,20 +1,101 @@
-## 0.5.2
-
-- Documentation and examples only. No runtime code changes compared to 0.5.1.
-- Added the FlowFuse Dashboard 2.0 fleet dashboard example.
-- Added relay and plug switching with support for up to 4 channels.
-- Added per-channel power and state display.
-- Added the anonymized fleet dashboard screenshot.
-- Updated English and German dashboard documentation.
 # Changelog
+
+## 1.0.0
+
+- Promoted the tested 0.8.1 runtime and fail-closed TLS fleet behavior to the first stable release.
+- Made the PKI broker-client contract tests portable across Windows, Linux, and macOS while retaining a real Unix-domain-socket integration test on supported platforms.
+- Expanded CI to cover native Windows and macOS in addition to the existing Linux Node.js matrix.
+- Added five explicit HTTPS states to every FlowFuse Dashboard device card: verified, not verified, unsupported, error and unchecked.
+- Added HTTPS verified/attention/unchecked counters to the overview tile.
+- Reorganized the English default and German READMEs around a beginner-safe quick start, read-only first run, safe upgrade and dashboard workflow.
+- Rewrote both example guides with exact Dashboard Link-node wiring, expected output, mutation warnings and troubleshooting.
+- Added separate optional English/German custom-CA guides that keep the private CA key outside Node-RED and require Canary-first verification.
+- Added regression coverage for card classification, overview aggregation, bilingual labels and documentation links.
+
+## 0.8.1
+
+- Fixed TLS fleet continuation so an explicit `failFast:false` overrides the node setting and retryable per-device errors such as `ERR_TLS_VERIFY_TIMEOUT` do not stop later selected devices.
+- Added complete per-device outcomes and consistent summary/completion/lifecycle counters, including explicit `not-processed` records when a true fail-fast or cancellation leaves devices unstarted.
+- Separated already-secure, unsupported, DNS-gate, deployment-failure, verification-failure and not-processed outcomes; unsupported devices are no longer generic errors.
+- Made TLS certificate capability fail closed: Gen1 is unsupported, known firmware below 2.0.0 is unsupported, and Gen2+ is supported only when both certificate/key RPC methods are advertised.
+- Expanded the normal fleet dashboard, Safe Change TLS view and Maintenance editor with generation, firmware, capability reason, missing RPC methods, error details, next action, counters and legend.
+- Added regression coverage for timeout continuation, fail-fast override, final accounting, not-processed outcomes, capability decisions and dashboard wiring.
+
+## 0.8.0
+
+- Added explicit `missing-only` and `force` TLS fleet deployment modes while keeping `selected` as the backward-compatible default.
+- Required explicit `allowAll:true` plus `confirm:true` for fleet-wide certificate mutations and kept all device work strictly sequential.
+- Made `missing-only` skip already verified HTTPS endpoints and made `force` re-issue/redeploy for every eligible device regardless of previous state.
+- Added a read-only TLS recheck after every successful deployment and retained safe status, CA/SAN/fingerprint/expiry/identity metadata.
+- Exposed fleet recheck, both rollout modes, counters, per-device TLS evidence and Canary results in the normal Dashboard and Maintenance editor views.
+- Added regression coverage for all-device scope gating, skip/force behavior, sequential rechecks, summaries and Dashboard wiring.
+
+## 0.7.3
+
+- Moved `Shelly.PutHTTPServerCert` and `Shelly.PutHTTPServerKey` PEM chunks from URL query parameters to exact JSON POST bodies, matching the successful Shelly Web UI transport.
+- Enforced certificate-before-key ordering, replace-then-append chunk semantics and cumulative device `len` checks so truncated or duplicated uploads fail before reboot.
+- Delayed pair acceptance until both complete files are present; intermediate `restart_required:false` responses are expected, while the final key response must be `true`.
+- Validated the broker certificate/key public keys, fingerprint, configured CA signature, DNS SAN and IP SAN before device mutation, and uploaded canonical PEM blocks only.
+- De-duplicated concurrent deployments per device so one in-flight deployment causes one certificate issuance.
+- Gated reboot on complete matching-pair acceptance and made post-reboot success require CA trust, DNS SAN, IP SAN, fingerprint and technical device identity.
+- Added regression coverage for POST transport, ordering, reconstruction, single issuance, matching-pair propagation, reboot gating and all post-reboot validation dimensions.
+- Preserved config-node ID `fdf7289dd829149e`, references, Broker/CA integration, Dashboard, flows and existing working features.
+
+## 0.7.2
+
+- Derived the default certificate DNS SAN from the persisted inventory/device name instead of the technical Shelly device ID; `Shelly-1OG-Flur` now plans `shelly-1og-flur.schulte.local`.
+- Added deterministic DNS-safe normalization, collision detection and a documented stable `shelly-<device-id>` fallback for empty, unusable or colliding names.
+- Added a fail-closed DNS gate to TLS planning and deployment. The generated DNS SAN must resolve and one resolved address must equal the current inventory IP; the gate is repeated immediately before certificate issuance.
+- Retained the technical device ID for inventory keys, selection, broker request names and pre-/post-deployment device-identity verification.
+- Added regression coverage for the Canary SAN/IP pair, normalization, fallback, collisions, DNS lookup failure, address mismatch and device-identity enforcement.
+- Kept the existing config-node ID `fdf7289dd829149e`, references, broker/CA integration, dashboard flow and existing working flows compatible.
+- Deferred an explicit supported-device fleet certificate rollout mechanic to the next version; this release remains Canary-first and does not add fleet rollout behavior.
+
+## 0.7.1
+
+- Fixed the config-node editor so Easy-RSA/TLS controls are captured from their live inputs without reapplying migration defaults during save.
+- Preserved `tlsAutomationEnabled: true`, custom DNS suffixes such as `schulte.local`, and every other Easy-RSA setting through save, flow serialization/export and editor reload.
+- Added regression coverage for the existing config-node ID `fdf7289dd829149e`, its Discovery/Monitor/Maintenance references, runtime normalization and the 0.7.0 migration path.
+- Kept Discovery, Maintenance, Monitor, Dashboard, PKI broker and public-CA behavior unchanged.
+
+## 0.7.0
+
+- Added opt-in Easy-RSA HTTPS certificate planning, confirmed sequential deployment and renewal actions through the existing Maintenance node.
+- Added a Unix-socket PKI broker client, capability-based certificate planner, fresh-backup gate, chunked certificate/key upload, controlled reboot and CA/hostname/SAN/fingerprint/device-identity verification.
+- Added Raspberry Pi host installer, systemd broker, independent canary helper, Compose override and German operations/acceptance documentation.
+- Kept the CA private key outside Node-RED and left Enhanced Security/mTLS disabled for a recoverable pilot.
+- Excluded `config.sys.cfg_rev` from semantic drift while retaining its baseline/current revision evidence as a capture trigger.
+- Returned understandable negative backup capability plans during dry runs and added bilingual dashboard explanations.
+- Repaired empty dashboard toasts with non-empty success/warning/error fallbacks and authoritative terminal maintenance outcomes.
+- Preserved existing node types, config-node IDs, `admin` references and output wiring; TLS settings migrate disabled by default.
+
+## 0.6.1
+
+- Fixed migration/editor validation so persisted 0.5.x config nodes remain valid when 0.6.x numeric properties are absent; existing discovery `admin` references and config-node IDs are preserved.
+- Missing legacy numbers continue to receive documented defaults, while non-empty malformed values remain invalid.
+- Added bilingual inline purpose/default/unit/impact help for all 0.6.x transport, TLS, credential, backup, snapshot and desired-state settings.
+- Added the trusted-CA credential editor, and exposed existing backup chunk-size and post-reboot wait settings.
+- Added editor-level regression coverage for upgrading and explicitly re-selecting an existing discovery/config reference.
+- Updated the English/German READMEs, Message API documentation and release notes.
+
+## 0.6.0
+
+* Split the runtime foundation into focused repositories/services, an explicit operation coordinator and a serialized/coalescing persistence queue while retaining public node compatibility.
+* Added per-device credential profiles, HTTP/HTTPS policy, CA/fingerprint verification, digest nonce reuse/counters, per-device request serialization and bounded 408/429/5xx retry/backoff.
+* Added reconnect-based OTA terminal reconciliation (`succeeded`, `failed-old-version`, `indeterminate`, `timed-out`).
+* Added capability-gated, encrypted native Shelly backup with rolling reboot, chunked download, SHA-256, atomic filesystem storage, separate keys, retention and freshness.
+* Added preview-only restore planning with model/application/key checks and explicit network/authentication/counter/reboot warnings.
+* Added secret-redacted canonical configuration snapshots, optional schedule/webhook/KVS/script hashes, baselines, class/device desired state and `configuration-drift` lifecycle observations.
+* Added `backup`, `restore-plan`, `snapshot`, `drift-check` and `set-baseline` Maintenance actions plus JSON Schemas.
+* Reworked bilingual first-time-user documentation and added `00-first-time-user.json` and `07-safe-change-pipeline.json` examples.
 
 ## 0.5.1
 
 - Added configured Shelly names to inventory: Gen2+ uses `Shelly.GetDeviceInfo.name` or `Sys.GetConfig.device.name`; Gen1 uses `/settings.name`.
 - Discovery and Monitor refresh names after every successful probe, including device-side renames and cleared names; inventory schema 3 migrates older entries with `name: null`.
-- Added visible fallback order name â†’ hostname/device ID â†’ IP, with italic/muted fallback labels.
+- Added visible fallback order name → hostname/device ID → IP, with italic/muted fallback labels.
 - Removed the separate all-device button list from Monitor Device Details, Maintenance Device Overview and Config Device Settings; each view now has one slim, dependency-free custom dropdown followed directly by details.
-- Device dropdowns put the bold active sort key first in both selected and opened rows: `Name Â· Type Â· IP`, `Type Â· Name Â· IP`, or `IP Â· Name Â· Type`, while retaining fallback styling, ellipsis/tooltips, bounded scrolling, keyboard operation and outside-click closing.
+- Device dropdowns put the bold active sort key first in both selected and opened rows: `Name · Type · IP`, `Type · Name · IP`, or `IP · Name · Type`, while retaining fallback styling, ellipsis/tooltips, bounded scrolling, keyboard operation and outside-click closing.
 - Added persistent per-view model/type multi-filters with All/None controls and corrected their popovers to stay left-anchored, width-bounded and fully readable inside the editor dialog; existing Maintenance status filters combine with them. Manual refresh preserves sort, type/status filters, selection and scroll.
 - Added class-wide Maintenance checks, updates and reboots through editor buttons and `msg.deviceClass`, retaining dry-run, confirmation, policy, timeout and rolling-execution safeguards.
 - Expanded Config class management with effective maintenance-window summaries, assigned-device membership and each member's next planned reboot.
@@ -82,7 +163,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Separate Firmware, Temperature, Offline/Recovery, Trends, Resources and Electrical card groups, localized titles/explanations, Critical/Warning/Info/Cleared styling and additive `humanSummary` output metadata.
 - Browser-behavior regression tests that click every result tab, verify panel switching and endpoint calls, and exercise loading, error, empty and rendered-finding states in English plus localization contract checks for German.
 - Functional bilingual Maintenance editor navigation with Settings, Current Status, Device Overview and History; policy-aware per-device firmware/check/update/error/recovery fields, filters, bounded persisted run history and `shelly-admin.read`-protected no-store endpoints.
-- Regression coverage proving that Monitor and Maintenance tabs do not schedule periodic editor refresh, load only on first selection/reopen/manual Refresh, keep filters/selection/scroll where possible and render missing values as Not available/Nicht verfÃ¼gbar.
+- Regression coverage proving that Monitor and Maintenance tabs do not schedule periodic editor refresh, load only on first selection/reopen/manual Refresh, keep filters/selection/scroll where possible and render missing values as Not available/Nicht verfügbar.
 
 ### Changed
 
@@ -94,7 +175,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Compatibility and safety
 
-- Existing node types, three-output wiring, state schema 2, Gen1â€“Gen4 support, history/baselines, recovery, anomaly categories, Stable/Beta policy and temperature safety behavior remain intact.
+- Existing node types, three-output wiring, state schema 2, Gen1–Gen4 support, history/baselines, recovery, anomaly categories, Stable/Beta policy and temperature safety behavior remain intact.
 - Real update/reboot retains exact-selection/allow-all, dry-run and confirmation gates. Device-side operations already accepted before cancellation are not claimed to be rolled back.
 
 ## [0.2.0] - 2026-10-02
@@ -120,7 +201,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Compatibility and safety
 
-- Existing node types, output counts, Gen1â€“Gen4 handling, Stable/Beta policy, Context API persistence, structured errors and exact-device shutdown opt-in remain intact.
+- Existing node types, output counts, Gen1–Gen4 handling, Stable/Beta policy, Context API persistence, structured errors and exact-device shutdown opt-in remain intact.
 - No MQTT dependency, automatic re-enable, opaque health grade, defect claim or guaranteed failure prediction was introduced.
 
 ## [0.1.4.1] - 2026-10-02
@@ -147,7 +228,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- Added the configuration-node field **Firmware Check Timeout (ms)** with a documented 2500 ms default and an enforced 250â€“60000 ms range.
+- Added the configuration-node field **Firmware Check Timeout (ms)** with a documented 2500 ms default and an enforced 250–60000 ms range.
 - Propagated the firmware timeout to Gen1 and Gen2+ firmware API requests and the complete per-device check guard; optional `msg.firmwareCheckTimeoutMs` override is supported.
 - Added a structured `completion` record listing checked devices, available updates, timeouts, errors, unprocessed devices and controlled termination details.
 - Added English/German editor labels, help text, README documentation, examples and regression tests for the new timeout, timeout/error continuation, full processing and recovery/error cleanup.
@@ -179,7 +260,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Compatibility and safety
 
-- Retained Node-RED Context API-only persistence, actual-store enumeration, durable `file` store reporting, persistent inventory, generation 1â€“4 discovery through the Gen1/Gen2+ APIs, structured outputs and no built-in MQTT dependency.
+- Retained Node-RED Context API-only persistence, actual-store enumeration, durable `file` store reporting, persistent inventory, generation 1–4 discovery through the Gen1/Gen2+ APIs, structured outputs and no built-in MQTT dependency.
 - Retained exact-device opt-in for automatic temperature shutdown, no automatic re-enable, and the certified-fire-protection disclaimer.
 
 ## [0.1.1] - 2026-10-02
