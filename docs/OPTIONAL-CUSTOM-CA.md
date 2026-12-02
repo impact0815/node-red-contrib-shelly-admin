@@ -4,7 +4,7 @@
 
 > **Optional advanced setup.** Shelly Admin works over HTTP without a private CA. Complete the ordinary installation and read-only inventory/monitoring checks first. Do not enable certificate automation while learning the basic flows.
 
-This guide shows a beginner-safe path for connecting the 1.0.2 TLS workflow to an Easy-RSA CA on a Linux/Docker host. It deliberately keeps the CA private key outside the Node-RED container.
+This guide shows a beginner-safe path for connecting the 1.0.5 TLS workflow to an Easy-RSA CA on a Linux/Docker host. It deliberately keeps the CA private key outside the Node-RED container.
 
 ## What this setup does
 
@@ -99,6 +99,10 @@ sudo ./install-host-service.sh \
 
 The installer creates dedicated users/groups, installs the broker under `/opt/shelly-pki-broker`, writes `/etc/shelly-pki/broker.env`, exposes the public CA at `/etc/shelly-pki/ca.crt`, and prints the numeric client group ID.
 
+For defense in depth, `/etc/shelly-pki/broker.env` can set comma-separated `SHELLY_PKI_ALLOWED_UIDS`, `SHELLY_PKI_ALLOWED_DNS_SUFFIXES`, and `SHELLY_PKI_ALLOWED_IP_NETWORKS`. UID checks use Linux `SO_PEERCRED` and fail closed when configured but unavailable. Confirm the host-visible UID for every authorized container/user namespace before enabling it. SAN restrictions reject out-of-scope issuance before Easy-RSA runs.
+
+> **Private-key bootstrap:** a device without working verified HTTPS may receive its new device private key over HTTP during the first certificate deployment. Run this only on an isolated trusted network, inspect `keyTransport` in the result, and rotate the certificate if transport exposure is suspected. HTTPS certificate or verification failures never trigger an automatic downgrade.
+
 Save that group ID for the Compose step.
 
 Verify the service:
@@ -168,7 +172,7 @@ If the socket is not accessible, compare the container groups with `getent group
 Create a stable local DNS name. Example:
 
 ```text
-shelly-kitchen.home.arpa -> 192.168.10.42
+shelly-kitchen.home.arpa -> 192.0.2.42
 ```
 
 Verify it **from the Node-RED host/container environment**:
@@ -185,7 +189,7 @@ Check the device methods without putting the password in shell history:
 curl --digest --user admin \
   -H 'Content-Type: application/json' \
   -d '{}' \
-  http://192.168.10.42/rpc/Shelly.ListMethods |
+  http://192.0.2.42/rpc/Shelly.ListMethods |
   jq '.methods | map(select(test("Shelly.PutHTTPServer(Cert|Key)")))'
 ```
 
@@ -265,7 +269,7 @@ Certificate and SANs:
 
 ```bash
 openssl s_client \
-  -connect 192.168.10.42:443 \
+  -connect 192.0.2.42:443 \
   -servername shelly-kitchen.home.arpa \
   -CAfile /etc/shelly-pki/ca.crt \
   -verify_return_error </dev/null 2>/dev/null |

@@ -51,7 +51,7 @@ Every device-specific observation/event in 0.6.0 contains:
 {
   "notify": true,
   "deviceClass": "critical",
-  "device": {"id":"shellyplus1-aabbcc","name":"Kitchen","hostname":null,"ip":"192.168.1.20"}
+  "device": {"id":"shellyplus1-aabbcc","name":"Kitchen","hostname":null,"ip":"192.0.2.20"}
 }
 ```
 
@@ -72,7 +72,7 @@ Every device-specific observation/event in 0.6.0 contains:
 Optional inputs: `msg.mode` (`initial`, `incremental`, `full`), `msg.targets` (temporary IP/range/CIDR list), `msg.allowScheduledFull`.
 
 ```json
-{"action":"scan","mode":"full","targets":"192.168.10.0/24"}
+{"action":"scan","mode":"full","targets":"192.0.2.0/24"}
 ```
 
 ### Outputs

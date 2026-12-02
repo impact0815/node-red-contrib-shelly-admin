@@ -1,5 +1,15 @@
 [
   {
+    "id": "comment-guide-105-05",
+    "type": "comment",
+    "z": "tab-notify-050",
+    "name": "Notification routing / Benachrichtigungsrouting",
+    "info": "EN: Connect an observation/result output to the Function node. Only explicit notify === true messages continue. Review the Debug output before attaching an external notification service.\n\nDE: Einen Observation-/Ergebnis-Ausgang mit der Function-Node verbinden. Nur explizite notify === true Nachrichten werden weitergegeben. Vor externen Benachrichtigungen zuerst den Debug-Ausgang prüfen.",
+    "x": 260,
+    "y": 40,
+    "wires": []
+  },
+  {
     "id": "tab-notify-050",
     "type": "tab",
     "label": "Shelly notify routing",
@@ -10,7 +20,7 @@
     "id": "cfg-notify-050",
     "type": "shelly-admin-config",
     "name": "Shelly fleet",
-    "targets": "192.168.1.0/24",
+    "targets": "192.0.2.0/24",
     "autoSubnets": true,
     "minimumAutoPrefix": 24,
     "maxAddresses": 4096,
@@ -94,7 +104,7 @@
     "type": "function",
     "z": "tab-notify-050",
     "name": "Only notify === true, with uptime text",
-    "func": "const observations = Array.isArray(msg.payload && msg.payload.observations)\n    ? msg.payload.observations.filter((item) => item.notify === true)\n    : [];\nif (!observations.length) return null;\nmsg.payload = observations.map((item) => {\n    const summary = item.summaryText || (Array.isArray(item.reasons) && item.reasons[0]) || item.kind || \"Shelly notice\";\n    const uptime = item.uptimeText || \"Uptime: not available\";\n    return {...item, notificationText: /(?:^|\\s)Uptime\\s*:/i.test(summary) ? summary : summary + \" \" + uptime};\n});\nreturn msg;",
+    "func": "// Forward only explicit notifications; never infer or copy credential fields.\nconst observations = Array.isArray(msg.payload && msg.payload.observations)\n    ? msg.payload.observations.filter((item) => item.notify === true)\n    : [];\nif (!observations.length) return null;\nmsg.payload = observations.map((item) => {\n    const summary = item.summaryText || (Array.isArray(item.reasons) && item.reasons[0]) || item.kind || \"Shelly notice\";\n    const uptime = item.uptimeText || \"Uptime: not available\";\n    return {...item, notificationText: /(?:^|\\s)Uptime\\s*:/i.test(summary) ? summary : summary + \" \" + uptime};\n});\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -107,7 +117,8 @@
       [
         "debug-notify-050"
       ]
-    ]
+    ],
+    "info": "Input: Shelly Admin observation/result. Output: only messages with notify === true, enriched with bounded uptime text. No credentials are copied.\n\nDeutsch: Eingang ist eine Observation/ein Ergebnis. Nur notify === true wird mit begrenztem Uptime-Text weitergegeben; Zugangsdaten werden nicht kopiert."
   },
   {
     "id": "debug-notify-050",

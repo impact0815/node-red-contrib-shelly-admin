@@ -20,24 +20,14 @@ function textFiles(directory) {
   return files;
 }
 
-test("1.0.1 source excludes the environment-specific values disclosed in 1.0.0", () => {
-  const forbidden = [
-    ["schulte", "local"].join("."),
-    ["Shelly", "1OG", "Flur"].join("-"),
-    ["34b7", "dac7", "defc"].join(""),
-    ["10521", "c06", "e4ab"].join(""),
-    ["192", "168", "4"].join(".") + "."
-  ];
-  const findings = [];
-  for (const file of textFiles(root)) {
-    const content = fs.readFileSync(file, "utf8");
-    for (const value of forbidden) {
-      if (content.toLowerCase().includes(value.toLowerCase())) {
-        findings.push(`${path.relative(root, file)}: ${value}`);
-      }
-    }
-  }
-  assert.deepEqual(findings, []);
+test("environment-specific privacy values are externalized from tracked source", () => {
+  assert.equal(fs.existsSync(path.join(root, ".release-audit.local.json")), false);
+  const gitignore = fs.readFileSync(path.join(root, ".gitignore"), "utf8");
+  const audit = fs.readFileSync(path.join(root, "tools", "release-audit.js"), "utf8");
+  assert.match(gitignore, /^\.release-audit\.local\.json$/m);
+  assert.match(audit, /SHELLY_RELEASE_AUDIT_FORBIDDEN_VALUES/);
+  assert.match(audit, /known-environment-value/);
+  assert.doesNotMatch(audit, /const forbiddenEnvironmentValues = \[/);
 });
 
 test("1.0.1 READMEs carry aligned administrative safety disclaimers", () => {
@@ -48,5 +38,18 @@ test("1.0.1 READMEs carry aligned administrative safety disclaimers", () => {
   }
   for (const phrase of ["Konfigurationsänderungen", "Firmware-Wartung", "Backup", "Restore", "Neustarts", "TLS-Zertifikaten", "Flottenoperationen", "Canary", "Dry-Run", "Recovery-Pfad", "private CA-Schlüssel", "Geräte-Zugangsdaten", "optional", "eigene Gefahr"]) {
     assert.match(german, new RegExp(phrase, "i"), `README.de.md is missing ${phrase}`);
+  }
+});
+
+test("1.0.5 READMEs lead with aligned Shelly-user features before release internals", () => {
+  const english = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  const german = fs.readFileSync(path.join(root, "README.de.md"), "utf8");
+  assert.ok(english.indexOf("## A practical control center for Shelly users") < english.indexOf("## What is new in 1.0.5"));
+  assert.ok(german.indexOf("## Praktische Schaltzentrale für Shelly-Nutzer") < german.indexOf("## Neu in 1.0.5"));
+  for (const phrase of ["persistent inventory", "fleet health", "fleet Dashboard", "firmware maintenance", "encrypted native backups", "configuration drift", "scheduled reboots", "authenticated and mixed fleets", "bring your own CA", "Stay local", "Safety first"]) {
+    assert.match(english, new RegExp(phrase, "i"), `README.md feature spotlight is missing ${phrase}`);
+  }
+  for (const phrase of ["dauerhaftes Inventar", "Flottenzustand", "Flotten-Dashboard", "Firmware sicherer warten", "verschlüsselte native Backups", "Konfigurationsdrift", "geplante Neustarts", "Authentifizierte und gemischte Flotten", "eigene CA", "Lokal bleiben", "Sicherheit zuerst"]) {
+    assert.match(german, new RegExp(phrase, "i"), `README.de.md feature spotlight is missing ${phrase}`);
   }
 });

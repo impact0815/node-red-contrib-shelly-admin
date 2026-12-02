@@ -1,5 +1,12 @@
 "use strict";
 
+/**
+ * Node-RED configuration node and editor-only administrative endpoints.
+ * Existing node IDs and `admin` references are intentionally preserved across
+ * upgrades. HTTP administration routes fail closed when Node-RED's permission
+ * middleware is unavailable.
+ */
+
 const { ShellyAdminRuntime } = require("../lib/runtime");
 const { listContextStores } = require("../lib/persistence");
 const { safeNodeCall, settleNodeCallback, translate } = require("../lib/node-red");
@@ -181,7 +188,14 @@ function registerContextStoreRoute(RED) {
   registeredHttpAdmins.add(RED.httpAdmin);
   const permission = RED.auth && typeof RED.auth.needsPermission === "function"
     ? RED.auth.needsPermission("shelly-admin.read")
-    : (_request, _response, next) => next();
+    : (_request, response) => {
+      const body = { error: { code: "ERR_PERMISSION_MIDDLEWARE_UNAVAILABLE", message: "Node-RED permission middleware is unavailable." } };
+      if (response && typeof response.status === "function") return response.status(403).json(body);
+      if (response) response.statusCode = 403;
+      if (response && typeof response.json === "function") return response.json(body);
+      if (response && typeof response.end === "function") return response.end(JSON.stringify(body));
+      return undefined;
+    };
   RED.httpAdmin.get("/shelly-admin/context-stores", permission, (_request, response) => {
     try {
       const stores = listContextStores(RED);

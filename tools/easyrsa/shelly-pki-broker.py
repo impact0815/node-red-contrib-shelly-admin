@@ -22,8 +22,10 @@ import logging
 import os
 import re
 import shutil
+import socket
 import socketserver
 import stat
+import struct
 import subprocess
 import sys
 import time
@@ -44,6 +46,10 @@ def getenv_int(name: str, default: int) -> int:
         raise RuntimeError(f"{name} must be an integer") from exc
 
 
+def getenv_csv(name: str) -> list[str]:
+    return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
+
+
 class Config:
     def __init__(self) -> None:
         self.easyrsa_bin = Path(os.getenv("EASYRSA_BIN", "/usr/share/easy-rsa/easyrsa"))
@@ -54,15 +60,19 @@ class Config:
         self.default_days = getenv_int("SHELLY_PKI_DEFAULT_DAYS", 365)
         self.max_days = getenv_int("SHELLY_PKI_MAX_DAYS", 825)
         self.max_request_bytes = getenv_int("SHELLY_PKI_MAX_REQUEST_BYTES", 65536)
+        self.allowed_uids = {int(value, 10) for value in getenv_csv("SHELLY_PKI_ALLOWED_UIDS")}
+        self.allowed_dns_suffixes = tuple(
+            valid_dns_name(value).lstrip(".") for value in getenv_csv("SHELLY_PKI_ALLOWED_DNS_SUFFIXES")
+        )
+        self.allowed_ip_networks = tuple(
+            ipaddress.ip_network(value, strict=False) for value in getenv_csv("SHELLY_PKI_ALLOWED_IP_NETWORKS")
+        )
         self.passin = os.getenv("EASYRSA_PASSIN", "").strip()
         self.lock_file = self.pki / ".shelly-pki-broker.lock"
 
     @property
     def ca_cert(self) -> Path:
         return self.pki / "ca.crt"
-
-
-CFG = Config()
 
 
 def valid_dns_name(value: str) -> str:
@@ -72,6 +82,9 @@ def valid_dns_name(value: str) -> str:
     if not all(DNS_LABEL_RE.fullmatch(label) for label in value.split(".")):
         raise ValueError(f"invalid DNS SAN: {value!r}")
     return value
+
+
+CFG = Config()
 
 
 def validated_request(payload: Any) -> dict[str, Any]:
@@ -100,6 +113,16 @@ def validated_request(payload: Any) -> dict[str, Any]:
         raise ValueError("at least one DNS or IP SAN is required")
     if len(dns_sans) + len(ip_sans) > MAX_SANS:
         raise ValueError(f"at most {MAX_SANS} SAN entries are allowed")
+    if CFG.allowed_dns_suffixes and any(
+        not any(name == suffix or name.endswith("." + suffix) for suffix in CFG.allowed_dns_suffixes)
+        for name in dns_sans
+    ):
+        raise ValueError("one or more DNS SANs are outside SHELLY_PKI_ALLOWED_DNS_SUFFIXES")
+    if CFG.allowed_ip_networks and any(
+        not any(ipaddress.ip_address(value) in network for network in CFG.allowed_ip_networks)
+        for value in ip_sans
+    ):
+        raise ValueError("one or more IP SANs are outside SHELLY_PKI_ALLOWED_IP_NETWORKS")
 
     try:
         valid_days = int(payload.get("valid_days", CFG.default_days))
@@ -236,6 +259,27 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(encoded)
 
+    def require_authorized_peer(self) -> bool:
+        """Optionally bind broker access to explicit host UIDs, not only a group-writable socket."""
+        if not CFG.allowed_uids:
+            return True
+        if not hasattr(socket, "SO_PEERCRED"):
+            LOG.error("SHELLY_PKI_ALLOWED_UIDS is configured but SO_PEERCRED is unavailable")
+            self.send_json(403, {"error": "peer credential verification is unavailable"})
+            return False
+        try:
+            raw = self.connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+            pid, uid, gid = struct.unpack("3i", raw)
+        except OSError:
+            LOG.exception("failed to read Unix peer credentials")
+            self.send_json(403, {"error": "peer credential verification failed"})
+            return False
+        if uid not in CFG.allowed_uids:
+            LOG.warning("rejected peer pid=%s uid=%s gid=%s", pid, uid, gid)
+            self.send_json(403, {"error": "peer UID is not authorized"})
+            return False
+        return True
+
     def read_json(self) -> Any:
         try:
             length = int(self.headers.get("Content-Length", "0"), 10)
@@ -247,6 +291,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return json.loads(raw.decode("utf-8"))
 
     def do_GET(self) -> None:  # noqa: N802
+        if not self.require_authorized_peer():
+            return
         path = urlparse(self.path).path
         if path == "/v1/health":
             ok, result = health()
@@ -261,6 +307,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_json(404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
+        if not self.require_authorized_peer():
+            return
         path = urlparse(self.path).path
         if path != "/v1/certificates":
             self.send_json(404, {"error": "not found"})

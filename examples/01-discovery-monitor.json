@@ -10,7 +10,7 @@
     "id": "cfg-shelly-admin-01",
     "type": "shelly-admin-config",
     "name": "Local Shelly fleet",
-    "targets": "192.168.1.0/24",
+    "targets": "192.0.2.0/24",
     "autoSubnets": true,
     "minimumAutoPrefix": 24,
     "maxAddresses": 4096,

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.5
+
+- Removed the release builder's external `zip` dependency. Source and release ZIPs are now written and verified with a deterministic, traversal-safe Node.js implementation on native Windows, Linux and macOS.
+- Reused the self-contained ZIP reader for post-build distribution auditing, so `npm run release:build` no longer needs `zip`, `unzip`, WSL, Git Bash, 7-Zip or another ZIP archiver. Added spaced-path, expected-entry, extraction, checksum, deterministic-output and unsafe-path regression coverage.
+- Fixed native Windows `npm run release:build` by routing the build-time `npm pack --pack-destination` call through the same shared `npm_execpath`/Node and `npm.cmd` resolution used by the mandatory release audit.
+- Added build-release regression coverage for Windows Node/npm CLI semantics, `npm.cmd` fallback, exact pack arguments, inherited output, and project/dist paths containing spaces.
+- Made exact npm-pack detection robust to the native Windows npm 11 result that creates the requested TGZ but returns an empty JSON array. The audit now treats the single TGZ in its fresh private pack directory as authoritative, while failing closed on no tarball or ambiguous multiple tarballs.
+- Added a prominent bilingual Shelly-user feature tour near the top of both READMEs, covering inventory, fleet health, Dashboard, measurements, findings, firmware, backups, drift, scheduled care, authenticated mixed fleets, optional private-CA HTTPS and local-only operation.
+- Fixed the exact npm-pack release audit on native Windows by invoking the JavaScript CLI from `npm_execpath` through the current Node executable; direct Windows runs resolve `npm.cmd`/batch shims with the required shell behavior.
+- Added regression coverage for Windows `npm-cli.js`, `npm.cmd`, extensionless npm shims, Windows paths containing spaces, the unchanged POSIX path, and the real exact-package audit integration.
+- Fixed the mandatory lint gate on native Windows/PowerShell by streaming shell-script contents to `bash -n -s`; Git Bash no longer receives native `C:\...` paths whose backslashes would be consumed.
+- Added regression coverage proving Windows-style paths are never passed to Bash while real shell syntax failures still fail the gate.
+- Made source and exact `npm pack` privacy/secret inspection a mandatory `check`, `prepublishOnly`, CI, and publish gate with reasoned synthetic-fixture allowlisting.
+- Prevented HTTPS-to-HTTP fallback after TLS/certificate failures; reachability-only fallback now records explicit downgrade evidence.
+- Recorded the device-private-key upload transport and warned when the first certificate bootstrap used HTTP.
+- Added optional PKI-broker peer-UID and SAN-scope restrictions and made Node-RED admin routes fail closed without permission middleware.
+- Switched npm publication to Trusted Publishing/OIDC, pinned workflow actions, reorganized release notes, and expanded bilingual code/example documentation.
+- Preserved existing node types, configuration-node IDs/references, credentials, and public message contracts.
+
 ## 1.0.4
 
 - Preserved the 1.0.3 Basic/Digest authentication fixes, shared credential resolution, and non-success/HTTP 401 classification before JSON decoding.

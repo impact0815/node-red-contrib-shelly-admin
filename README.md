@@ -4,13 +4,39 @@
 
 Safety-first, local Shelly fleet administration for Node-RED: discovery, inventory, monitoring, guarded firmware maintenance, encrypted native backups, configuration drift, scheduled reboots, and optional HTTPS certificate automation. The package supports Shelly Gen1–Gen4 through the local Gen1 and Gen2+ HTTP APIs; it does not require the Shelly cloud or MQTT.
 
-## What is new in 1.0.4
+## A practical control center for Shelly users
 
-- Keeps the corrected authenticated Dashboard request path from 1.0.3: password-protected Gen1 and Gen2+ devices use `shelly-admin-request` with the configuration node's credentials, per-device profiles, Digest/Basic challenge handling, protocol/TLS settings and timeout policy.
-- Keeps the corrected response order: HTTP 401 and other non-success responses are classified before JSON decoding, so an authentication failure is not masked by a secondary JSON parse error.
-- The Dashboard device link now uses HTTPS only when the current TLS result is verified and the selected DNS name or IP is covered by the certificate SAN. Otherwise it safely falls back to the inventory IP over HTTP.
-- A current failed/unverified TLS state takes precedence over an older successful outcome; stale success cannot force an HTTPS link.
-- Adds bilingual upgrade, beginner, publishing and standalone disclaimer documentation plus 1.0.4 regression coverage and renewed release/privacy checks.
+Shelly Admin turns Node-RED into a local operations console for a mixed Shelly installation. Instead of opening devices one by one, you can discover the fleet, see what is healthy or needs attention, compare firmware, inspect switch and measurement data, and run carefully gated maintenance workflows from one place.
+
+### Useful things you can do
+
+- **Find and organize local devices:** scan authorized networks, build a persistent inventory, retain friendly device names, and distinguish Gen1 through Gen4 devices, models, profiles, firmware, IP addresses, reachability, and capabilities.
+- **See fleet health at a glance:** poll devices locally and track latency, Wi-Fi signal where available, memory/filesystem evidence, temperature, power, voltage, current, energy, uptime, restart evidence, firmware availability, and structured observations.
+- **Use the supplied fleet Dashboard:** get searchable/sortable device cards and tables, channel states, measurements, findings, firmware status, HTTPS status, detail views, clickable diagnostic counters, and guarded device actions through the optional FlowFuse Dashboard example.
+- **Spot changes and unusual behavior:** keep bounded history, conservative baselines, anomaly/trend evidence, peer comparisons, offline/recovery transitions, unexpected restart evidence, and human-readable findings without claiming to predict failures.
+- **Handle firmware maintenance more safely:** check stable or beta availability, preview eligible targets with dry-run, require explicit confirmation for real updates, serialize risky work, expose progress, and reconcile device state after reconnect.
+- **Back up supported devices:** create encrypted native backups, keep archive and encryption key separate, verify checksums and retention metadata, and inspect a restore plan before any recovery work. Restore execution intentionally remains preview-only.
+- **Track configuration drift:** capture redacted canonical snapshots, compare desired/current state, set baselines, and follow open/present/cleared drift findings without putting credentials into browser-facing data.
+- **Automate planned care:** apply per-device and per-class policies, maintenance windows, scheduled reboots, firmware-check intervals, history retention, and carefully opt-in temperature actions.
+- **Work with authenticated and mixed fleets:** reuse the configuration node's default or per-device credential profiles with Digest/Basic authentication, protocol/TLS settings, retries, timeouts, and request serialization.
+- **Optionally bring your own CA:** plan, prepare, deploy, renew, and verify Shelly HTTPS server certificates with DNS, SAN, CA, fingerprint, capability, backup, reboot, and post-deployment identity gates—while keeping the CA private key outside Node-RED.
+- **Stay local:** normal discovery, monitoring, Dashboard requests, and maintenance use the devices' local APIs; Shelly Cloud and MQTT are not required.
+
+The package includes beginner, read-only monitoring, guarded maintenance, notification routing, safe-change, and full Dashboard example flows. Start with the read-only beginner flow and add only the workflows you actually need.
+
+> **Safety first:** this project can perform real administrative operations. Write actions are deliberately gated, but firmware updates, backups, reboots, switching, configuration work, and certificate deployment can still interrupt devices or connectivity. Review dry-runs, start with one non-critical recoverable device, keep current backups and a tested recovery path, and read the full [Safety and disclaimer](#safety-and-disclaimer) section before enabling mutations.
+
+## What is new in 1.0.5
+
+- Builds and verifies source/release ZIPs entirely with Node.js, eliminating external `zip`/`unzip`, WSL, Git Bash, 7-Zip, and other archiver requirements on Windows while keeping deterministic safe archives on every platform.
+- Uses the same cross-platform npm resolver for both exact-package auditing and release building, so native Windows `npm run release:build` supports `npm_execpath`, `npm.cmd`, and paths with spaces without changing Linux/macOS behavior.
+- Resolves npm cross-platform for the exact-package audit: Windows npm scripts run `npm_execpath` through Node, direct runs support `npm.cmd` shims, and Linux/macOS keep the shell-free `npm` invocation.
+- Keeps the mandatory lint gate portable on Windows by streaming shell scripts to `bash -n -s` instead of passing native `C:\...` paths to Git Bash.
+- Makes the release audit a mandatory gate for repository source and the exact `npm pack` tarball, with rule-specific, reasoned allowlisting for synthetic fixtures.
+- Blocks private keys, authorization secrets, tokens, sensitive files, private network/DNS/device identifiers, populated secret fields, and optional locally supplied environment values before publishing.
+- Prevents automatic HTTPS-to-HTTP downgrade after TLS/certificate failures; only reachability failures may use HTTP and the returned transport records the downgrade reason.
+- Records the transport used to bootstrap the device private key, warns when it was HTTP, and adds optional PKI-broker peer-UID and SAN-scope restrictions.
+- Makes Node-RED admin routes fail closed without permission middleware, switches npm publication to Trusted Publishing/OIDC, pins GitHub Actions, and adds bilingual documentation and example comments.
 
 ## Quick start for first-time users
 
@@ -18,7 +44,7 @@ Safety-first, local Shelly fleet administration for Node-RED: discovery, invento
 
 You need:
 
-- Node.js 18 or later;
+- Node.js 18 or later (18 is supported for 1.0.x compatibility but is end-of-life; Node.js 20 or newer is recommended);
 - Node-RED 3.1 or later;
 - network access from Node-RED to the Shelly devices;
 - credentials for the devices, if authentication is enabled; and
@@ -37,14 +63,14 @@ Published package:
 
 ```bash
 cd ~/.node-red
-npm install @impact0815/node-red-contrib-shelly-admin@1.0.4
+npm install @impact0815/node-red-contrib-shelly-admin@1.0.5
 ```
 
 Supplied release archive:
 
 ```bash
 cd ~/.node-red
-npm install /path/to/impact0815-node-red-contrib-shelly-admin-1.0.4.tgz
+npm install /path/to/impact0815-node-red-contrib-shelly-admin-1.0.5.tgz
 ```
 
 Restart Node-RED after installation.
@@ -68,7 +94,7 @@ Restart Node-RED again, then select `file` in the Shelly Admin config node.
 1. Open **Menu → Import** in Node-RED.
 2. Import [`examples/00-first-time-user.json`](examples/00-first-time-user.json).
 3. Open the `shelly-admin-config` node **before deploying**.
-4. Replace the example target `192.168.1.0/24` with an authorized network.
+4. Replace the example target `192.0.2.0/24` with an authorized network.
 5. Enter credentials in the config node. Never put passwords in Function nodes, Inject nodes, or `msg` objects.
 6. Select the file-backed Context store.
 7. Deploy.
@@ -128,12 +154,12 @@ If you want certificates issued by your own Easy-RSA CA, follow:
 - [Optionale Anleitung für eine eigene CA — Deutsch](docs/OPTIONAL-CUSTOM-CA.de.md)
 - [TLS acceptance tests — German](docs/TLS-ABNAHMETESTS.de.md)
 
-The CA private key must remain on the host. Do not mount the PKI, Docker socket, or CA key into Node-RED. Node-RED communicates with the supplied allow-listed broker over a Unix socket and receives only the short-lived device certificate material needed for a confirmed operation.
+The CA private key must remain on the host. During initial certificate bootstrap, the device private key may be uploaded over HTTP when the device has no verified HTTPS endpoint; perform that operation only on an isolated trusted network and review the returned `keyTransport` field. Do not mount the PKI, Docker socket, or CA key into Node-RED. Node-RED communicates with the supplied allow-listed broker over a Unix socket and receives only the short-lived device certificate material needed for a confirmed operation.
 
 ## Upgrade from 0.8.x or 1.0.0–1.0.3
 
 1. Back up the Node-RED user directory or Docker `/data` volume.
-2. Install `1.0.4` and restart Node-RED.
+2. Install `1.0.5` and restart Node-RED.
 3. Keep the existing `shelly-admin-config` node and its references; do not recreate or rewire it.
 4. Import the new `examples/08-dashboard-safe-change-tls.json` if you use the Dashboard. An npm package update cannot modify a flow that was already imported.
 5. With multiple Shelly Admin configurations, select the intended configuration in **Shelly HTTP (authenticated)**; a sole deployed configuration is selected automatically.
@@ -154,7 +180,7 @@ The CA private key must remain on the host. Do not mount the PKI, Docker socket,
 Read-only full scan:
 
 ```json
-{"action":"scan","mode":"full","targets":"192.168.10.0/24"}
+{"action":"scan","mode":"full","targets":"192.0.2.0/24"}
 ```
 
 Read-only TLS fleet check:
@@ -226,7 +252,7 @@ Additional limits:
 - [Message API](docs/MESSAGE-API.md) · [Deutsch](docs/MESSAGE-API.de.md)
 - [Optional custom CA](docs/OPTIONAL-CUSTOM-CA.md) · [Deutsch](docs/OPTIONAL-CUSTOM-CA.de.md)
 - [Release operations](RELEASE.md)
-- [Release notes 1.0.4](RELEASE-NOTES-1.0.4.md) · [Deutsch](RELEASE-NOTES-1.0.4.de.md)
+- [Release notes 1.0.5](docs/releases/RELEASE-NOTES-1.0.5.md) · [Deutsch](docs/releases/RELEASE-NOTES-1.0.5.de.md)
 - [Changelog](CHANGELOG.md)
 - [Security policy](SECURITY.md)
 

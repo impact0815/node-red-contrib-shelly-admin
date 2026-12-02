@@ -38,7 +38,7 @@ Jede gerätespezifische Observation bzw. jedes Geräte-Event enthält in 0.6.0:
 {
   "notify": true,
   "deviceClass": "critical",
-  "device": {"id":"shellyplus1-aabbcc","name":"Küche","hostname":null,"ip":"192.168.1.20"}
+  "device": {"id":"shellyplus1-aabbcc","name":"Küche","hostname":null,"ip":"192.0.2.20"}
 }
 ```
 
@@ -57,7 +57,7 @@ Jede gerätespezifische Observation bzw. jedes Geräte-Event enthält in 0.6.0:
 Optional: `msg.mode` (`initial`, `incremental`, `full`), `msg.targets` (temporäre IP-/Bereich-/CIDR-Liste), `msg.allowScheduledFull`.
 
 ```json
-{"action":"scan","mode":"full","targets":"192.168.10.0/24"}
+{"action":"scan","mode":"full","targets":"192.0.2.0/24"}
 ```
 
 Ausgänge: (1) vollständiges `shelly-admin.discovery-result/2`-Inventar, (2) Fortschritt, Lifecycle und Änderungen, (3) strukturierte Fehler. Ein abgebrochenes Ergebnis enthält `processed`, `total`, `unprocessed` und `cancelled:true`; noch nicht gestartete Ziele werden nicht fälschlich als offline markiert.

@@ -10,7 +10,7 @@
     "id": "cfg-shelly-admin-02",
     "type": "shelly-admin-config",
     "name": "Shelly lab fleet",
-    "targets": "192.168.1.20-30",
+    "targets": "192.0.2.20-30",
     "autoSubnets": false,
     "minimumAutoPrefix": 24,
     "maxAddresses": 64,

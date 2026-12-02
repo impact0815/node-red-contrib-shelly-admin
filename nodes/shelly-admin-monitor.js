@@ -1,5 +1,9 @@
 "use strict";
 
+/**
+ * Node-RED monitoring adapter. It preserves output ordering and keeps lifecycle, persistence, and safety decisions in the shared runtime.
+ */
+
 const { normalizeAction, registerEditorActionRoute } = require("../lib/actions");
 const { finish, safeNodeCall, settleNodeCallback, translate } = require("../lib/node-red");
 const { publicError } = require("../lib/util");

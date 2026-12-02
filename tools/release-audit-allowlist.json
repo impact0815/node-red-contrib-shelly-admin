@@ -1,0 +1,169 @@
+[
+  {
+    "path": "docs/releases/*.md",
+    "rules": [
+      "shelly-device-id"
+    ],
+    "reason": "Historical release notes use the documented aabbcc/ddeeff synthetic device identifiers."
+  },
+  {
+    "path": "docs/*.md",
+    "rules": [
+      "shelly-device-id"
+    ],
+    "reason": "Operational documentation uses conspicuous aabbcc/ddeeff device identifiers as non-production examples."
+  },
+  {
+    "path": "examples/README*.md",
+    "rules": [
+      "shelly-device-id"
+    ],
+    "reason": "Example documentation uses a conspicuous aabbcc synthetic device identifier."
+  },
+  {
+    "path": "nodes/shelly-admin-config.html",
+    "rules": [
+      "shelly-device-id"
+    ],
+    "reason": "Editor help contains a conspicuous aabbcc synthetic policy example."
+  },
+  {
+    "path": "nodes/locales/*/shelly-admin-config.json",
+    "rules": [
+      "populated-sensitive-json-field"
+    ],
+    "reason": "The password key is a translated UI label, not a populated credential."
+  },
+  {
+    "path": "test/network.test.js",
+    "rules": [
+      "private-ipv4"
+    ],
+    "reason": "Synthetic RFC1918 fixtures are required to test authorized local-network range parsing."
+  },
+  {
+    "path": "test/runtime.test.js",
+    "rules": [
+      "private-ipv4"
+    ],
+    "reason": "Synthetic RFC1918 fixtures exercise device selection without identifying a real network."
+  },
+  {
+    "path": "test/tls-test-material.js",
+    "rules": [
+      "private-key"
+    ],
+    "reason": "Synthetic, test-only certificate material is required for cryptographic validation regression tests."
+  },
+  {
+    "path": "test/pki-broker-client.test.js",
+    "rules": [
+      "private-key",
+      "shelly-device-id"
+    ],
+    "reason": "Minimal fake PEM and a conspicuous synthetic broker/device name test the response contract."
+  },
+  {
+    "path": "test/v073-tls-upload-transaction.test.js",
+    "rules": [
+      "private-key",
+      "shelly-device-id"
+    ],
+    "reason": "Synthetic PEM markers and aabbcc device identifiers test fail-closed TLS uploads."
+  },
+  {
+    "path": "test/editor-maintenance-views-v3.test.js",
+    "rules": [
+      "literal-secret-assignment",
+      "private-ipv4"
+    ],
+    "reason": "Deliberate must-not-leak values verify that editor projections remove credentials. Synthetic local addresses verify redacted editor projections."
+  },
+  {
+    "path": "test/editor-monitor-views-v3.test.js",
+    "rules": [
+      "literal-secret-assignment",
+      "private-ipv4"
+    ],
+    "reason": "A deliberate must-not-leak value verifies that monitor projections remove credentials. Synthetic local addresses verify redacted editor projections."
+  },
+  {
+    "path": "test/monitor-observations.test.js",
+    "rules": [
+      "shelly-device-id",
+      "private-ipv4"
+    ],
+    "reason": "The aabbcc fixture is a conspicuous synthetic device identifier. Synthetic local address is inert observation context."
+  },
+  {
+    "path": "test/v051-device-names-lists.test.js",
+    "rules": [
+      "shelly-device-id",
+      "private-ipv4"
+    ],
+    "reason": "The fixed numeric/hex fixture is synthetic and tests hostname normalization. Synthetic local addresses exercise deterministic numeric IP sorting."
+  },
+  {
+    "path": "test/v070-tls-and-drift.test.js",
+    "rules": [
+      "shelly-device-id"
+    ],
+    "reason": "The aabbccddeeff fixture is a conspicuous synthetic certificate identity."
+  },
+  {
+    "path": "test/v072-inventory-dns-gate.test.js",
+    "rules": [
+      "shelly-device-id"
+    ],
+    "reason": "Conspicuous aabbcc/ddeeff fixtures test deterministic DNS identity and collision handling."
+  },
+  {
+    "path": "test/actions-v3.test.js",
+    "rules": [
+      "private-ipv4"
+    ],
+    "reason": "Synthetic local addresses exercise selection, reachability and lifecycle behavior."
+  },
+  {
+    "path": "test/anomaly.test.js",
+    "rules": [
+      "private-ipv4"
+    ],
+    "reason": "Synthetic local address is inert device context for anomaly tests."
+  },
+  {
+    "path": "test/findings-v3.test.js",
+    "rules": [
+      "private-ipv4"
+    ],
+    "reason": "Synthetic local addresses distinguish devices in finding projections."
+  },
+  {
+    "path": "test/lifecycle-v2.test.js",
+    "rules": [
+      "private-ipv4"
+    ],
+    "reason": "Synthetic local address is inert lifecycle context."
+  },
+  {
+    "path": "test/safety.test.js",
+    "rules": [
+      "private-ipv4"
+    ],
+    "reason": "Synthetic local address tests exact device policy matching."
+  },
+  {
+    "path": "test/state-migration-v2.test.js",
+    "rules": [
+      "private-ipv4"
+    ],
+    "reason": "Synthetic local addresses exercise persisted-state migration."
+  },
+  {
+    "path": "test/v061-config-editor-migration.test.js",
+    "rules": [
+      "private-ipv4"
+    ],
+    "reason": "Synthetic local CIDR verifies legacy editor migration."
+  }
+]

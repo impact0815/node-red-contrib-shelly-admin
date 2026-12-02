@@ -9,7 +9,7 @@ Jede JSON-Datei ist ein vollständiger Node-RED-Flow. Zuerst **ein** Beispiel im
 1. Node-RED-Benutzerverzeichnis oder Docker-`/data` sichern.
 2. Einen `localfilesystem`-Context-Store in `settings.js` konfigurieren und Node-RED neu starten.
 3. Netzwerkzugriff des Node-RED-Hosts auf die Shelly-Geräte prüfen.
-4. Das exakte autorisierte Zielnetz festlegen, z. B. `192.168.10.0/24`.
+4. Das exakte autorisierte Zielnetz festlegen, z. B. `192.0.2.0/24`.
 5. Beim Kennenlernen alle echten Wartungsaktionen deaktiviert lassen.
 
 Importpfad: **Menü → Importieren → JSON-Datei auswählen → Importieren**. Vor **Deployen** jede importierte Config-Node öffnen.
@@ -38,7 +38,7 @@ Das 1.0.4-Dashboard erzeugt außerdem den Geräte-Weblink konservativ: HTTPS wir
 
 In der Shelly-Admin-Config-Node setzen:
 
-- **Targets:** `192.168.1.0/24` durch autorisiertes Netz ersetzen;
+- **Targets:** `192.0.2.0/24` durch autorisiertes Netz ersetzen;
 - **Context store:** dateibasierten Store auswählen;
 - **Zugangsdaten:** nur Credential-Felder verwenden, nie Function-/Inject-Nodes;
 - **Firmware-Richtlinie:** Stable-only beibehalten;
@@ -154,7 +154,7 @@ Profil-Secrets im Credential-Feld der Config-Node speichern:
 Geräte-ID/IP im nicht geheimen Feld dem Profil zuordnen:
 
 ```json
-{"shellyplus1pm-aabbcc":"garage","192.168.10.55":"garage"}
+{"shellyplus1pm-aabbcc":"garage","192.0.2.55":"garage"}
 ```
 
 Echte Secrets nicht mit einem Flow exportieren.

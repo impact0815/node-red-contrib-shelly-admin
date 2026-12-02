@@ -1,5 +1,9 @@
 "use strict";
 
+/**
+ * Node-RED discovery adapter. It preserves the published three-output contract and delegates all target and probe controls to the shared runtime.
+ */
+
 const { normalizeAction, registerEditorActionRoute } = require("../lib/actions");
 const { finish, safeNodeCall, settleNodeCallback, translate } = require("../lib/node-red");
 const { publicError } = require("../lib/util");

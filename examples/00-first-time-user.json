@@ -10,7 +10,7 @@
     "id": "f060000000000002",
     "type": "shelly-admin-config",
     "name": "Shelly Admin 0.6.0",
-    "targets": "192.168.1.0/24",
+    "targets": "192.0.2.0/24",
     "autoSubnets": false,
     "contextStore": "file",
     "firmwarePolicy": "stable",

@@ -124,6 +124,21 @@ test("chunk upload uses ordered POST bodies and reconstructs every byte", async 
   assert.deepEqual(result, { response: { len: Buffer.byteLength(payload), restart_required: false }, bytes: Buffer.byteLength(payload), chunks: 3, complete: true });
 });
 
+test("private-key upload reports the actual bootstrap transport", async () => {
+  const client = {
+    async rpcPost(_host, _method, params) {
+      return {
+        data: { len: Buffer.byteLength(params.data), restart_required: true },
+        connection: { protocol: "http" }
+      };
+    }
+  };
+  const service = new TlsCertificateService({ client, options: { chunkSize: 4096 } });
+  const result = await service.uploadPem(canary(), "Shelly.PutHTTPServerKey", "synthetic-key-data");
+  assert.equal(result.transport, "http");
+  assert.equal(result.complete, true);
+});
+
 test("certificate is complete before key upload; incomplete intermediate pair is not rejected", async () => {
   const harness = deploymentHarness();
   const result = await harness.service.deploy(canary());

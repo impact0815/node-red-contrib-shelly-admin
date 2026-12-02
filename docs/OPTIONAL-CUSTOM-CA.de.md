@@ -4,7 +4,7 @@
 
 > **Optionale erweiterte Einrichtung.** Shelly Admin funktioniert über HTTP ohne private CA. Zuerst normale Installation sowie lesende Inventar- und Monitoring-Prüfungen abschließen. Zertifikatsautomation nicht aktivieren, während die grundlegenden Flows noch kennengelernt werden.
 
-Diese Anleitung verbindet den TLS-Ablauf von Version 1.0.2 auf einem Linux-/Docker-Host mit einer Easy-RSA-CA. Der private CA-Schlüssel bleibt dabei außerhalb des Node-RED-Containers.
+Diese Anleitung verbindet den TLS-Ablauf von Version 1.0.5 auf einem Linux-/Docker-Host mit einer Easy-RSA-CA. Der private CA-Schlüssel bleibt dabei außerhalb des Node-RED-Containers.
 
 ## Was diese Einrichtung bewirkt
 
@@ -99,6 +99,10 @@ sudo ./install-host-service.sh \
 
 Der Installer erzeugt dedizierte Benutzer/Gruppen, installiert den Broker unter `/opt/shelly-pki-broker`, schreibt `/etc/shelly-pki/broker.env`, stellt die öffentliche CA als `/etc/shelly-pki/ca.crt` bereit und gibt die numerische Client-Gruppen-ID aus.
 
+Als zusätzliche Absicherung kann `/etc/shelly-pki/broker.env` kommagetrennte Werte für `SHELLY_PKI_ALLOWED_UIDS`, `SHELLY_PKI_ALLOWED_DNS_SUFFIXES` und `SHELLY_PKI_ALLOWED_IP_NETWORKS` setzen. UID-Prüfungen verwenden Linux `SO_PEERCRED` und schlagen bei aktivierter, aber nicht verfügbarer Prüfung geschlossen fehl. Vor Aktivierung die host-sichtbare UID für jeden autorisierten Container/User-Namespace bestätigen. SAN-Beschränkungen blockieren Issuance außerhalb des erlaubten Bereichs, bevor Easy-RSA startet.
+
+> **Private-Key-Bootstrap:** Ein Gerät ohne funktionierendes verifiziertes HTTPS kann beim ersten Zertifikats-Deployment seinen neuen Geräte-Private-Key über HTTP erhalten. Nur in einem isolierten vertrauenswürdigen Netz ausführen, `keyTransport` im Ergebnis prüfen und das Zertifikat bei Verdacht auf Transportoffenlegung rotieren. HTTPS-Zertifikats- oder Verifikationsfehler lösen niemals einen automatischen Downgrade aus.
+
 Diese GID für den Compose-Schritt notieren.
 
 Service prüfen:
@@ -168,7 +172,7 @@ Bei fehlendem Socket-Zugriff Container-Gruppen mit `getent group shelly-pki-clie
 Einen stabilen lokalen DNS-Namen anlegen, zum Beispiel:
 
 ```text
-shelly-kueche.home.arpa -> 192.168.10.42
+shelly-kueche.home.arpa -> 192.0.2.42
 ```
 
 Aus der Node-RED-Host-/Containerumgebung prüfen:
@@ -185,7 +189,7 @@ Gerätemethoden prüfen, ohne das Passwort in die Shell-History zu schreiben:
 curl --digest --user admin \
   -H 'Content-Type: application/json' \
   -d '{}' \
-  http://192.168.10.42/rpc/Shelly.ListMethods |
+  http://192.0.2.42/rpc/Shelly.ListMethods |
   jq '.methods | map(select(test("Shelly.PutHTTPServer(Cert|Key)")))'
 ```
 
@@ -265,7 +269,7 @@ Zertifikat und SANs:
 
 ```bash
 openssl s_client \
-  -connect 192.168.10.42:443 \
+  -connect 192.0.2.42:443 \
   -servername shelly-kueche.home.arpa \
   -CAfile /etc/shelly-pki/ca.crt \
   -verify_return_error </dev/null 2>/dev/null |

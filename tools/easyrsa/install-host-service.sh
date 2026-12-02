@@ -62,6 +62,12 @@ SHELLY_PKI_DEFAULT_DAYS=365
 SHELLY_PKI_MAX_DAYS=825
 SHELLY_PKI_MAX_REQUEST_BYTES=65536
 SHELLY_PKI_LOG_LEVEL=INFO
+# Optional defense in depth. Set comma-separated host UIDs after confirming the
+# UID seen by SO_PEERCRED for every authorized Node-RED/container client.
+SHELLY_PKI_ALLOWED_UIDS=
+# Optional issuance scope. Example: home.arpa and 192.0.2.0/24.
+SHELLY_PKI_ALLOWED_DNS_SUFFIXES=
+SHELLY_PKI_ALLOWED_IP_NETWORKS=
 EOF
 chown root:shelly-pki /etc/shelly-pki/broker.env
 chmod 0640 /etc/shelly-pki/broker.env

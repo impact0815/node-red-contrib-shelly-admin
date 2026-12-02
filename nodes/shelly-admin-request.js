@@ -1,5 +1,9 @@
 "use strict";
 
+/**
+ * Node-RED adapter for bounded authenticated Dashboard requests through the selected existing configuration node.
+ */
+
 const { dashboardRequestError, executeDashboardRequest } = require("../lib/dashboard-request");
 const { safeNodeCall, settleNodeCallback, translate } = require("../lib/node-red");
 

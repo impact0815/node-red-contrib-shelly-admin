@@ -102,6 +102,23 @@ test("Context-store endpoint exposes configured stores without private file acce
   assert.equal(body.stores.find((store) => store.value === "file").durable, true);
 });
 
+test("administrative endpoints fail closed when Node-RED permission middleware is unavailable", () => {
+  const { RED, routes } = createRed();
+  delete RED.auth;
+  require("../nodes/shelly-admin-config")(RED);
+  let statusCode;
+  let body;
+  let nextCalled = false;
+  const response = {
+    status(value) { statusCode = value; return this; },
+    json(value) { body = value; return this; }
+  };
+  routes[0][1]({}, response, () => { nextCalled = true; });
+  assert.equal(statusCode, 403);
+  assert.equal(body.error.code, "ERR_PERMISSION_MIDDLEWARE_UNAVAILABLE");
+  assert.equal(nextCalled, false);
+});
+
 test("configuration initialization is safe when node._ is missing", async () => {
   const { RED, registered } = createRed();
   require("../nodes/shelly-admin-config")(RED);
@@ -124,13 +141,13 @@ test("configuration node preserves a 5000 ms firmware timeout in the runtime", a
 test("release version is consistent across package metadata and release notes", () => {
   const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
   const packageLock = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package-lock.json"), "utf8"));
-  assert.equal(packageJson.version, "1.0.4");
-  assert.equal(packageLock.version, "1.0.4");
-  assert.equal(packageLock.packages[""].version, "1.0.4");
-  assert.ok(packageJson.files.includes("RELEASE-NOTES-1.0.4.md"));
-  assert.ok(packageJson.files.includes("RELEASE-NOTES-1.0.4.de.md"));
-  assert.match(fs.readFileSync(path.join(__dirname, "..", "RELEASE-NOTES-1.0.4.md"), "utf8"), /^# @impact0815\/node-red-contrib-shelly-admin 1\.0\.4/m);
-  assert.match(fs.readFileSync(path.join(__dirname, "..", "RELEASE-NOTES-1.0.4.de.md"), "utf8"), /^# @impact0815\/node-red-contrib-shelly-admin 1\.0\.4/m);
+  assert.equal(packageJson.version, "1.0.5");
+  assert.equal(packageLock.version, "1.0.5");
+  assert.equal(packageLock.packages[""].version, "1.0.5");
+  assert.ok(packageJson.files.includes("docs/"));
+  assert.equal(packageJson.files.some((item) => item.startsWith("RELEASE-NOTES-")), false);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "docs", "releases", "RELEASE-NOTES-1.0.5.md"), "utf8"), /^# @impact0815\/node-red-contrib-shelly-admin 1\.0\.5/m);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "docs", "releases", "RELEASE-NOTES-1.0.5.de.md"), "utf8"), /^# @impact0815\/node-red-contrib-shelly-admin 1\.0\.5/m);
 });
 
 test("a throwing ready listener cannot reject initialization or escape as an uncaught exception", async () => {

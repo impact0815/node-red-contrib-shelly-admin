@@ -4,3 +4,12 @@ coverage/
 *.zip
 .DS_Store
 npm-debug.log*
+
+# Optional local release-audit environment values (never commit)
+.release-audit.local.json
+
+# Python validation artifacts
+__pycache__/
+*.pyc
+
+dist/

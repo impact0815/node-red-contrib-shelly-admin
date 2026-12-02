@@ -208,7 +208,7 @@ Der Helfer prüft `Shelly.ListMethods`. Manuell:
 ```bash
 curl --digest -u admin \
   -H 'Content-Type: application/json' -d '{}' \
-  http://192.168.1.42/rpc/Shelly.ListMethods | jq '.methods'
+  http://192.0.2.42/rpc/Shelly.ListMethods | jq '.methods'
 ```
 
 Gesucht:
@@ -245,10 +245,10 @@ Die bestehende Config-Node-ID und alle Discovery-/Maintenance-/Monitor-Referenze
 
 ```bash
 tools/easyrsa/shelly-tls-deploy.sh \
-  --host 192.168.1.42 \
+  --host 192.0.2.42 \
   --device-id shellyplus1pm-aabbccddeeff \
   --dns shelly-kitchen-aabbcc.home.arpa \
-  --ip-san 192.168.1.42 \
+  --ip-san 192.0.2.42 \
   --password-file ~/.config/shelly-test.password
 ```
 
@@ -273,10 +273,10 @@ Vor `--apply` zusätzlich:
 
 ```bash
 tools/easyrsa/shelly-tls-deploy.sh \
-  --host 192.168.1.42 \
+  --host 192.0.2.42 \
   --device-id shellyplus1pm-aabbccddeeff \
   --dns shelly-kitchen-aabbcc.home.arpa \
-  --ip-san 192.168.1.42 \
+  --ip-san 192.0.2.42 \
   --password-file ~/.config/shelly-test.password \
   --apply \
   --confirm shellyplus1pm-aabbccddeeff
@@ -301,7 +301,7 @@ Der Helfer aktiviert Enhanced Security nicht. Das ist Absicht: Im Fehlerfall ble
 
 ```bash
 openssl s_client \
-  -connect 192.168.1.42:443 \
+  -connect 192.0.2.42:443 \
   -servername shelly-kitchen-aabbcc.home.arpa \
   -CAfile /etc/shelly-pki/ca.crt \
   -verify_return_error </dev/null 2>/dev/null |
@@ -323,7 +323,7 @@ Bei IP-Zugriff muss diese IP als IP-SAN enthalten sein:
 ```bash
 curl --cacert /etc/shelly-pki/ca.crt \
   --digest --user admin \
-  https://192.168.1.42/rpc/Shelly.GetDeviceInfo | jq
+  https://192.0.2.42/rpc/Shelly.GetDeviceInfo | jq
 ```
 
 Nicht mit `curl -k` als Erfolgstest arbeiten; damit würde die Vertrauensprüfung umgangen.

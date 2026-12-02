@@ -109,3 +109,33 @@ test("passes 5000 ms unchanged to every Gen1 firmware-check request", async () =
     { path: "/status", timeoutMs: 5000 }
   ]);
 });
+
+test("automatic protocol mode never downgrades after a TLS verification failure", async () => {
+  const urls = [];
+  const error = Object.assign(new Error("certificate name mismatch"), { code: "ERR_TLS_CERT_ALTNAME_INVALID" });
+  const client = new ShellyClient({
+    credentialResolver: { resolve: () => ({ protocol: "auto", tls: { rejectUnauthorized: true }, maxRetries: 0, retryBaseMs: 0 }) },
+    request: async (url) => { urls.push(url); throw error; }
+  });
+
+  await assert.rejects(() => client.get("192.0.2.44", "/shelly"), { code: "ERR_TLS_CERT_ALTNAME_INVALID" });
+  assert.deepEqual(urls.map((url) => new URL(url).protocol), ["https:"]);
+});
+
+test("automatic protocol mode records a reachability-only HTTPS downgrade", async () => {
+  const urls = [];
+  const client = new ShellyClient({
+    credentialResolver: { resolve: () => ({ protocol: "auto", tls: { rejectUnauthorized: true }, maxRetries: 0, retryBaseMs: 0 }) },
+    request: async (url) => {
+      urls.push(url);
+      if (new URL(url).protocol === "https:") throw Object.assign(new Error("listener unavailable"), { code: "ECONNREFUSED" });
+      return { data: { ok: true } };
+    }
+  });
+
+  const response = await client.get("192.0.2.45", "/shelly");
+  assert.deepEqual(urls.map((url) => new URL(url).protocol), ["https:", "http:"]);
+  assert.equal(response.connection.protocol, "http");
+  assert.equal(response.connection.downgradedFromHttps, true);
+  assert.equal(response.connection.downgradeReason, "ECONNREFUSED");
+});

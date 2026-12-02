@@ -19,7 +19,18 @@
   },
   "allOf": [
     {"if": {"properties": {"action": {"const": "restore-plan"}}}, "then": {"required": ["backupRef"]}},
-    {"if": {"properties": {"action": {"enum": ["update", "reboot", "backup"]}, "dryRun": {"const": false}}, "then": {"properties": {"confirm": {"const": true}}, "required": ["confirm"]}}
+    {
+      "if": {
+        "properties": {
+          "action": {"enum": ["update", "reboot", "backup"]},
+          "dryRun": {"const": false}
+        }
+      },
+      "then": {
+        "properties": {"confirm": {"const": true}},
+        "required": ["confirm"]
+      }
+    }
   ],
   "additionalProperties": true
 }

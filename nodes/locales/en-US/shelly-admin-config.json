@@ -94,7 +94,7 @@
       "pkiRequireFreshBackup": "Require fresh backup before deployment"
     },
     "placeholder": {
-      "targets": "192.168.1.0/24\n192.168.10.20-40\n10.0.0.8",
+      "targets": "192.0.2.0/24\n192.0.2.20-40\n10.0.0.8",
       "tlsCa": "-----BEGIN CERTIFICATE-----",
       "tlsFingerprint256": "optional 64-character SHA-256 fingerprint",
       "backupDirectory": "default: <Node-RED userDir>/shelly-admin/backups"

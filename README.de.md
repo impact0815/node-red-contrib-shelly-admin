@@ -4,13 +4,39 @@
 
 Sicherheitsorientierte, lokale Shelly-Flottenverwaltung für Node-RED: Discovery, Inventar, Monitoring, abgesicherte Firmwarewartung, verschlüsselte native Backups, Konfigurationsdrift, geplante Neustarts und optionale HTTPS-Zertifikatsautomation. Das Paket unterstützt Shelly Gen1–Gen4 über die lokalen Gen1- und Gen2+-HTTP-APIs; Shelly Cloud und MQTT sind nicht erforderlich.
 
-## Neu in 1.0.4
+## Praktische Schaltzentrale für Shelly-Nutzer
 
-- Der korrigierte authentifizierte Dashboard-Pfad aus 1.0.3 bleibt erhalten: passwortgeschützte Gen1- und Gen2+-Geräte verwenden `shelly-admin-request` mit Zugangsdaten, gerätespezifischen Profilen, Digest-/Basic-Challenge-Verarbeitung, Protokoll-/TLS-Einstellungen und Timeout-Regeln der Config-Node.
-- Die korrigierte Antwortreihenfolge bleibt erhalten: HTTP 401 und andere Fehlerstatus werden vor der JSON-Dekodierung klassifiziert, damit ein Authentifizierungsfehler nicht durch einen nachfolgenden JSON-Parse-Fehler verdeckt wird.
-- Der Geräte-Link im Dashboard verwendet HTTPS nur, wenn der aktuelle TLS-Zustand verifiziert ist und der gewählte DNS-Name oder die IP durch den Zertifikats-SAN abgedeckt ist. Andernfalls wird sicher auf HTTP über die Inventory-IP zurückgefallen.
-- Ein aktueller fehlgeschlagener oder nicht verifizierter TLS-Zustand hat Vorrang vor einem älteren Erfolg; ein veralteter Erfolg erzwingt keinen HTTPS-Link.
-- Neue zweisprachige Upgrade-, Einsteiger-, Veröffentlichungs- und eigenständige Disclaimer-Dokumentation sowie 1.0.4-Regressionstests und erneute Release-/Datenschutzprüfungen.
+Shelly Admin macht Node-RED zu einer lokalen Betriebszentrale für gemischte Shelly-Installationen. Statt jedes Gerät einzeln zu öffnen, lassen sich Flotte und Zustand zentral erfassen, Firmwarestände vergleichen, Schalt- und Messdaten prüfen sowie bewusst abgesicherte Wartungsabläufe ausführen.
+
+### Nützliche Möglichkeiten
+
+- **Lokale Geräte finden und ordnen:** autorisierte Netze scannen, ein dauerhaftes Inventar aufbauen, verständliche Gerätenamen erhalten und Gen1- bis Gen4-Geräte, Modelle, Profile, Firmware, IP-Adressen, Erreichbarkeit und Capabilities unterscheiden.
+- **Flottenzustand auf einen Blick sehen:** Geräte lokal abfragen und – soweit verfügbar – Latenz, WLAN-Signal, Speicher-/Dateisystem-Evidenz, Temperatur, Leistung, Spannung, Strom, Energie, Uptime, Neustart-Evidenz, Firmwareangebote und strukturierte Observations verfolgen.
+- **Das mitgelieferte Flotten-Dashboard verwenden:** durchsuch-/sortierbare Gerätekacheln und Tabellen, Kanalzustände, Messwerte, Findings, Firmware- und HTTPS-Status, Detailansichten, anklickbare Diagnosezähler und abgesicherte Geräteaktionen im optionalen FlowFuse-Dashboard-Beispiel.
+- **Änderungen und ungewöhnliches Verhalten erkennen:** begrenzte Historie, konservative Baselines, Anomalie-/Trend-Evidenz, Peer-Vergleich, Offline-/Recovery-Übergänge, unerwartete Neustarts und verständliche Findings – ohne den Anspruch einer Fehlerprognose.
+- **Firmware sicherer warten:** Stable-/Beta-Verfügbarkeit prüfen, geeignete Ziele im Dry-Run ansehen, reale Updates ausdrücklich bestätigen, riskante Arbeit serialisieren, Fortschritt anzeigen und den Zustand nach dem Wiederverbinden abgleichen.
+- **Unterstützte Geräte sichern:** verschlüsselte native Backups erstellen, Archiv und Schlüssel getrennt halten, Prüfsummen und Retention-Metadaten prüfen und vor Recovery-Arbeiten einen Restore-Plan ansehen. Restore-Ausführung bleibt bewusst Preview-only.
+- **Konfigurationsdrift verfolgen:** bereinigte kanonische Snapshots erfassen, Soll/Ist vergleichen, Baselines setzen und offene/vorhandene/behobene Drift-Findings verfolgen, ohne Zugangsdaten an den Browser zu geben.
+- **Geplante Pflege automatisieren:** Richtlinien pro Gerät und Klasse, Wartungsfenster, geplante Neustarts, Firmware-Prüfintervalle, History-Retention und vorsichtig aktivierbare Temperaturaktionen nutzen.
+- **Authentifizierte und gemischte Flotten betreiben:** allgemeine oder gerätespezifische Credential-Profile der Config-Node mit Digest/Basic-Authentifizierung, Protokoll-/TLS-Einstellungen, Retries, Timeouts und Request-Serialisierung wiederverwenden.
+- **Optional eine eigene CA verwenden:** Shelly-HTTPS-Serverzertifikate mit DNS-, SAN-, CA-, Fingerprint-, Capability-, Backup-, Reboot- und Identitäts-Gates planen, vorbereiten, deployen, erneuern und prüfen – der private CA-Schlüssel bleibt außerhalb von Node-RED.
+- **Lokal bleiben:** Discovery, Monitoring, Dashboard-Anfragen und Wartung verwenden die lokalen Geräte-APIs; Shelly Cloud und MQTT sind nicht erforderlich.
+
+Enthalten sind Anfänger-, Read-only-Monitoring-, abgesicherte Wartungs-, Benachrichtigungs-, Safe-Change- und vollständige Dashboard-Beispielflows. Mit dem lesenden Anfänger-Flow beginnen und nur tatsächlich benötigte Abläufe ergänzen.
+
+> **Sicherheit zuerst:** Dieses Projekt kann reale administrative Aktionen ausführen. Schreibaktionen sind bewusst abgesichert; Firmwareupdates, Backups, Neustarts, Schalten, Konfigurationsarbeit und Zertifikatsdeployment können Geräte oder Verbindungen dennoch unterbrechen. Dry-Runs prüfen, mit einem unkritischen wiederherstellbaren Gerät beginnen, aktuelle Backups und einen getesteten Recovery-Pfad bereithalten und vor Mutationen den vollständigen Abschnitt [Sicherheit und Haftungshinweis](#sicherheit-und-haftungshinweis) lesen.
+
+## Neu in 1.0.5
+
+- Erstellt und prüft Source-/Release-ZIPs vollständig mit Node.js. Damit entfallen unter Windows externe Abhängigkeiten von `zip`/`unzip`, WSL, Git Bash, 7-Zip oder anderen Archivern; die Archive bleiben auf allen Plattformen deterministisch und sicher.
+- Verwendet für Audit und Release-Build denselben plattformübergreifenden npm-Resolver, sodass natives Windows-`npm run release:build` `npm_execpath`, `npm.cmd` und Pfade mit Leerzeichen unterstützt, ohne Linux/macOS zu verändern.
+- Löst npm für das Audit des exakten Pakets plattformübergreifend auf: Windows-npm-Skripte starten `npm_execpath` über Node, direkte Aufrufe unterstützen `npm.cmd`-Shims und Linux/macOS behalten den shell-freien `npm`-Aufruf.
+- Hält das zwingende Lint-Gate unter Windows portabel, indem Shell-Skripte per Standardeingabe an `bash -n -s` gehen und keine nativen `C:\...`-Pfade an Git Bash übergeben werden.
+- Macht das Release-Audit zum zwingenden Gate für Source und den tatsächlichen `npm pack`-Tarball; synthetische Fixtures benötigen eine regelbezogene Allowlist mit Begründung.
+- Blockiert Private Keys, Authorization-Secrets, Tokens, sensitive Dateien, private Netzwerk-/DNS-/Gerätekennungen, befüllte Secret-Felder und optional lokal hinterlegte Umgebungswerte vor der Veröffentlichung.
+- Verhindert den automatischen HTTPS→HTTP-Downgrade nach TLS-/Zertifikatsfehlern; nur Erreichbarkeitsfehler dürfen HTTP verwenden, inklusive protokolliertem Downgrade-Grund.
+- Protokolliert den Transport des Geräte-Private-Keys, warnt bei HTTP und ergänzt optionale UID- und SAN-Beschränkungen für den PKI-Broker.
+- Schließt Admin-Routen ohne Node-RED-Permission-Middleware, nutzt npm Trusted Publishing/OIDC, pinnt GitHub Actions und ergänzt zweisprachige Dokumentation und Beispielkommentare.
 
 ## Schnellstart für Erstanwender
 
@@ -18,7 +44,7 @@ Sicherheitsorientierte, lokale Shelly-Flottenverwaltung für Node-RED: Discovery
 
 Erforderlich sind:
 
-- Node.js 18 oder neuer;
+- Node.js 18 oder neuer (18 bleibt für 1.0.x kompatibel, ist aber End-of-Life; Node.js 20 oder neuer wird empfohlen);
 - Node-RED 3.1 oder neuer;
 - Netzwerkzugriff von Node-RED auf die Shelly-Geräte;
 - Gerätezugangsdaten, sofern Authentifizierung aktiv ist; und
@@ -37,14 +63,14 @@ Veröffentlichtes Paket:
 
 ```bash
 cd ~/.node-red
-npm install @impact0815/node-red-contrib-shelly-admin@1.0.4
+npm install @impact0815/node-red-contrib-shelly-admin@1.0.5
 ```
 
 Mitgeliefertes Release-Archiv:
 
 ```bash
 cd ~/.node-red
-npm install /pfad/zu/impact0815-node-red-contrib-shelly-admin-1.0.4.tgz
+npm install /pfad/zu/impact0815-node-red-contrib-shelly-admin-1.0.5.tgz
 ```
 
 Danach Node-RED neu starten.
@@ -68,7 +94,7 @@ Node-RED erneut starten und anschließend in der Shelly-Admin-Config-Node `file`
 1. In Node-RED **Menü → Importieren** öffnen.
 2. [`examples/00-first-time-user.json`](examples/00-first-time-user.json) importieren.
 3. Die `shelly-admin-config`-Node **vor dem Deploy** öffnen.
-4. Das Beispielziel `192.168.1.0/24` durch ein autorisiertes Netz ersetzen.
+4. Das Beispielziel `192.0.2.0/24` durch ein autorisiertes Netz ersetzen.
 5. Zugangsdaten nur in der Config-Node eingeben. Passwörter gehören niemals in Function-/Inject-Nodes oder `msg`-Objekte.
 6. Den dateibasierten Context-Store auswählen.
 7. Deployen.
@@ -133,7 +159,7 @@ Der private CA-Schlüssel bleibt auf dem Host. PKI, Docker-Socket und CA-Key dü
 ## Upgrade von 0.8.x oder 1.0.0–1.0.3
 
 1. Node-RED-Benutzerverzeichnis oder Docker-`/data` sichern.
-2. `1.0.4` installieren und Node-RED neu starten.
+2. `1.0.5` installieren und Node-RED neu starten.
 3. Die vorhandene `shelly-admin-config`-Node und ihre Referenzen behalten; nicht neu anlegen oder verdrahten.
 4. Bei Dashboard-Nutzung die neue `examples/08-dashboard-safe-change-tls.json` importieren. Ein npm-Update kann einen bereits importierten Flow nicht verändern.
 5. Bei mehreren Shelly-Admin-Konfigurationen in **Shelly HTTP (authentifiziert)** die gewünschte Config-Node wählen; eine einzige deployte Konfiguration wird automatisch erkannt.
@@ -154,7 +180,7 @@ Der private CA-Schlüssel bleibt auf dem Host. PKI, Docker-Socket und CA-Key dü
 Nur lesender Vollscan:
 
 ```json
-{"action":"scan","mode":"full","targets":"192.168.10.0/24"}
+{"action":"scan","mode":"full","targets":"192.0.2.0/24"}
 ```
 
 Nur lesender TLS-Flottencheck:
@@ -226,7 +252,7 @@ Weitere Grenzen:
 - [Message API – Deutsch](docs/MESSAGE-API.de.md) · [English](docs/MESSAGE-API.md)
 - [Optionale eigene CA](docs/OPTIONAL-CUSTOM-CA.de.md) · [English](docs/OPTIONAL-CUSTOM-CA.md)
 - [Release-Ablauf](RELEASE.md)
-- [Release Notes 1.0.4](RELEASE-NOTES-1.0.4.de.md) · [English](RELEASE-NOTES-1.0.4.md)
+- [Release Notes 1.0.5](docs/releases/RELEASE-NOTES-1.0.5.de.md) · [English](docs/releases/RELEASE-NOTES-1.0.5.md)
 - [Changelog](CHANGELOG.md)
 - [Sicherheitsrichtlinie](SECURITY.md)
 
