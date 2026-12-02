@@ -134,6 +134,8 @@ test("failFast:false records ERR_TLS_VERIFY_TIMEOUT and continues every selected
     unsupported: 2,
     skipped: 3,
     alreadySecure: 1,
+    prepared: 0,
+    manualUploadRequired: 0,
     verified: 3,
     rechecked: 2,
     unprocessed: 0,

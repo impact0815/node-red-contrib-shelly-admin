@@ -10,7 +10,8 @@ const modules = [
   "../nodes/shelly-admin-config",
   "../nodes/shelly-admin-discovery",
   "../nodes/shelly-admin-monitor",
-  "../nodes/shelly-admin-maintenance"
+  "../nodes/shelly-admin-maintenance",
+  "../nodes/shelly-admin-request"
 ];
 
 function createRed() {
@@ -68,7 +69,8 @@ test("all Node-RED node modules register their expected types and the Context-st
     "shelly-admin-config",
     "shelly-admin-discovery",
     "shelly-admin-monitor",
-    "shelly-admin-maintenance"
+    "shelly-admin-maintenance",
+    "shelly-admin-request"
   ]);
   assert.equal(typeof registered[0].options.credentials.password, "object");
   assert.equal(routes.length, 2);
@@ -122,13 +124,13 @@ test("configuration node preserves a 5000 ms firmware timeout in the runtime", a
 test("release version is consistent across package metadata and release notes", () => {
   const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
   const packageLock = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package-lock.json"), "utf8"));
-  assert.equal(packageJson.version, "1.0.1");
-  assert.equal(packageLock.version, "1.0.1");
-  assert.equal(packageLock.packages[""].version, "1.0.1");
-  assert.ok(packageJson.files.includes("RELEASE-NOTES-1.0.1.md"));
-  assert.ok(packageJson.files.includes("RELEASE-NOTES-1.0.1.de.md"));
-  assert.match(fs.readFileSync(path.join(__dirname, "..", "RELEASE-NOTES-1.0.1.md"), "utf8"), /^# @impact0815\/node-red-contrib-shelly-admin 1\.0\.1/m);
-  assert.match(fs.readFileSync(path.join(__dirname, "..", "RELEASE-NOTES-1.0.1.de.md"), "utf8"), /^# @impact0815\/node-red-contrib-shelly-admin 1\.0\.1/m);
+  assert.equal(packageJson.version, "1.0.4");
+  assert.equal(packageLock.version, "1.0.4");
+  assert.equal(packageLock.packages[""].version, "1.0.4");
+  assert.ok(packageJson.files.includes("RELEASE-NOTES-1.0.4.md"));
+  assert.ok(packageJson.files.includes("RELEASE-NOTES-1.0.4.de.md"));
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "RELEASE-NOTES-1.0.4.md"), "utf8"), /^# @impact0815\/node-red-contrib-shelly-admin 1\.0\.4/m);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "RELEASE-NOTES-1.0.4.de.md"), "utf8"), /^# @impact0815\/node-red-contrib-shelly-admin 1\.0\.4/m);
 });
 
 test("a throwing ready listener cannot reject initialization or escape as an uncaught exception", async () => {

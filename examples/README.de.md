@@ -26,7 +26,11 @@ Importpfad: **Menü → Importieren → JSON-Datei auswählen → Importieren**.
 | `05-notify-routing.json` | nur Observations mit `notify === true` weitergeleitet werden sollen | Nein |
 | `06-fleet-dashboard-flowfuse.json` | das ältere eigenständige Flotten-Dashboard benötigt wird | Schalt-/Wartungsaktionen können Geräte ändern |
 | `07-safe-change-pipeline.json` | Backup, Restore-Vorschau, Snapshots und Drift benötigt werden | Backup kann rebooten; Restore bleibt Vorschau |
-| `08-dashboard-safe-change-tls.json` | Dashboard 1.0.1, Safe Change und optionaler TLS-Ablauf gewünscht sind | Ja, aber reale Pfade verlangen ausdrückliche Schranken |
+| `08-dashboard-safe-change-tls.json` | Dashboard 1.0.4 mit authentifizierten Kanalabfragen, detaillierter TLS-Diagnose, Safe Change und optionaler Zertifikatsvorbereitung/-deployment gewünscht ist | Ja, aber Schalten, Ausstellung und reale Pfade verlangen ausdrückliche Schranken |
+
+Das 1.0.4-Dashboard ersetzt die generische HTTP-Request-Node durch **Shelly HTTP (authentifiziert)**. Bei genau einer deployten `shelly-admin-config` wird diese automatisch verwendet; bei mehreren Konfigurationen vor dem Deployen in der Request-Node die gewünschte Config auswählen.
+
+Das 1.0.4-Dashboard erzeugt außerdem den Geräte-Weblink konservativ: HTTPS wird nur bei aktuell verifiziertem TLS-Zustand und einem zum Zertifikats-SAN passenden DNS-Namen oder einer passenden IP verwendet; alle anderen Fälle nutzen die Inventory-IP über HTTP.
 
 ## Erster erfolgreicher Lauf
 
@@ -62,7 +66,7 @@ Mitgelieferte Debug-Nodes öffnen beziehungsweise verbinden. Authentifizierungs-
 4. Echtes Backup nutzt `dryRun:false` und `confirm:true`; es kann das Gerät neu starten.
 5. Zurückgegebene `backup.id` in die Restore-Vorschau kopieren. `restore-plan` lädt kein Archiv hoch.
 
-## Dashboard-1.0.1-Anleitung
+## Dashboard-1.0.2-Anleitung
 
 ### Voraussetzung
 
@@ -107,7 +111,7 @@ Gerätekacheln und Übersicht verwenden den letzten gespeicherten Safe-Change-/T
 - **HTTPS Fehler** — DNS-Gate, Deployment oder Prüfung ist fehlgeschlagen;
 - **HTTPS ungeprüft** — noch kein TLS-Ergebnis gespeichert.
 
-Kachel öffnen, um Ablaufdatum, CA-Vertrauen, SANs, Fingerprint, Capability-Grund, fehlende RPC-Methoden, Fehlerdetails und nächste Aktion zu sehen.
+Kachel öffnen, um Ablaufdatum, CA-Vertrauen, SANs, Fingerprint, Capability-Grund, fehlende RPC-Methoden, Inventory-/Gerätename, technische ID, Generation, Firmware, Inventory-IP, erzeugten DNS-Namen, aufgelöste DNS-Adressen, exakten Reason-Code, Erklärung und nächste Aktion zu sehen. Flottenzähler sind anklickbare Filter, die betroffene Geräte sofort auflisten; DNS-Mismatch-Zeilen vergleichen ausdrücklich DNS-IP und Inventory-IP.
 
 Nach Import eines neueren Dashboard-Flows ältere importierte Dashboard-Nodes/-Seiten entfernen oder deaktivieren, damit keine doppelten UIs entstehen. Ein npm-Update kann einen bereits importierten Flow nicht verändern.
 
@@ -128,6 +132,14 @@ Bevorzugter erster Flottenrollout:
 ```json
 {"action":"tls-deploy","allowAll":true,"deploymentMode":"missing-only","dryRun":false,"confirm":true,"failFast":false}
 ```
+
+In 1.0.2 bereitet dieselbe Aktion bei Gen2+-Geräten ohne automatische Upload-RPCs ein Zertifikat für manuellen Upload vor. Gen1 und DNS-blockierte Geräte bleiben gesperrt. Reiner Vorbereitungsmodus:
+
+```json
+{"action":"tls-prepare","allowAll":true,"dryRun":false,"confirm":true,"failFast":false}
+```
+
+Die Vorbereitung ändert kein Gerät und verursacht keinen Reboot. Der private Schlüssel bleibt auf dem PKI-Host und muss mit dem dokumentierten Root-only-Helper bewusst exportiert werden.
 
 `force` stellt für jedes geeignete Gerät neu aus und ist nur für eine geplante Rotation vorgesehen. Die Verarbeitung bleibt strikt sequenziell.
 

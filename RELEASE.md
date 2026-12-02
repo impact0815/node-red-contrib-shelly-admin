@@ -1,160 +1,160 @@
-# Release 1.0.1 operations
+# Release 1.0.4 operations
 
-All commands assume the supplied project/release assets were downloaded locally. Review changes, back up the Node-RED user directory or Docker `/data` volume, and use an authorized test network plus a supervised pilot device.
+This is the concrete GitHub and npm publication runbook for `@impact0815/node-red-contrib-shelly-admin` 1.0.4. Run it from a clean, reviewed checkout. Do not publish the Stromverbrauch flow or the separate light-control flow; neither belongs to this release.
 
-## 1. Verify supplied assets
+## Release identity
 
-```bash
-set -euo pipefail
-ASSET_DIR="$HOME/Downloads/shelly-admin-1.0.1"
-cd "$ASSET_DIR"
-sha256sum -c SHA256SUMS-1.0.1.txt
-unzip -t impact0815-node-red-contrib-shelly-admin-1.0.1.zip
-unzip -t impact0815-node-red-contrib-shelly-admin-1.0.1-release.zip
-tar -tzf impact0815-node-red-contrib-shelly-admin-1.0.1.tgz | head
-python3 -m json.tool 08-dashboard-safe-change-tls-1.0.1.json >/dev/null
-```
+- **Version:** `1.0.4` (patch only, from corrected `1.0.3`)
+- **Commit message:** `release: publish v1.0.4 with verified HTTPS dashboard links`
+- **Annotated SemVer tag:** `v1.0.4`
+- **Release title:** `v1.0.4 — Authenticated dashboard requests and verified HTTPS links`
+- **GitHub repository topics:** `node-red`, `shelly`, `iot`, `home-automation`, `device-management`, `firmware`, `monitoring`, `tls`, `https`, `easy-rsa`, `flowfuse-dashboard`
+- **npm dist-tag:** `latest`
 
-PowerShell checksum verification:
+## Release description
 
-```powershell
-$ErrorActionPreference = 'Stop'
-$AssetDir = "$HOME\Downloads\shelly-admin-1.0.1"
-Set-Location $AssetDir
-Get-Content .\SHA256SUMS-1.0.1.txt | ForEach-Object {
-  $parts = $_ -split '\s+', 2
-  $actual = (Get-FileHash -Algorithm SHA256 $parts[1]).Hash.ToLowerInvariant()
-  if ($actual -ne $parts[0].ToLowerInvariant()) { throw "SHA256 mismatch: $($parts[1])" }
-  "OK  $($parts[1])"
-}
-```
+Use `RELEASE-NOTES-1.0.4.md` as the GitHub Release body. The short description is:
 
-## 2. Test the project
+> Patch release based on corrected 1.0.3. It retains shared Basic/Digest authentication and HTTP-401-before-JSON handling, and updates the Dashboard device link to use HTTPS only for current verified TLS evidence and a certificate-SAN-matching host; otherwise it falls back to HTTP on the inventory IP.
+
+## 1. Validate the working tree
 
 ```bash
 set -euo pipefail
-cd "$HOME/Downloads/shelly-admin-1.0.1/node-red-contrib-shelly-admin"
+cd "$HOME/src/node-red-contrib-shelly-admin"
+test "$(node -p "require('./package.json').version")" = "1.0.4"
 npm ci
 npm run lint
 npm test
 npm run test:coverage
 npm pack --dry-run
-git diff --check 2>/dev/null || true
+git diff --check
+git status --short
 ```
 
-## 3. Commit, tag and create the GitHub release
+Review the Dashboard flow, documentation and package inventory. Confirm that no power-consumption or light-control flow was added.
+
+## 2. Build and verify assets
 
 ```bash
 set -euo pipefail
-REPO_DIR="$HOME/src/node-red-contrib-shelly-admin"
-ASSET_DIR="$HOME/Downloads/shelly-admin-1.0.1"
-PROJECT_DIR="$ASSET_DIR/node-red-contrib-shelly-admin"
-cd "$REPO_DIR"
+npm run release:build
+cd dist
+sha256sum -c SHA256SUMS-1.0.4.txt
+unzip -t impact0815-node-red-contrib-shelly-admin-1.0.4.zip
+unzip -t impact0815-node-red-contrib-shelly-admin-1.0.4-release.zip
+tar -tzf impact0815-node-red-contrib-shelly-admin-1.0.4.tgz >/dev/null
+python3 -m json.tool 08-dashboard-safe-change-tls-1.0.4.json >/dev/null
+```
+
+Expected GitHub Release assets:
+
+1. `impact0815-node-red-contrib-shelly-admin-1.0.4.tgz` — installable npm package
+2. `impact0815-node-red-contrib-shelly-admin-1.0.4.zip` — complete source snapshot
+3. `impact0815-node-red-contrib-shelly-admin-1.0.4-release.zip` — source plus packaged TGZ
+4. `08-dashboard-safe-change-tls-1.0.4.json` — directly importable Dashboard flow
+5. `RELEASE-NOTES-1.0.4.md` — English release notes
+6. `RELEASE-NOTES-1.0.4.de.md` — German release notes
+7. `SHA256SUMS-1.0.4.txt` — SHA-256 checksums for assets 1–6
+
+## 3. Final secret/privacy audit
+
+Run the included tests and inspect all built artifacts, not just source. At minimum reject:
+
+- private keys, bearer tokens, API keys, Authorization values or non-placeholder passwords;
+- production hostnames, personal names, email addresses, device IDs/MACs and private-network addresses that are not explicit examples/test fixtures;
+- Node-RED credential exports or backup material;
+- unapproved Stromverbrauch or light-control flow files.
+
+The release may contain clearly synthetic IDs, RFC 5737 documentation addresses, test credentials such as `secret`, and code that implements credential handling. These are not production secrets, but each match must be reviewed.
+
+## 4. Commit and annotated tag
+
+```bash
+set -euo pipefail
 git switch main
 git pull --ff-only origin main
-rsync -a --delete --exclude='.git/' "$PROJECT_DIR/" "$REPO_DIR/"
 npm ci && npm run check && npm run test:coverage
 git diff --check
 git add --all
-git commit -m "Release 1.0.1"
+git commit -m "release: publish v1.0.4 with verified HTTPS dashboard links"
 git push origin main
-git tag -s v1.0.1 -m "@impact0815/node-red-contrib-shelly-admin 1.0.1"
-git push origin v1.0.1
+git tag -a v1.0.4 -m "@impact0815/node-red-contrib-shelly-admin 1.0.4"
+git push origin v1.0.4
+```
 
-gh release create v1.0.1 \
-  "$ASSET_DIR/impact0815-node-red-contrib-shelly-admin-1.0.1.tgz" \
-  "$ASSET_DIR/impact0815-node-red-contrib-shelly-admin-1.0.1.zip" \
-  "$ASSET_DIR/impact0815-node-red-contrib-shelly-admin-1.0.1-release.zip" \
-  "$ASSET_DIR/08-dashboard-safe-change-tls-1.0.1.json" \
-  "$ASSET_DIR/SHA256SUMS-1.0.1.txt" \
-  "$ASSET_DIR/RELEASE-NOTES-1.0.1.md" \
-  "$ASSET_DIR/RELEASE-NOTES-1.0.1.de.md" \
+If signed tags are required and a signing key is configured, use `git tag -s` instead of `git tag -a`.
+
+## 5. Set GitHub topics
+
+```bash
+gh repo edit impact0815/node-red-contrib-shelly-admin \
+  --add-topic node-red,shelly,iot,home-automation,device-management,firmware,monitoring,tls,https,easy-rsa,flowfuse-dashboard
+```
+
+## 6. Create the GitHub Release
+
+```bash
+set -euo pipefail
+cd "$HOME/src/node-red-contrib-shelly-admin"
+gh release create v1.0.4 \
+  dist/impact0815-node-red-contrib-shelly-admin-1.0.4.tgz \
+  dist/impact0815-node-red-contrib-shelly-admin-1.0.4.zip \
+  dist/impact0815-node-red-contrib-shelly-admin-1.0.4-release.zip \
+  dist/08-dashboard-safe-change-tls-1.0.4.json \
+  dist/RELEASE-NOTES-1.0.4.md \
+  dist/RELEASE-NOTES-1.0.4.de.md \
+  dist/SHA256SUMS-1.0.4.txt \
   --repo impact0815/node-red-contrib-shelly-admin \
-  --title "v1.0.1" \
-  --notes-file "$REPO_DIR/RELEASE-NOTES-1.0.1.md" \
+  --title "v1.0.4 — Authenticated dashboard requests and verified HTTPS links" \
+  --notes-file RELEASE-NOTES-1.0.4.md \
   --verify-tag
 ```
 
-If signed tags are unavailable, use `git tag -a v1.0.1 -m "@impact0815/node-red-contrib-shelly-admin 1.0.1"`.
+Check the rendered notes, all seven assets and the tag/commit relationship before npm publication.
 
-## 4. Publish to npm
+## 7. Publish to npm
 
-Preferred: publish the GitHub Release only after the CI matrix is green and let the supplied GitHub Actions release workflow publish with OIDC/provenance. Automatic provenance is supported in that CI context.
+Preferred: publish from the supplied GitHub Actions workflow with npm trusted publishing/OIDC and provenance after CI is green.
 
-For a deliberate local fallback, publishing is separate and requires an authenticated account authorized for the scope. Automatic provenance is not available from a local shell, so disable it explicitly for that one command:
+Deliberate local fallback:
 
 ```bash
 set -euo pipefail
-ASSET_DIR="$HOME/Downloads/shelly-admin-1.0.1"
 npm whoami
 npm view @impact0815/node-red-contrib-shelly-admin versions --json
-npm publish "$ASSET_DIR/impact0815-node-red-contrib-shelly-admin-1.0.1.tgz" --access public --provenance=false
-npm view @impact0815/node-red-contrib-shelly-admin@1.0.1 version dist.integrity
+npm publish dist/impact0815-node-red-contrib-shelly-admin-1.0.4.tgz \
+  --access public --tag latest --provenance=false
 ```
 
-## 5. Install in Node-RED
+Use `--provenance=false` only for a local fallback; provenance is expected from the CI/OIDC path.
 
-Published package:
-
-```bash
-cd ~/.node-red
-npm install --omit=dev --no-audit --no-fund @impact0815/node-red-contrib-shelly-admin@1.0.1
-node -p "require('./node_modules/@impact0815/node-red-contrib-shelly-admin/package.json').version"
-```
-
-Supplied TGZ:
+## 8. Verify the published release
 
 ```bash
 set -euo pipefail
-cp -a "$HOME/.node-red" "$HOME/.node-red.backup-before-shelly-admin-1.0.1"
-cd "$HOME/.node-red"
-npm install --omit=dev --no-audit --no-fund "$HOME/Downloads/shelly-admin-1.0.1/impact0815-node-red-contrib-shelly-admin-1.0.1.tgz"
-node -e "const p=require('./node_modules/@impact0815/node-red-contrib-shelly-admin/package.json'); if(p.version!=='1.0.1') process.exit(1); console.log(p.name,p.version)"
+npm view @impact0815/node-red-contrib-shelly-admin@1.0.4 \
+  name version dist-tags.latest dist.integrity dist.tarball
+TMP="$(mktemp -d)"
+cd "$TMP"
+npm pack @impact0815/node-red-contrib-shelly-admin@1.0.4
+npm install --ignore-scripts ./impact0815-node-red-contrib-shelly-admin-1.0.4.tgz
+node -e "const p=require('./node_modules/@impact0815/node-red-contrib-shelly-admin/package.json'); if(p.version!=='1.0.4') process.exit(1); console.log(p.name,p.version)"
+gh release view v1.0.4 --repo impact0815/node-red-contrib-shelly-admin
 ```
 
-Restart Node-RED. Deploy the existing flow without recreating the config node. Verify persisted inventory/history, a read-only firmware check, `msg.action:"status"`, Start/Cancel buttons, a cancelled non-destructive run, the complete example dashboard, and the Monitor dialog tabs **Settings**, **Current Findings**, **History**, and **Device Details** (including loading, empty/error and populated states).
+Install in a disposable Node-RED instance, import the 1.0.4 Dashboard flow, run read-only discovery/monitor/TLS checks, and verify authenticated Gen1/Gen2+ reads plus both HTTPS and HTTP link decisions. No real fleet write is required for publication verification.
 
-## 6. Disposable Docker smoke test
+## 9. User upgrade information
 
-```bash
-set -euo pipefail
-ASSET="$HOME/Downloads/shelly-admin-1.0.1/impact0815-node-red-contrib-shelly-admin-1.0.1.tgz"
-NAME=node-red-shelly-101
-VOLUME=node-red-shelly-101-data
-docker rm -f "$NAME" >/dev/null 2>&1 || true
-docker volume rm "$VOLUME" >/dev/null 2>&1 || true
-docker volume create "$VOLUME"
-docker run -d --name "$NAME" -p 1881:1880 -v "$VOLUME:/data" nodered/node-red:latest
-docker cp "$ASSET" "$NAME:/data/shelly-admin-1.0.1.tgz"
-docker exec "$NAME" sh -lc 'cd /data && npm install --omit=dev --no-audit --no-fund ./shelly-admin-1.0.1.tgz'
-docker restart "$NAME"
-sleep 15
-docker exec "$NAME" node -e "const p=require('/data/node_modules/@impact0815/node-red-contrib-shelly-admin/package.json'); if(p.version!=='1.0.1') process.exit(1); console.log(p.name,p.version)"
-docker inspect -f 'status={{.State.Status}} restarting={{.State.Restarting}} restarts={{.RestartCount}}' "$NAME"
-docker logs --since 2m --tail 500 "$NAME" 2>&1 | tee /tmp/node-red-shelly-101.log
-! grep -E 'Uncaught Exception|UnhandledPromiseRejection|SyntaxError|ERR_STATE_SCHEMA' /tmp/node-red-shelly-101.log
-```
+Tell users to:
 
-Open `http://localhost:1881`, import `examples/03-complete-operations-en.json` or `04-kompletter-betrieb-de.json`, restrict the target subnet, select a file Context store, deploy, run a read-only scan/check, and inspect the dashboard. Cleanup:
+1. back up Node-RED and export the imported Dashboard;
+2. install 1.0.4 and restart Node-RED;
+3. retain the existing config node and credentials;
+4. replace the already imported Dashboard with `08-dashboard-safe-change-tls-1.0.4.json`;
+5. run read-only scan, monitor and TLS checks;
+6. verify one Gen1 and one Gen2+ read, then one verified-HTTPS and one HTTP-fallback link; and
+7. keep the rollback backup until checks pass.
 
-```bash
-docker rm -f node-red-shelly-101
-docker volume rm node-red-shelly-101-data
-```
-
-## 7. Upgrade an existing 0.2.0 Docker installation
-
-```bash
-set -euo pipefail
-CONTAINER=node-red
-ASSET_DIR="$HOME/Downloads/shelly-admin-1.0.1"
-IMAGE="$(docker inspect -f '{{.Config.Image}}' "$CONTAINER")"
-BACKUP_FILE="node-red-data-before-shelly-admin-1.0.1-$(date +%Y%m%d-%H%M%S).tgz"
-docker exec "$CONTAINER" node -e "const p=require('/data/node_modules/@impact0815/node-red-contrib-shelly-admin/package.json'); if(p.version!=='0.2.0') throw new Error('Expected 0.2.0, found '+p.version)"
-docker stop "$CONTAINER"
-docker run --rm --volumes-from "$CONTAINER" -v "$PWD:/backup" -e BACKUP_FILE="$BACKUP_FILE" --entrypoint sh "$IMAGE" -lc 'umask 077; tar -czf "/backup/$BACKUP_FILE" -C /data .'
-docker run --rm --volumes-from "$CONTAINER" -v "$ASSET_DIR:/release:ro" --entrypoint sh "$IMAGE" -lc 'set -eu; cd /data; npm install --omit=dev --no-audit --no-fund /release/impact0815-node-red-contrib-shelly-admin-1.0.1.tgz'
-docker start "$CONTAINER"
-```
-
-Keep the backup until inventory, history, Context-store selection, all three node types, read-only firmware checks, lifecycle output, editor controls and cancellation have been verified. Roll back by stopping the container and restoring `/data` from the backup archive.
+See `docs/UPGRADING.md` and `docs/UPGRADING.de.md`.

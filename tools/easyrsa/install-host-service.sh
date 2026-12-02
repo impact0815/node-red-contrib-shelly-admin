@@ -26,7 +26,7 @@ if [[ ${EUID} -ne 0 ]]; then
   echo "Run as root with sudo." >&2
   exit 1
 fi
-for command in python3 openssl getent install systemctl; do
+for command in python3 openssl getent install systemctl sha256sum; do
   command -v "$command" >/dev/null || { echo "Missing command: $command" >&2; exit 1; }
 done
 [[ "$PKI_DIR" =~ ^/[A-Za-z0-9_./-]+$ ]] || { echo "PKI path contains unsupported characters" >&2; exit 1; }
@@ -48,6 +48,8 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 install -d -o root -g root -m 0755 /opt/shelly-pki-broker
 install -o root -g root -m 0755 "$SCRIPT_DIR/shelly-pki-broker.py" \
   /opt/shelly-pki-broker/shelly-pki-broker.py
+install -o root -g root -m 0750 "$SCRIPT_DIR/shelly-pki-export-manual" \
+  /usr/local/sbin/shelly-pki-export-manual
 install -d -o root -g shelly-pki -m 0750 /etc/shelly-pki
 
 cat >/etc/shelly-pki/broker.env <<EOF
@@ -91,6 +93,9 @@ Add this to the Compose .env file:
 Verify without exposing secrets:
   sudo -u shelly-pki curl --unix-socket /run/shelly-pki/broker.sock http://localhost/v1/health
   journalctl -u shelly-pki-broker --since today
+
+Prepared certificates can be exported deliberately on this host with:
+  sudo /usr/local/sbin/shelly-pki-export-manual --pki-name NAME --output-dir /secure/export/NAME
 
 Then merge examples/docker-compose.easyrsa.yml and inspect:
   docker compose -f docker-compose.yml -f examples/docker-compose.easyrsa.yml config

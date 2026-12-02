@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.0.4
+
+- Preserved the 1.0.3 Basic/Digest authentication fixes, shared credential resolution, and non-success/HTTP 401 classification before JSON decoding.
+- Updated the supplied Dashboard device link to use HTTPS only for a currently verified TLS result and a DNS name or IP covered by the certificate SAN; otherwise it falls back to HTTP on the inventory IP.
+- Ensured a current failed or unverified TLS state overrides older successful TLS outcomes.
+- Added English and German beginner, upgrade, disclaimer, release-note and publication documentation.
+- Re-ran source, npm-package, Dashboard-flow, example, documentation and release-archive privacy/secret audits and added 1.0.4 regression checks.
+
+## 1.0.3
+
+- Fixed Dashboard channel-state, channel-name and switching requests for password-protected Shelly devices by routing them through the shared configuration-node credential resolver.
+- Added the `shelly-admin-request` node for authenticated Dashboard requests across Gen1 `/status`/`/settings`/`/relay` and Gen2+ `Shelly.GetStatus`/`Shelly.GetConfig`/`Switch.Set` APIs.
+- Classified non-success HTTP status codes before JSON decoding, so a plain-text or HTML 401 response remains an authentication error instead of becoming a misleading JSON parse error.
+- Preserved per-device credential profiles, Digest/Basic authentication, protocol/TLS settings, timeout handling and request serialization for Dashboard reads and writes.
+- Fixed pre-publication Basic-challenge dispatch: `WWW-Authenticate: Basic realm="Shelly"` is now recognized case-insensitively and can never be passed to the Digest parser.
+- Added safe selection across multiple authentication challenges, explicit malformed/unsupported-scheme errors, and regression protection against credential or Authorization-value disclosure.
+- Updated the supplied Dashboard flows and added authenticated Gen1/Gen2+ regression coverage, including clearing a stored channel error after the next successful read.
+
+## 1.0.2
+
+- Based exclusively on the finalized, sanitized 1.0.1 release; retained all 1.0.1 privacy, disclaimer, safety, test, Dashboard, and release-hygiene changes.
+- Added certificate preparation for Gen2+ devices that cannot use the automatic certificate/key upload RPCs. Prepared results require manual upload and never change or reboot the device.
+- Extended `missing-only` and `force` fleet behavior to prepare material for manual upload when automatic upload is unavailable; Gen1 and DNS-gated devices remain blocked.
+- Added the confirmed `tls-prepare` fleet action for issuance without upload, reboot, or device change.
+- Added a root-only, non-overwriting PKI-host export helper with certificate/key/CA verification, mode-0700 export directories, mode-0600 private keys, checksums, and handling instructions.
+- Added clickable Fleet/TLS diagnostic counters and detailed bilingual per-device evidence: name, ID, generation, firmware, inventory IP, generated DNS name, resolved DNS addresses, exact reason code, explanation, and next action.
+- Added explicit DNS-IP versus inventory-IP mismatch rendering and diagnosis for DNS, capability, backup-gate, preparation, deployment, and HTTPS verification failures.
+
 ## 1.0.1
 
 - Removed environment-specific device names, DNS suffixes, device identifiers, and private-network examples that were unintentionally retained in historical documentation and regression fixtures.

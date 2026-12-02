@@ -4,7 +4,7 @@
 
 > **Optional advanced setup.** Shelly Admin works over HTTP without a private CA. Complete the ordinary installation and read-only inventory/monitoring checks first. Do not enable certificate automation while learning the basic flows.
 
-This guide shows a beginner-safe path for connecting the 1.0.1 TLS workflow to an Easy-RSA CA on a Linux/Docker host. It deliberately keeps the CA private key outside the Node-RED container.
+This guide shows a beginner-safe path for connecting the 1.0.2 TLS workflow to an Easy-RSA CA on a Linux/Docker host. It deliberately keeps the CA private key outside the Node-RED container.
 
 ## What this setup does
 
@@ -12,7 +12,8 @@ This guide shows a beginner-safe path for connecting the 1.0.1 TLS workflow to a
 2. A small allow-listed broker runs as a dedicated system user.
 3. Node-RED receives access only to a Unix socket and the public CA certificate.
 4. A confirmed Maintenance action asks the broker for one device certificate.
-5. Shelly Admin uploads the certificate/key, reboots only when required, and verifies CA, SAN, fingerprint, and device identity over HTTPS.
+5. When upload RPCs exist, Shelly Admin uploads the certificate/key, reboots only when required, and verifies CA, SAN, fingerprint, and device identity over HTTPS.
+6. For Gen2+ without upload RPCs, Shelly Admin can prepare the pair on the PKI host without changing the device; an administrator performs a deliberate host-local export and manual upload.
 
 It does **not** automatically enable Enhanced Security or mTLS. HTTP remains available as a recovery path during the pilot.
 
@@ -27,7 +28,7 @@ You need:
 - Easy-RSA 3, OpenSSL, Python 3, `curl`, and `jq`;
 - stable DNS or a DHCP reservation;
 - a current backup of Node-RED `/data` and, when supported, a native device backup;
-- firmware 2.0.0 or later **and** both advertised RPC methods:
+- for automatic upload, firmware 2.0.0 or later **and** both advertised RPC methods:
   - `Shelly.PutHTTPServerCert`
   - `Shelly.PutHTTPServerKey`
 
@@ -188,7 +189,7 @@ curl --digest --user admin \
   jq '.methods | map(select(test("Shelly.PutHTTPServer(Cert|Key)")))'
 ```
 
-Both methods must appear. If they do not, update to a supported stable firmware and check again. Generation alone is not proof of capability.
+Both methods must appear for **automatic upload**. If they do not, update to a supported stable firmware and check again, or use 1.0.2 certificate preparation followed by a supervised manual upload if the device's own local UI supports it. Generation alone is not proof of automatic-upload capability. Gen1 remains excluded from preparation.
 
 ## 5. Configure the existing Shelly Admin config node
 
@@ -296,13 +297,31 @@ Then prefer `missing-only`:
 {"action":"tls-deploy","allowAll":true,"deploymentMode":"missing-only","dryRun":false,"confirm":true,"failFast":false}
 ```
 
+In 1.0.2 this action deploys automatically to devices that advertise both upload RPCs and prepares a certificate for manual upload on eligible Gen2+ devices that do not. It does not issue for Gen1 or any device failing the DNS gate.
+
+To prepare certificates only, without upload, reboot, or device change:
+
+```json
+{"action":"tls-prepare","allowAll":true,"dryRun":false,"confirm":true,"failFast":false}
+```
+
+The result contains a PKI name and a safe host export command, but never a private key. On the PKI host, replace the output directory with a protected, new path:
+
+```bash
+sudo /usr/local/sbin/shelly-pki-export-manual \
+  --pki-name 'COPY-EXACT-PKI-NAME-FROM-RESULT' \
+  --output-dir /root/shelly-manual-export/COPY-EXACT-PKI-NAME-FROM-RESULT
+```
+
+The helper refuses overwrite, verifies the pair and CA, creates a mode-0700 directory, and writes `server.key` with mode 0600. Upload `server.crt` and `server.key` only through the device's documented local administration workflow. Reboot only when the device documentation requires it, then run the read-only TLS check. Securely delete the export after successful verification. Never place `server.key` in Node-RED messages, Debug nodes, flows, logs, screenshots, support bundles, cloud storage, or public repositories.
+
 Use `force` only for a deliberate full reissue:
 
 ```json
 {"action":"tls-deploy","allowAll":true,"deploymentMode":"force","dryRun":false,"confirm":true,"failFast":false}
 ```
 
-All device work remains sequential. Watch the Maintenance progress output and the HTTPS labels on the cards. Unsupported, failed, and not-processed devices remain explicit and require separate review.
+All device work remains sequential. Watch the Maintenance progress output and the HTTPS labels on the cards. Dashboard counters are clickable filters; each diagnostic row exposes device identity, generation, firmware, inventory IP, generated DNS name, resolved addresses, exact reason code, explanation, and next action. Unsupported, failed, prepared, DNS-gated, and not-processed devices remain explicit and require separate review.
 
 ## Recovery and common problems
 

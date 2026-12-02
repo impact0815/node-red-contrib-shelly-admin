@@ -1,0 +1,18 @@
+{
+  "shelly-admin-request": {
+    "label": {
+      "default": "Authentifizierte Shelly-Anfrage",
+      "palette": "Shelly-Anfrage",
+      "name": "Name",
+      "admin": "Verwaltung"
+    },
+    "status": {
+      "requesting": "authentifizierte Anfrage",
+      "authError": "Anmeldung fehlgeschlagen",
+      "error": "Anfrage fehlgeschlagen"
+    },
+    "error": {
+      "noConfig": "Eine gültige Shelly-Verwaltungskonfiguration ist erforderlich. Bei mehreren Konfigurationen muss eine ausgewählt werden."
+    }
+  }
+}

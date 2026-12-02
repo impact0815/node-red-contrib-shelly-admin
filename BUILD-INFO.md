@@ -1,8 +1,8 @@
 # Build and verification information
 
-Build date: 2026-11-29
-Version: 1.0.1
-Source baseline: complete corrected 1.0.0 release, including sequential Fleet TLS continuation, evidence-based capability results, hardware-validated certificate/key transaction inherited from 0.7.3, Inventory-name DNS SAN/DNS gate, Dashboard HTTPS status, beginner documentation and Easy-RSA host-broker bundle
+Build date: 2026-12-01
+Version: 1.0.4
+Source baseline: corrected 1.0.3 source archive `impact0815-node-red-contrib-shelly-admin-1.0.3.zip` plus the validated `08-dashboard-safe-change-tls-1.0.3-https-links.json` Dashboard update, retaining the 1.0.3 Basic/Digest authentication, HTTP-401-before-JSON, privacy, disclaimer, test and release-hygiene changes
 Node.js used for local verification: v24.22.1
 npm used for local verification: 11.21.2
 State schema: 2 with additive configuration state; inventory schema 3
@@ -40,6 +40,16 @@ Completed automated checks:
 - anfängergerechte englische/deutsche READMEs und Beispielanleitungen sowie getrennte, ausdrücklich optionale Custom-CA-Anleitungen;
 - portable PKI broker HTTP-contract tests on every platform plus a separate real Unix-domain-socket integration test that is skipped only on native Windows;
 - GitHub Actions coverage for Node.js 18/20/22 on Linux and Node.js 22 on native Windows/macOS;
+- 1.0.2 separation of certificate preparation from automatic device deployment, including safe `prepared-manual-upload` results for non-upload-capable Gen2+ devices;
+- confirmed `tls-prepare` fleet issuance without upload, reboot or device mutation, while retaining identity, broker, CA and DNS gates;
+- automatic `missing-only`/`force` fallback from unavailable upload RPCs to host-side preparation, with Gen1 and DNS failures still blocked before issuance;
+- private-key exclusion from public results, Dashboard state, Debug paths and maintenance history plus a deliberate root-only PKI-host export helper;
+- clickable Fleet/TLS diagnostic category filters and complete per-device evidence for identity, generation, firmware, inventory IP, generated DNS name, resolved addresses, exact reason code, bilingual explanation and next action;
+- explicit DNS-IP versus inventory-IP mismatch rendering and diagnostics for DNS, capability, backup-gate, preparation, deployment and verification failures;
+- retained 1.0.3 authenticated Dashboard requests for Gen1 status/settings/relay and Gen2+ status/config/switch RPCs through the shared configuration-node credential resolver;
+- case-insensitive Basic/Digest challenge dispatch, including the real Shelly `Basic realm="Shelly"` response, multiple/mixed challenges, malformed and unsupported schemes, and secret-free error reporting;
+- HTTP error classification before JSON decoding, including non-JSON 401 responses, plus successful Dashboard channel-error clearing;
+- 1.0.4 Dashboard web-link selection using HTTPS only for a current verified TLS result and a certificate-SAN-matching DNS name or IP, with wildcard-DNS, IP-SAN, stale-success override and HTTP-fallback regression coverage;
 - 1.0.1 replacement of disclosed environment-specific names, DNS suffixes, device identifiers and private-network examples with synthetic identifiers, `home.arpa` and RFC 5737 addresses;
 - source-wide regression protection against the known disclosed values and repeated secret/privacy inspection of source, npm package and nested release archives;
 - aligned English/German safety disclaimers for configuration, firmware, backup/restore planning, reboot, TLS and fleet operations, including Canary, dry-run, backup, recovery, credential and private-CA guidance;
@@ -53,7 +63,7 @@ Completed automated checks:
 - English/German documentation and importable JSON examples;
 - `npm pack --dry-run` package-content inspection.
 
-Final Linux results: 220 tests passed, 0 failed, 0 skipped/cancelled. Experimental coverage: 87.83% lines, 70.07% branches and 85.29% functions. Dry-run package inventory: 112 files. The source credential/privacy scan reported no findings after excluding only the documented static test-key fixture and unusable PEM placeholders; final release bytes are covered by `SHA256SUMS-1.0.1.txt`.
+Final Linux results: 244 tests passed, 0 failed, 0 skipped/cancelled. Experimental coverage: 88.15% lines, 70.00% branches and 85.63% functions. Dry-run package inventory: 130 files. The automated source audit passed across 185 text files and all importable example JSON files; the post-build audit additionally scans the npm TGZ and both ZIP archives. Final release bytes are covered by `SHA256SUMS-1.0.4.txt`.
 
 Environment limitations:
 

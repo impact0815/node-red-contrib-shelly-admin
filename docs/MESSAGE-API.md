@@ -179,7 +179,8 @@ Automatic output shutdown still requires monitor `actions` mode and an exact per
 | `drift-check` | Capture a snapshot, compare it with baseline/desired state and update drift lifecycle |
 | `set-baseline` | Preview or accept the latest/selected snapshot as the device baseline |
 | `tls-plan` | Read-only Easy-RSA/HTTPS capability, broker, CA, inventory-name SAN, DNS-to-inventory-IP gate and backup-gate plan |
-| `tls-deploy` | Confirmed sequential backup, repeated DNS gate, certificate issue/upload, reboot and HTTPS verification |
+| `tls-prepare` | Confirmed fleet issuance for eligible Gen2+ devices without upload, reboot, or device change; private keys remain on the PKI host |
+| `tls-deploy` | Confirmed sequential issue/upload/reboot/verification for upload-capable devices; fleet modes prepare manual-upload material for Gen2+ when upload RPCs are unavailable |
 | `tls-renew` | Plan renewal by default; set `dryRun:false` and confirm for a real rotation |
 | `cancel` | Abort active request, validation, or stagger wait |
 | `status` | Return active-run snapshot |
@@ -190,17 +191,17 @@ Selection and safety inputs:
 - `msg.deviceClass`: class-wide selector: `standard`, `critical`, `test`, or `poor-connection`. It may be used without `allowAll`; when combined with `msg.devices`, both constraints form an intersection.
 - `msg.allowAll:true`: explicit fleet-wide selection; an empty selection otherwise fails closed.
 - `msg.dryRun`: defaults from editor and should remain true for planning.
-- `msg.confirm:true`: mandatory for real input/editor-triggered `update`, `reboot`, `backup`, `tls-deploy`, or real `tls-renew`.
+- `msg.confirm:true`: mandatory for real input/editor-triggered `update`, `reboot`, `backup`, `tls-prepare`, `tls-deploy`, or real `tls-renew`.
 - `msg.firmwarePolicy`: `stable` (default) or `allow-beta`.
 - `msg.condition`: `{type:"always|restartRequired|uptimeAboveSec|ramFreeBelowPct|firmwareAvailable", value?:number}`.
 - `msg.firmwareCheckTimeoutMs`, `deviceTimeoutSeconds`, `runTimeoutSeconds`, `staggerSeconds`, `waitBeforeValidationSeconds`, `validationTimeoutSeconds`, `failFast`.
 - Backup/configuration inputs: `msg.encrypt` (default true), `msg.backupRef`, `msg.snapshotId`, and `msg.setBaseline`.
 - TLS inputs: `msg.certificate` may override `dnsName`, `dnsSuffix`, `includeIpSan`, `validDays`, and `renewBeforeDays` for the current operation. Without `dnsName`, the persisted inventory/device name is normalized; empty, unusable or colliding names use the stable `shelly-<device-id>` fallback. The generated/overridden DNS SAN must resolve to the current inventory IP or planning/deployment fails closed. Private key material is never accepted or emitted.
-- `msg.deploymentMode` for `tls-deploy`: `selected` (default), `missing-only` (skip already verified HTTPS endpoints), or `force` (re-issue and redeploy regardless of current state). Fleet modes require `allowAll:true`, `confirm:true`, and should use `failFast:false` so an unsupported device does not stop later devices. A successful deployment includes a read-only `response.recheck` and compact `response.tlsStatus`.
+- `msg.deploymentMode` for `tls-deploy`: `selected` (default), `missing-only` (skip already verified HTTPS endpoints), or `force` (re-issue regardless of current state). Fleet modes require `allowAll:true`, `confirm:true`, and should use `failFast:false`. In fleet modes, non-upload-capable Gen2+ devices with a passing preparation gate return `prepared-manual-upload`; Gen1 and DNS failures remain blocked. A successful deployment includes a read-only `response.recheck` and compact `response.tlsStatus`.
 
-For TLS fleet runs, an explicit message-level `failFast:false` overrides the editor setting. Retryable per-device failures are recorded and later devices continue sequentially. Per-device `outcome` distinguishes `already-secure`, `unsupported`, `dns-gate-failed`, `updated`, `deployment-failed`, `verification-failed`, and `not-processed`. `results` contains one record per selected device; not-started devices are placeholders and do not increase `summary.processed`. Summary, completion and lifecycle expose `selected`, `processed`, `completed`, `updated`, `failed`, `unsupported`, `skipped`, `alreadySecure`, `verified`, `rechecked`, and `unprocessed`. Here `completed` is every processed non-failed terminal outcome, so `selected = completed + failed + unprocessed`; `unsupported` and `alreadySecure` are subsets of `skipped`.
+For TLS fleet runs, an explicit message-level `failFast:false` overrides the editor setting. Retryable per-device failures are recorded and later devices continue sequentially. Per-device `outcome` distinguishes `already-secure`, `prepared-manual-upload`, `unsupported`, `dns-gate-failed`, `updated`, `preparation-failed`, `deployment-failed`, `verification-failed`, and `not-processed`. `results` contains one record per selected device; not-started devices are placeholders and do not increase `summary.processed`. Summary, completion and lifecycle additionally expose `prepared` and `manualUploadRequired`. Here `completed` is every processed non-failed terminal outcome, so `selected = completed + failed + unprocessed`; `unsupported` and `alreadySecure` are subsets of `skipped`.
 
-TLS certificate capability is fail-closed. Gen1 is unsupported. A known Gen2/Plus firmware below 2.0.0 is `firmware-below-2.0.0`. Any Gen2+ device missing `Shelly.PutHTTPServerCert` or `Shelly.PutHTTPServerKey` is `methods-not-advertised`. Support is true only when both RPC methods are actually advertised and known firmware is not below 2.0.0. Capability output includes generation, firmware, minimum firmware, missing methods, explanation and next action.
+TLS automatic-upload capability is fail-closed. Gen1 is unsupported and cannot be prepared. A known Gen2/Plus firmware below 2.0.0 is `firmware-below-2.0.0`. Any Gen2+ device missing `Shelly.PutHTTPServerCert` or `Shelly.PutHTTPServerKey` is `methods-not-advertised`. Automatic-upload support is true only when both RPC methods are advertised and known firmware is not below 2.0.0. `certificatePreparationSupported` separately identifies Gen2+ devices. Preparation still requires automation, reachability/identity, broker/CA, and DNS gates, but not the deployment backup gate.
 
 TLS fleet rollout examples:
 
@@ -210,6 +211,10 @@ TLS fleet rollout examples:
 
 ```json
 {"action":"tls-deploy","allowAll":true,"deploymentMode":"force","dryRun":false,"confirm":true,"failFast":false}
+```
+
+```json
+{"action":"tls-prepare","allowAll":true,"dryRun":false,"confirm":true,"failFast":false}
 ```
 
 ```json

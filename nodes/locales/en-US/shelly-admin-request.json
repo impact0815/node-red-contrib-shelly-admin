@@ -1,0 +1,18 @@
+{
+  "shelly-admin-request": {
+    "label": {
+      "default": "Shelly authenticated request",
+      "palette": "Shelly request",
+      "name": "Name",
+      "admin": "Administration"
+    },
+    "status": {
+      "requesting": "authenticated request",
+      "authError": "authentication failed",
+      "error": "request failed"
+    },
+    "error": {
+      "noConfig": "A valid Shelly administration configuration is required. Select one when more than one configuration exists."
+    }
+  }
+}

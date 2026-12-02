@@ -26,7 +26,11 @@ Import path: **Menu → Import → select the JSON file → Import**. Open every
 | `05-notify-routing.json` | you want to route only `notify === true` observations | No |
 | `06-fleet-dashboard-flowfuse.json` | you want the older standalone fleet dashboard | Relay controls and maintenance buttons can change devices |
 | `07-safe-change-pipeline.json` | you need backup, restore preview, snapshots, and drift | Backup can reboot; restore remains preview-only |
-| `08-dashboard-safe-change-tls.json` | you want the 1.0.1 dashboard, Safe Change, and optional TLS workflow | Yes, but destructive paths require explicit gates |
+| `08-dashboard-safe-change-tls.json` | you want the 1.0.4 dashboard with authenticated channel requests, detailed TLS diagnostics, Safe Change, and optional certificate preparation/deployment | Yes, but switching, issuance and destructive paths require explicit gates |
+
+The 1.0.4 Dashboard replaces the generic HTTP Request node with **Shelly HTTP (authenticated)**. It automatically uses the sole deployed `shelly-admin-config`; when several configurations exist, open that request node and select the intended configuration before deployment.
+
+The 1.0.4 Dashboard also builds a device web link conservatively: HTTPS is used only for a currently verified TLS state and a certificate-SAN-matching DNS name or IP; all other cases use the inventory IP over HTTP.
 
 ## First successful run
 
@@ -62,7 +66,7 @@ Import `07-safe-change-pipeline.json` only after the read-only flow works:
 4. A real backup uses `dryRun:false` and `confirm:true`; it can reboot the device.
 5. Copy the returned `backup.id` into the restore-preview message. `restore-plan` never uploads an archive.
 
-## Dashboard 1.0.1 walkthrough
+## Dashboard 1.0.2 walkthrough
 
 ### Prerequisite
 
@@ -107,7 +111,7 @@ The device cards and overview tile use the latest recorded Safe Change/TLS evide
 - **HTTPS error** — DNS gate, deployment, or verification failed;
 - **HTTPS unchecked** — no TLS result is recorded yet.
 
-Open a card for certificate expiry, CA trust, SANs, fingerprint, capability reason, missing RPC methods, error details, and next action.
+Open a card for certificate expiry, CA trust, SANs, fingerprint, capability reason, missing RPC methods, inventory/device name, technical ID, generation, firmware, inventory IP, generated DNS name, resolved DNS addresses, exact reason code, explanation, and next action. Fleet counters are clickable filters that immediately list affected devices; DNS mismatch rows explicitly compare DNS IP with inventory IP.
 
 After importing a newer dashboard flow, remove or disable the older imported dashboard nodes/pages to avoid duplicate UIs. Updating the npm package alone cannot modify an already imported flow.
 
@@ -128,6 +132,14 @@ Preferred first fleet rollout:
 ```json
 {"action":"tls-deploy","allowAll":true,"deploymentMode":"missing-only","dryRun":false,"confirm":true,"failFast":false}
 ```
+
+In 1.0.2 the same action prepares a certificate for manual upload when a Gen2+ device lacks the automatic upload RPCs. Gen1 and DNS-gated devices remain blocked. Prepare-only mode is:
+
+```json
+{"action":"tls-prepare","allowAll":true,"dryRun":false,"confirm":true,"failFast":false}
+```
+
+Preparation changes no device and causes no reboot. The private key remains on the PKI host and must be exported deliberately with the documented root-only helper.
 
 `force` reissues every eligible device certificate. Use it only for a planned rotation. Device work remains strictly sequential.
 

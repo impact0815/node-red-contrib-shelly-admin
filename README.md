@@ -4,12 +4,13 @@
 
 Safety-first, local Shelly fleet administration for Node-RED: discovery, inventory, monitoring, guarded firmware maintenance, encrypted native backups, configuration drift, scheduled reboots, and optional HTTPS certificate automation. The package supports Shelly Gen1–Gen4 through the local Gen1 and Gen2+ HTTP APIs; it does not require the Shelly cloud or MQTT.
 
-## What is new in 1.0.1
+## What is new in 1.0.4
 
-- Removed environment-specific example and test identifiers that were unintentionally included in 1.0.0.
-- Replaced them with synthetic names, device IDs, `home.arpa` hostnames, and RFC 5737 documentation addresses.
-- Added a regression check that blocks the known disclosed values from returning to source or release artifacts.
-- Runtime behavior, node contracts, Dashboard HTTPS states, safety gates, and the optional private-CA workflow are unchanged from 1.0.0.
+- Keeps the corrected authenticated Dashboard request path from 1.0.3: password-protected Gen1 and Gen2+ devices use `shelly-admin-request` with the configuration node's credentials, per-device profiles, Digest/Basic challenge handling, protocol/TLS settings and timeout policy.
+- Keeps the corrected response order: HTTP 401 and other non-success responses are classified before JSON decoding, so an authentication failure is not masked by a secondary JSON parse error.
+- The Dashboard device link now uses HTTPS only when the current TLS result is verified and the selected DNS name or IP is covered by the certificate SAN. Otherwise it safely falls back to the inventory IP over HTTP.
+- A current failed/unverified TLS state takes precedence over an older successful outcome; stale success cannot force an HTTPS link.
+- Adds bilingual upgrade, beginner, publishing and standalone disclaimer documentation plus 1.0.4 regression coverage and renewed release/privacy checks.
 
 ## Quick start for first-time users
 
@@ -36,14 +37,14 @@ Published package:
 
 ```bash
 cd ~/.node-red
-npm install @impact0815/node-red-contrib-shelly-admin@1.0.1
+npm install @impact0815/node-red-contrib-shelly-admin@1.0.4
 ```
 
 Supplied release archive:
 
 ```bash
 cd ~/.node-red
-npm install /path/to/impact0815-node-red-contrib-shelly-admin-1.0.1.tgz
+npm install /path/to/impact0815-node-red-contrib-shelly-admin-1.0.4.tgz
 ```
 
 Restart Node-RED after installation.
@@ -100,7 +101,9 @@ Each device card displays one of these HTTPS states:
 | **HTTPS error** | DNS gate, deployment, or post-deployment verification failed | Open device details and resolve the recorded error |
 | **HTTPS unchecked** | No TLS capability/status result has been recorded yet | Run the read-only fleet recheck |
 
-The detail view retains certificate expiry, CA trust, SANs, fingerprint, device identity, capability reason, missing RPC methods, and the next action. A successful deployment triggers a fresh read-only recheck before the dashboard is updated.
+Gen2+ devices that cannot use automatic upload can additionally show **Certificate prepared**. The matching certificate and key remain on the PKI host until an administrator deliberately exports them for manual upload. Gen1 never receives a prepared certificate.
+
+The detail view retains certificate expiry, CA trust, SANs, fingerprint, device identity, capability reason, missing RPC methods, and the next action. It also shows the inventory/device name, technical ID, generation, firmware, inventory IP, generated DNS name, resolved DNS addresses, exact reason code, and a bilingual explanation. Fleet counters are clickable filters that reveal the affected devices. DNS mismatches explicitly compare DNS IP with inventory IP.
 
 > **Important:** “Unsupported” is evidence-based. Gen1 is unsupported. Gen2+ is supported only when both `Shelly.PutHTTPServerCert` and `Shelly.PutHTTPServerKey` are actually advertised and known firmware is not below 2.0.0.
 
@@ -109,8 +112,9 @@ The detail view retains certificate expiry, CA trust, SANs, fingerprint, device 
 - Use `dryRun:true` until the selected devices and plan are correct.
 - Real update, reboot, backup, and certificate operations require explicit confirmation.
 - Fleet certificate changes additionally require `allowAll:true` and are always sequential (`maxSimultaneouslyUnavailable:1`).
-- `missing-only` changes only eligible devices without verified HTTPS.
-- `force` reissues and redeploys a certificate to every eligible selected device.
+- `missing-only` skips verified devices, deploys to upload-capable devices, and prepares Gen2+ certificates for manual upload when upload RPCs are unavailable.
+- `tls-prepare` issues certificates for eligible Gen2+ devices without upload, reboot, or device change.
+- `force` reissues and deploys to upload-capable devices; non-upload-capable Gen2+ devices receive prepared material for manual upload.
 - With `failFast:false`, a per-device error is recorded and the next device is processed. With `failFast:true`, unstarted devices are explicitly marked `not-processed`.
 - Test one non-critical, physically recoverable device before any fleet-wide operation.
 
@@ -126,14 +130,14 @@ If you want certificates issued by your own Easy-RSA CA, follow:
 
 The CA private key must remain on the host. Do not mount the PKI, Docker socket, or CA key into Node-RED. Node-RED communicates with the supplied allow-listed broker over a Unix socket and receives only the short-lived device certificate material needed for a confirmed operation.
 
-## Upgrade from 0.8.x or 1.0.0
+## Upgrade from 0.8.x or 1.0.0–1.0.3
 
 1. Back up the Node-RED user directory or Docker `/data` volume.
-2. Install `1.0.1` and restart Node-RED.
+2. Install `1.0.4` and restart Node-RED.
 3. Keep the existing `shelly-admin-config` node and its references; do not recreate or rewire it.
 4. Import the new `examples/08-dashboard-safe-change-tls.json` if you use the Dashboard. An npm package update cannot modify a flow that was already imported.
-5. Run a full scan, monitor once, a read-only firmware check, and the read-only TLS fleet check.
-6. Verify persistence and the new HTTPS card labels before any real maintenance action.
+5. With multiple Shelly Admin configurations, select the intended configuration in **Shelly HTTP (authenticated)**; a sole deployed configuration is selected automatically.
+6. Test a read-only channel-state request on one Gen1 and one Gen2+ device before any switch command.
 
 ## Nodes
 
@@ -143,6 +147,7 @@ The CA private key must remain on the host. Do not mount the PKI, Docker socket,
 | `shelly-admin-discovery` | Full/incremental discovery and inventory validation | Inventory · events · errors |
 | `shelly-admin-monitor` | Polling, history, observations, and temperature safety | Health · alerts · errors |
 | `shelly-admin-maintenance` | Firmware, backup/restore planning, snapshots/drift, reboots, and optional certificates | Result · progress · errors |
+| `shelly-admin-request` | Authenticated Dashboard status/configuration/switch requests using the shared credential resolver | Result or structured error |
 
 ## Message examples
 
@@ -170,7 +175,7 @@ Reissue for every eligible device:
 {"action":"tls-deploy","allowAll":true,"deploymentMode":"force","dryRun":false,"confirm":true,"failFast":false}
 ```
 
-The complete contract is in [Message API](docs/MESSAGE-API.md) ([Deutsch](docs/MESSAGE-API.de.md)).
+The complete contract is in [Message API](docs/MESSAGE-API.md) ([Deutsch](docs/MESSAGE-API.de.md)). For a guided first installation, see the [Beginner guide](docs/BEGINNER-GUIDE.md) ([Deutsch](docs/BEGINNER-GUIDE.de.md)); for upgrades, see [Upgrading](docs/UPGRADING.md) ([Deutsch](docs/UPGRADING.de.md)).
 
 ## Examples
 
@@ -205,6 +210,8 @@ The Easy-RSA/private-CA integration is **optional**, disabled by default, and in
 
 This software is provided without warranty. You are responsible for deciding whether an operation is appropriate for your devices and environment. **Use the software and its administrative functions at your own risk.** This is an unofficial community project and is not affiliated with or supported by Shelly/Allterco.
 
+The complete legal and operational disclaimer is also available as [English](docs/DISCLAIMER.md) and [Deutsch](docs/DISCLAIMER.de.md).
+
 Additional limits:
 
 - Trend observations are not guaranteed failure predictions.
@@ -219,7 +226,7 @@ Additional limits:
 - [Message API](docs/MESSAGE-API.md) · [Deutsch](docs/MESSAGE-API.de.md)
 - [Optional custom CA](docs/OPTIONAL-CUSTOM-CA.md) · [Deutsch](docs/OPTIONAL-CUSTOM-CA.de.md)
 - [Release operations](RELEASE.md)
-- [Release notes 1.0.1](RELEASE-NOTES-1.0.1.md) · [Deutsch](RELEASE-NOTES-1.0.1.de.md)
+- [Release notes 1.0.4](RELEASE-NOTES-1.0.4.md) · [Deutsch](RELEASE-NOTES-1.0.4.de.md)
 - [Changelog](CHANGELOG.md)
 - [Security policy](SECURITY.md)
 

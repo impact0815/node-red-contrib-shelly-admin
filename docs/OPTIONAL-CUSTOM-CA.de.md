@@ -4,7 +4,7 @@
 
 > **Optionale erweiterte Einrichtung.** Shelly Admin funktioniert über HTTP ohne private CA. Zuerst normale Installation sowie lesende Inventar- und Monitoring-Prüfungen abschließen. Zertifikatsautomation nicht aktivieren, während die grundlegenden Flows noch kennengelernt werden.
 
-Diese Anleitung verbindet den TLS-Ablauf von Version 1.0.1 auf einem Linux-/Docker-Host mit einer Easy-RSA-CA. Der private CA-Schlüssel bleibt dabei außerhalb des Node-RED-Containers.
+Diese Anleitung verbindet den TLS-Ablauf von Version 1.0.2 auf einem Linux-/Docker-Host mit einer Easy-RSA-CA. Der private CA-Schlüssel bleibt dabei außerhalb des Node-RED-Containers.
 
 ## Was diese Einrichtung bewirkt
 
@@ -12,7 +12,8 @@ Diese Anleitung verbindet den TLS-Ablauf von Version 1.0.1 auf einem Linux-/Dock
 2. Ein kleiner allow-list-basierter Broker läuft unter einem eigenen Systembenutzer.
 3. Node-RED erhält ausschließlich Zugriff auf einen Unix-Socket und das öffentliche CA-Zertifikat.
 4. Eine bestätigte Maintenance-Aktion fordert genau ein Gerätezertifikat an.
-5. Shelly Admin lädt Zertifikat/Key hoch, rebootet nur bei Bedarf und prüft CA, SAN, Fingerprint und Geräteidentität über HTTPS.
+5. Bei vorhandenen Upload-RPCs lädt Shelly Admin Zertifikat/Key hoch, rebootet nur bei Bedarf und prüft CA, SAN, Fingerprint und Geräteidentität über HTTPS.
+6. Für Gen2+ ohne Upload-RPCs kann Shelly Admin das Paar ohne Geräteänderung auf dem PKI-Host vorbereiten; ein Administrator exportiert es bewusst lokal und lädt es manuell hoch.
 
 Enhanced Security oder mTLS wird nicht automatisch aktiviert. HTTP bleibt während des Piloten als Recovery-Pfad verfügbar.
 
@@ -27,7 +28,7 @@ Erforderlich sind:
 - Easy-RSA 3, OpenSSL, Python 3, `curl` und `jq`;
 - stabiles DNS oder eine DHCP-Reservierung;
 - aktuelles Backup von Node-RED `/data` und, sofern unterstützt, natives Geräte-Backup;
-- Firmware 2.0.0 oder neuer **und** beide tatsächlich angebotenen RPC-Methoden:
+- für automatischen Upload Firmware 2.0.0 oder neuer **und** beide tatsächlich angebotenen RPC-Methoden:
   - `Shelly.PutHTTPServerCert`
   - `Shelly.PutHTTPServerKey`
 
@@ -188,7 +189,7 @@ curl --digest --user admin \
   jq '.methods | map(select(test("Shelly.PutHTTPServer(Cert|Key)")))'
 ```
 
-Beide Methoden müssen erscheinen. Andernfalls unterstützte Stable-Firmware installieren und erneut prüfen. Die Generation allein beweist keine Capability.
+Für **automatischen Upload** müssen beide Methoden erscheinen. Andernfalls unterstützte Stable-Firmware installieren und erneut prüfen oder die 1.0.2-Zertifikatsvorbereitung mit beaufsichtigtem manuellem Upload verwenden, sofern die lokale Geräte-UI dies unterstützt. Die Generation allein beweist keine Auto-Upload-Capability. Gen1 bleibt von der Vorbereitung ausgeschlossen.
 
 ## 5. Vorhandene Shelly-Admin-Config-Node einstellen
 
@@ -296,13 +297,31 @@ Danach bevorzugt `missing-only`:
 {"action":"tls-deploy","allowAll":true,"deploymentMode":"missing-only","dryRun":false,"confirm":true,"failFast":false}
 ```
 
+In 1.0.2 deployt diese Aktion automatisch zu Geräten mit beiden Upload-RPCs und bereitet für geeignete Gen2+-Geräte ohne diese RPCs ein Zertifikat für manuellen Upload vor. Für Gen1 und bei fehlerhaftem DNS-Gate erfolgt keine Ausstellung.
+
+Nur vorbereiten – ohne Upload, Reboot oder Geräteänderung:
+
+```json
+{"action":"tls-prepare","allowAll":true,"dryRun":false,"confirm":true,"failFast":false}
+```
+
+Das Ergebnis enthält PKI-Namen und sicheren Host-Exportbefehl, niemals aber den privaten Schlüssel. Auf dem PKI-Host das Ziel durch einen geschützten, neuen Pfad ersetzen:
+
+```bash
+sudo /usr/local/sbin/shelly-pki-export-manual \
+  --pki-name 'EXAKTEN-PKI-NAMEN-AUS-ERGEBNIS-EINTRAGEN' \
+  --output-dir /root/shelly-manueller-export/EXAKTEN-PKI-NAMEN-AUS-ERGEBNIS-EINTRAGEN
+```
+
+Der Helper überschreibt nichts, prüft Paar und CA, erzeugt ein Verzeichnis mit Modus 0700 und schreibt `server.key` mit Modus 0600. `server.crt` und `server.key` nur über den dokumentierten lokalen Administrationsweg des Geräts hochladen. Nur neu starten, wenn die Gerätedokumentation dies verlangt; danach lesenden TLS-Check ausführen. Export nach erfolgreicher Prüfung sicher löschen. `server.key` niemals in Node-RED-Messages, Debug-Nodes, Flows, Logs, Screenshots, Support-Bundles, Cloudspeicher oder öffentliche Repositories übernehmen.
+
 `force` nur für eine bewusst geplante vollständige Neuausstellung:
 
 ```json
 {"action":"tls-deploy","allowAll":true,"deploymentMode":"force","dryRun":false,"confirm":true,"failFast":false}
 ```
 
-Die Verarbeitung bleibt sequenziell. Maintenance-Fortschritt und HTTPS-Labels der Kacheln beobachten. Nicht unterstützte, fehlgeschlagene und nicht verarbeitete Geräte bleiben ausdrücklich sichtbar und müssen einzeln geprüft werden.
+Die Verarbeitung bleibt sequenziell. Maintenance-Fortschritt und HTTPS-Labels der Kacheln beobachten. Dashboard-Zähler sind anklickbare Filter; jede Diagnosezeile zeigt Geräteidentität, Generation, Firmware, Inventory-IP, erzeugten DNS-Namen, aufgelöste Adressen, exakten Reason-Code, Erklärung und nächste Aktion. Nicht unterstützte, fehlgeschlagene, vorbereitete, DNS-blockierte und nicht verarbeitete Geräte bleiben ausdrücklich sichtbar und müssen einzeln geprüft werden.
 
 ## Recovery und häufige Probleme
 

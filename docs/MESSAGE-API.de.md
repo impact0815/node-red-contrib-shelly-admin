@@ -130,18 +130,19 @@ Automatische Abschaltung erfordert weiterhin Monitor-Modus `actions` und eine ex
 | `drift-check` | Snapshot erfassen, mit Baseline/Sollzustand vergleichen und Drift-Lifecycle aktualisieren |
 | `set-baseline` | Letzten/gewählten Snapshot als Baseline planen oder übernehmen |
 | `tls-plan` | Easy-RSA-/HTTPS-Capability, Broker, CA, Inventory-Namens-SAN, DNS-zu-Inventory-IP-Gate und Backup-Gate nur lesend planen |
-| `tls-deploy` | Bestätigtes sequenzielles Backup, erneutes DNS-Gate, Ausstellung/Upload, Reboot und HTTPS-Prüfung |
+| `tls-prepare` | Bestätigte Flottenausstellung für geeignete Gen2+-Geräte ohne Upload, Reboot oder Geräteänderung; private Keys bleiben auf dem PKI-Host |
+| `tls-deploy` | Bestätigte sequenzielle Ausstellung/Upload/Reboot/Prüfung für uploadfähige Geräte; Flottenmodi bereiten bei fehlenden Upload-RPCs Material für manuellen Upload vor |
 | `tls-renew` | Standardmäßig Erneuerung planen; echte Rotation mit `dryRun:false` und Bestätigung |
 | `cancel` | Request, Validierung oder Staffelwartezeit abbrechen |
 | `status` | aktiven Lauf lesen |
 
-Auswahl und Sicherheit: `msg.devices` (exakte IDs/IPs/MACs), `msg.deviceClass` (`standard`, `critical`, `test`, `poor-connection`) als klassenweiter Selektor, `msg.allowAll:true`, `msg.dryRun`, für echte Updates/Reboots/Backups/TLS-Deployments zwingend `msg.confirm:true`, `msg.firmwarePolicy`, `msg.condition` sowie die dokumentierten Zeitlimits/Staffelwerte. Backup-/Konfigurationsfelder: `msg.encrypt` (Standard true), `msg.backupRef`, `msg.snapshotId`, `msg.setBaseline`. Für TLS darf `msg.certificate` `dnsName`, `dnsSuffix`, `includeIpSan`, `validDays` und `renewBeforeDays` für genau diese Operation überschreiben. Ohne `dnsName` wird der Inventory-/Gerätename normalisiert; bei leerem, unbrauchbarem oder kollidierendem Namen greift stabil `shelly-<geräte-id>`. Der DNS-SAN muss auf die aktuelle Inventory-IP auflösen, sonst brechen Planung und Deployment sicher ab. Private Schlüssel werden nie als Eingabe oder Ausgabe akzeptiert.
+Auswahl und Sicherheit: `msg.devices` (exakte IDs/IPs/MACs), `msg.deviceClass` (`standard`, `critical`, `test`, `poor-connection`) als klassenweiter Selektor, `msg.allowAll:true`, `msg.dryRun`, für echte Updates/Reboots/Backups/TLS-Vorbereitung/-Deployments zwingend `msg.confirm:true`, `msg.firmwarePolicy`, `msg.condition` sowie die dokumentierten Zeitlimits/Staffelwerte. Backup-/Konfigurationsfelder: `msg.encrypt` (Standard true), `msg.backupRef`, `msg.snapshotId`, `msg.setBaseline`. Für TLS darf `msg.certificate` `dnsName`, `dnsSuffix`, `includeIpSan`, `validDays` und `renewBeforeDays` für genau diese Operation überschreiben. Ohne `dnsName` wird der Inventory-/Gerätename normalisiert; bei leerem, unbrauchbarem oder kollidierendem Namen greift stabil `shelly-<geräte-id>`. Der DNS-SAN muss auf die aktuelle Inventory-IP auflösen, sonst brechen Planung, Vorbereitung und Deployment sicher ab. Private Schlüssel werden nie als Eingabe oder Ausgabe akzeptiert.
 
-`msg.deploymentMode` steuert `tls-deploy`: `selected` (Standard), `missing-only` (bereits verifiziertes HTTPS überspringen) oder `force` (unabhängig vom Ist-Zustand neu ausstellen und deployen). Flottenmodi verlangen `allowAll:true` und `confirm:true`; mit `failFast:false` stoppen nicht unterstützte Geräte den Rest der Flotte nicht. Nach erfolgreichem Deployment enthalten `response.recheck` und `response.tlsStatus` die erneute lesende TLS-Prüfung.
+`msg.deploymentMode` steuert `tls-deploy`: `selected` (Standard), `missing-only` (bereits verifiziertes HTTPS überspringen) oder `force` (unabhängig vom Ist-Zustand neu ausstellen). Flottenmodi verlangen `allowAll:true` und `confirm:true`. Nicht uploadfähige Gen2+-Geräte mit bestandenem Vorbereitungs-Gate liefern `prepared-manual-upload`; Gen1 und DNS-Fehler bleiben blockiert. Nach erfolgreichem Deployment enthalten `response.recheck` und `response.tlsStatus` die erneute lesende TLS-Prüfung.
 
-Bei TLS-Flottenläufen überschreibt ein ausdrücklich in der Message gesetztes `failFast:false` die Editor-Einstellung. Wiederholbare Gerätefehler werden gespeichert; spätere Geräte laufen weiterhin sequenziell. `outcome` unterscheidet `already-secure`, `unsupported`, `dns-gate-failed`, `updated`, `deployment-failed`, `verification-failed` und `not-processed`. `results` enthält für jedes ausgewählte Gerät einen Eintrag; noch nicht gestartete Platzhalter erhöhen `summary.processed` nicht. Summary, Completion und Lifecycle liefern `selected`, `processed`, `completed`, `updated`, `failed`, `unsupported`, `skipped`, `alreadySecure`, `verified`, `rechecked` und `unprocessed`. Dabei sind completed alle verarbeiteten, nicht fehlgeschlagenen Endzustände; es gilt `selected = completed + failed + unprocessed`. Unsupported und alreadySecure sind Teilmengen von skipped.
+Bei TLS-Flottenläufen überschreibt ein ausdrücklich in der Message gesetztes `failFast:false` die Editor-Einstellung. Wiederholbare Gerätefehler werden gespeichert; spätere Geräte laufen weiterhin sequenziell. `outcome` unterscheidet `already-secure`, `prepared-manual-upload`, `unsupported`, `dns-gate-failed`, `updated`, `preparation-failed`, `deployment-failed`, `verification-failed` und `not-processed`. `results` enthält für jedes ausgewählte Gerät einen Eintrag; noch nicht gestartete Platzhalter erhöhen `summary.processed` nicht. Summary, Completion und Lifecycle liefern zusätzlich `prepared` und `manualUploadRequired`. Completed umfasst alle verarbeiteten, nicht fehlgeschlagenen Endzustände; es gilt `selected = completed + failed + unprocessed`.
 
-Die TLS-Zertifikatsfähigkeit arbeitet fail-closed. Gen1 ist nicht unterstützt. Bekannte Gen2/Plus-Firmware unter 2.0.0 erhält `firmware-below-2.0.0`. Fehlt bei Gen2+ `Shelly.PutHTTPServerCert` oder `Shelly.PutHTTPServerKey`, lautet der Grund `methods-not-advertised`. Unterstützt wird ein Gerät nur bei tatsächlich angebotenen beiden RPCs und nicht bekannter Firmware unter 2.0.0. Die Capability enthält Generation, Firmware, Mindestversion, fehlende Methoden, Erklärung und nächste Aktion.
+Die automatische TLS-Upload-Fähigkeit arbeitet fail-closed. Gen1 ist nicht unterstützt und kann nicht vorbereitet werden. Bekannte Gen2/Plus-Firmware unter 2.0.0 erhält `firmware-below-2.0.0`; fehlende Upload-RPCs ergeben `methods-not-advertised`. `certificatePreparationSupported` kennzeichnet Gen2+ getrennt. Vorbereitung verlangt weiterhin aktivierte Automation, Erreichbarkeit/Identität, Broker/CA und DNS-Gate, jedoch nicht das Deployment-Backup-Gate.
 
 ```json
 {"action":"tls-deploy","allowAll":true,"deploymentMode":"missing-only","dryRun":false,"confirm":true,"failFast":false}
@@ -149,6 +150,10 @@ Die TLS-Zertifikatsfähigkeit arbeitet fail-closed. Gen1 ist nicht unterstützt.
 
 ```json
 {"action":"tls-deploy","allowAll":true,"deploymentMode":"force","dryRun":false,"confirm":true,"failFast":false}
+```
+
+```json
+{"action":"tls-prepare","allowAll":true,"dryRun":false,"confirm":true,"failFast":false}
 ```
 
 ```json

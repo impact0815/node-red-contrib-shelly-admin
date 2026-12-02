@@ -73,6 +73,7 @@
       "drift-check": "Drift check",
       "set-baseline": "Baseline",
       "tls-plan": "TLS plan",
+      "tls-prepare": "TLS certificate preparation",
       "tls-deploy": "TLS certificate deployment",
       "tls-renew": "TLS certificate renewal"
     },
@@ -104,7 +105,10 @@
       "uploading-private-key": "Private-key upload",
       "verifying-https": "HTTPS verification",
       "checking-current-tls": "Checking current TLS state",
-      "rechecking-https": "Rechecking TLS state"
+      "rechecking-https": "Rechecking TLS state",
+      "checking-certificate-preparation": "Checking certificate preparation",
+      "dns-preflight": "Rechecking DNS gate",
+      "prepared-manual-upload": "Prepared for manual upload"
     },
     "button": {
       "start": "Start configured action",

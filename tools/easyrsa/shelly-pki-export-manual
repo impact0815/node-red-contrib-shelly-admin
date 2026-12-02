@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+usage() {
+  cat <<'EOF'
+Usage: sudo shelly-pki-export-manual --pki-name NAME --output-dir ABSOLUTE_DIR
+
+Exports one previously prepared Shelly server certificate, its matching private
+key, and the public CA certificate from the host Easy-RSA PKI into a new
+root-only directory. The command refuses to overwrite an existing export.
+EOF
+}
+
+PKI_NAME=
+OUTPUT_DIR=
+while (($#)); do
+  case "$1" in
+    --pki-name) PKI_NAME=${2:?missing value}; shift 2 ;;
+    --output-dir) OUTPUT_DIR=${2:?missing value}; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+[[ ${EUID} -eq 0 ]] || { echo "Run as root with sudo." >&2; exit 1; }
+[[ "$PKI_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$ ]] || { echo "Invalid PKI name." >&2; exit 2; }
+[[ "$OUTPUT_DIR" =~ ^/[A-Za-z0-9_./-]+$ ]] || { echo "Output directory must be an absolute path with supported characters." >&2; exit 2; }
+[[ -r /etc/shelly-pki/broker.env ]] || { echo "Missing /etc/shelly-pki/broker.env" >&2; exit 1; }
+
+# broker.env is installed root-owned and is the authoritative PKI location.
+# shellcheck disable=SC1091
+source /etc/shelly-pki/broker.env
+PKI_DIR=${EASYRSA_PKI:?EASYRSA_PKI is not configured}
+CERT="$PKI_DIR/issued/$PKI_NAME.crt"
+KEY="$PKI_DIR/private/$PKI_NAME.key"
+CA="$PKI_DIR/ca.crt"
+for source_file in "$CERT" "$KEY" "$CA"; do
+  [[ -f "$source_file" && ! -L "$source_file" ]] || { echo "Missing or unsafe PKI file: $source_file" >&2; exit 1; }
+done
+[[ ! -e "$OUTPUT_DIR" ]] || { echo "Refusing to overwrite existing path: $OUTPUT_DIR" >&2; exit 1; }
+
+CERT_PUB=$(openssl x509 -in "$CERT" -pubkey -noout | openssl sha256)
+KEY_PUB=$(openssl pkey -in "$KEY" -pubout | openssl sha256)
+[[ "$CERT_PUB" == "$KEY_PUB" ]] || { echo "Certificate/private-key mismatch." >&2; exit 1; }
+openssl verify -CAfile "$CA" "$CERT" >/dev/null
+
+PARENT=$(dirname "$OUTPUT_DIR")
+BASE=$(basename "$OUTPUT_DIR")
+install -d -o root -g root -m 0700 "$PARENT"
+TMP=$(mktemp -d --tmpdir="$PARENT" ".${BASE}.tmp.XXXXXX")
+cleanup() { rm -rf -- "$TMP"; }
+trap cleanup EXIT
+install -o root -g root -m 0644 "$CERT" "$TMP/server.crt"
+install -o root -g root -m 0600 "$KEY" "$TMP/server.key"
+install -o root -g root -m 0644 "$CA" "$TMP/ca.crt"
+cat >"$TMP/MANUAL-UPLOAD.txt" <<EOF
+Prepared certificate: $PKI_NAME
+
+Files:
+  server.crt  Shelly HTTPS server certificate
+  server.key  Matching private key; keep secret
+  ca.crt      Public issuing CA certificate
+
+Upload only through the device's documented local administration workflow.
+Do not place server.key in Node-RED messages, flows, Debug nodes, logs,
+screenshots, support bundles, cloud storage, or public repositories.
+Delete this export directory securely after the manual upload and verification.
+EOF
+(
+  cd "$TMP"
+  sha256sum server.crt server.key ca.crt >SHA256SUMS.txt
+)
+chmod 0600 "$TMP/MANUAL-UPLOAD.txt" "$TMP/SHA256SUMS.txt"
+mv -- "$TMP" "$OUTPUT_DIR"
+trap - EXIT
+printf 'Exported %s to %s\n' "$PKI_NAME" "$OUTPUT_DIR"
+printf 'Private key: %s/server.key (mode 0600)\n' "$OUTPUT_DIR"

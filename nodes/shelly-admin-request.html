@@ -1,0 +1,36 @@
+<script type="text/javascript">
+  (function () {
+    function text(context, key, fallback) {
+      try {
+        if (context && typeof context._ === "function") return context._(key);
+        if (typeof RED._ === "function") return RED._(key);
+      } catch (_error) {
+        // Keep editor rendering safe when i18n is unavailable.
+      }
+      return fallback;
+    }
+    RED.nodes.registerType("shelly-admin-request", {
+      category: "network",
+      color: "#E5A93D",
+      defaults: {
+        name: { value: "" },
+        admin: { value: "", type: "shelly-admin-config", required: false }
+      },
+      inputs: 1,
+      outputs: 1,
+      icon: "font-awesome/fa-exchange",
+      label: function () { return this.name || text(this, "shelly-admin-request.label.default", "Shelly authenticated request"); },
+      paletteLabel: function () { return text(this, "shelly-admin-request.label.palette", "Shelly request"); }
+    });
+  }());
+</script>
+<script type="text/html" data-template-name="shelly-admin-request">
+  <div class="form-row"><label for="node-input-name"><i class="fa fa-tag"></i> <span data-i18n="shelly-admin-request.label.name"></span></label><input type="text" id="node-input-name"></div>
+  <div class="form-row"><label for="node-input-admin"><i class="fa fa-cog"></i> <span data-i18n="shelly-admin-request.label.admin"></span></label><input type="text" id="node-input-admin"></div>
+</script>
+<script type="text/html" data-help-name="shelly-admin-request">
+  <p>Runs Dashboard status, configuration and switch requests through the selected Shelly Admin configuration node. The shared credential resolver, Digest/Basic authentication, protocol/TLS profile and per-device credential assignment are reused.</p>
+  <p>If no configuration is selected and exactly one deployed Shelly Admin configuration exists, that configuration is used automatically. Select it explicitly when multiple configurations exist.</p>
+  <p><code>msg.kind</code>: <code>status</code>, <code>config</code>, or <code>switch</code>. Supply <code>msg.deviceId</code> and optionally <code>msg.ip</code>/<code>msg.gen</code>. Switching also requires <code>msg.channel</code> and boolean <code>msg.on</code>.</p>
+  <p>Expected HTTP errors are returned on the same output in <code>msg.error</code> and <code>msg.statusCode</code>. Authentication responses are classified before JSON decoding, so a non-JSON 401 response is not reported as a JSON parse error.</p>
+</script>
