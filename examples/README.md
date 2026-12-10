@@ -24,13 +24,15 @@ Import path: **Menu → Import → select the JSON file → Import**. Open every
 | `03-complete-operations-en.json` | you want the complete English operational example | Some paths can; real paths are gated |
 | `04-kompletter-betrieb-de.json` | you want the equivalent German operational example | Some paths can; real paths are gated |
 | `05-notify-routing.json` | you want to route only `notify === true` observations | No |
-| `06-fleet-dashboard-flowfuse.json` | you want the older standalone fleet dashboard | Relay controls and maintenance buttons can change devices |
+| `06-fleet-dashboard-flowfuse.json` | you want the standalone fleet dashboard with the 1.0.6 alert-cache recovery | Relay controls and maintenance buttons can change devices |
 | `07-safe-change-pipeline.json` | you need backup, restore preview, snapshots, and drift | Backup can reboot; restore remains preview-only |
-| `08-dashboard-safe-change-tls.json` | you want the 1.0.4 dashboard with authenticated channel requests, detailed TLS diagnostics, Safe Change, and optional certificate preparation/deployment | Yes, but switching, issuance and destructive paths require explicit gates |
+| `08-dashboard-safe-change-tls.json` | you want the complete 1.0.6 dashboard with authenticated channel requests, detailed TLS diagnostics, Safe Change, optional certificate preparation/deployment, and corrected alert lifecycles | Yes, but switching, issuance and destructive paths require explicit gates |
 
-The 1.0.4 Dashboard replaces the generic HTTP Request node with **Shelly HTTP (authenticated)**. It automatically uses the sole deployed `shelly-admin-config`; when several configurations exist, open that request node and select the intended configuration before deployment.
+The 1.0.6 Dashboard replaces the generic HTTP Request node with **Shelly HTTP (authenticated)**. It automatically uses the sole deployed `shelly-admin-config`; when several configurations exist, open that request node and select the intended configuration before deployment.
 
-The 1.0.4 Dashboard also builds a device web link conservatively: HTTPS is used only for a currently verified TLS state and a certificate-SAN-matching DNS name or IP; all other cases use the inventory IP over HTTP.
+The 1.0.6 Dashboard also builds a device web link conservatively: HTTPS is used only for a currently verified TLS state and a certificate-SAN-matching DNS name or IP; all other cases use the inventory IP over HTTP.
+
+The 1.0.6 examples also correct the persistent Dashboard alert cache. They retain active `opened`, `updated`, and `present` observations, remove `cleared` and `suppressed` observations, and reconcile a stale `availability` alert only after a clean, structurally complete `shelly-admin.monitor-result/2` snapshot explicitly proves that device reachable. A normal poll may legitimately report `processed: 0` and `total: 0`; completeness is then established by the full `devices` list plus consistent `devices`, `reachable`, and `unreachable` summary counters. Devices absent from that snapshot remain stored, so a reserve or temporarily removed device is not deleted or silently marked online.
 
 ## First successful run
 
@@ -66,7 +68,7 @@ Import `07-safe-change-pipeline.json` only after the read-only flow works:
 4. A real backup uses `dryRun:false` and `confirm:true`; it can reboot the device.
 5. Copy the returned `backup.id` into the restore-preview message. `restore-plan` never uploads an archive.
 
-## Dashboard 1.0.2 walkthrough
+## Dashboard 1.0.6 walkthrough
 
 ### Prerequisite
 

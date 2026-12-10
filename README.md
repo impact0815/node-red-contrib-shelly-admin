@@ -26,17 +26,14 @@ The package includes beginner, read-only monitoring, guarded maintenance, notifi
 
 > **Safety first:** this project can perform real administrative operations. Write actions are deliberately gated, but firmware updates, backups, reboots, switching, configuration work, and certificate deployment can still interrupt devices or connectivity. Review dry-runs, start with one non-critical recoverable device, keep current backups and a tested recovery path, and read the full [Safety and disclaimer](#safety-and-disclaimer) section before enabling mutations.
 
-## What is new in 1.0.5
+## What is new in 1.0.6
 
-- Builds and verifies source/release ZIPs entirely with Node.js, eliminating external `zip`/`unzip`, WSL, Git Bash, 7-Zip, and other archiver requirements on Windows while keeping deterministic safe archives on every platform.
-- Uses the same cross-platform npm resolver for both exact-package auditing and release building, so native Windows `npm run release:build` supports `npm_execpath`, `npm.cmd`, and paths with spaces without changing Linux/macOS behavior.
-- Resolves npm cross-platform for the exact-package audit: Windows npm scripts run `npm_execpath` through Node, direct runs support `npm.cmd` shims, and Linux/macOS keep the shell-free `npm` invocation.
-- Keeps the mandatory lint gate portable on Windows by streaming shell scripts to `bash -n -s` instead of passing native `C:\...` paths to Git Bash.
-- Makes the release audit a mandatory gate for repository source and the exact `npm pack` tarball, with rule-specific, reasoned allowlisting for synthetic fixtures.
-- Blocks private keys, authorization secrets, tokens, sensitive files, private network/DNS/device identifiers, populated secret fields, and optional locally supplied environment values before publishing.
-- Prevents automatic HTTPS-to-HTTP downgrade after TLS/certificate failures; only reachability failures may use HTTP and the returned transport records the downgrade reason.
-- Records the transport used to bootstrap the device private key, warns when it was HTTP, and adds optional PKI-broker peer-UID and SAN-scope restrictions.
-- Makes Node-RED admin routes fail closed without permission middleware, switches npm publication to Trusted Publishing/OIDC, pins GitHub Actions, and adds bilingual documentation and example comments.
+- Fixes the Node.js 24 `ERR_INVALID_ARG_TYPE` failure by not passing an undefined `checkServerIdentity` option to HTTPS requests.
+- Retains Node.js default certificate hostname verification, configured CA trust, custom identity callbacks and SHA-256 certificate fingerprint pinning.
+- Adds local HTTP/HTTPS regression tests, including successful verified HTTPS, hostname mismatch and fingerprint mismatch cases.
+- Reconciles stale Dashboard `availability` alerts after a complete monitor poll proves a device directly reachable; real offline alerts and the alert history remain intact.
+- Includes the reviewed `.github/workflows/publish.yml` for npm Trusted Publishing/OIDC with provenance and mandatory validation.
+- Changes no Shelly Admin node types, outputs, message contracts, persistence schemas, policies, credentials, maintenance actions or Dashboard functions.
 
 ## Quick start for first-time users
 
@@ -63,14 +60,14 @@ Published package:
 
 ```bash
 cd ~/.node-red
-npm install @impact0815/node-red-contrib-shelly-admin@1.0.5
+npm install @impact0815/node-red-contrib-shelly-admin@1.0.6
 ```
 
 Supplied release archive:
 
 ```bash
 cd ~/.node-red
-npm install /path/to/impact0815-node-red-contrib-shelly-admin-1.0.5.tgz
+npm install /path/to/impact0815-node-red-contrib-shelly-admin-1.0.6.tgz
 ```
 
 Restart Node-RED after installation.
@@ -159,7 +156,7 @@ The CA private key must remain on the host. During initial certificate bootstrap
 ## Upgrade from 0.8.x or 1.0.0–1.0.3
 
 1. Back up the Node-RED user directory or Docker `/data` volume.
-2. Install `1.0.5` and restart Node-RED.
+2. Install `1.0.6` and restart Node-RED.
 3. Keep the existing `shelly-admin-config` node and its references; do not recreate or rewire it.
 4. Import the new `examples/08-dashboard-safe-change-tls.json` if you use the Dashboard. An npm package update cannot modify a flow that was already imported.
 5. With multiple Shelly Admin configurations, select the intended configuration in **Shelly HTTP (authenticated)**; a sole deployed configuration is selected automatically.
@@ -252,7 +249,7 @@ Additional limits:
 - [Message API](docs/MESSAGE-API.md) · [Deutsch](docs/MESSAGE-API.de.md)
 - [Optional custom CA](docs/OPTIONAL-CUSTOM-CA.md) · [Deutsch](docs/OPTIONAL-CUSTOM-CA.de.md)
 - [Release operations](RELEASE.md)
-- [Release notes 1.0.5](docs/releases/RELEASE-NOTES-1.0.5.md) · [Deutsch](docs/releases/RELEASE-NOTES-1.0.5.de.md)
+- [Release notes 1.0.6](docs/releases/RELEASE-NOTES-1.0.6.md) · [Deutsch](docs/releases/RELEASE-NOTES-1.0.6.de.md)
 - [Changelog](CHANGELOG.md)
 - [Security policy](SECURITY.md)
 

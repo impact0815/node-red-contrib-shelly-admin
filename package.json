@@ -1,6 +1,6 @@
 {
   "name": "@impact0815/node-red-contrib-shelly-admin",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Safety-first local Shelly Gen1-Gen4 fleet operations with guarded maintenance, encrypted backups, configuration drift and Easy-RSA HTTPS certificate automation.",
   "keywords": [
     "node-red",

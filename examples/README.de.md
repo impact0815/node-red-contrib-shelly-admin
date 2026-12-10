@@ -24,13 +24,15 @@ Importpfad: **Menü → Importieren → JSON-Datei auswählen → Importieren**.
 | `03-complete-operations-en.json` | der vollständige englische Betriebsflow gewünscht ist | Einige Pfade können; echte Pfade sind gesperrt |
 | `04-kompletter-betrieb-de.json` | der gleichwertige deutsche Betriebsflow gewünscht ist | Einige Pfade können; echte Pfade sind gesperrt |
 | `05-notify-routing.json` | nur Observations mit `notify === true` weitergeleitet werden sollen | Nein |
-| `06-fleet-dashboard-flowfuse.json` | das ältere eigenständige Flotten-Dashboard benötigt wird | Schalt-/Wartungsaktionen können Geräte ändern |
+| `06-fleet-dashboard-flowfuse.json` | das eigenständige Flotten-Dashboard mit der 1.0.6-Alert-Cache-Korrektur benötigt wird | Schalt-/Wartungsaktionen können Geräte ändern |
 | `07-safe-change-pipeline.json` | Backup, Restore-Vorschau, Snapshots und Drift benötigt werden | Backup kann rebooten; Restore bleibt Vorschau |
-| `08-dashboard-safe-change-tls.json` | Dashboard 1.0.4 mit authentifizierten Kanalabfragen, detaillierter TLS-Diagnose, Safe Change und optionaler Zertifikatsvorbereitung/-deployment gewünscht ist | Ja, aber Schalten, Ausstellung und reale Pfade verlangen ausdrückliche Schranken |
+| `08-dashboard-safe-change-tls.json` | das vollständige 1.0.6-Dashboard mit authentifizierten Kanalabfragen, detaillierter TLS-Diagnose, Safe Change, optionaler Zertifikatsvorbereitung/-deployment und korrigierten Alert-Lebenszyklen gewünscht ist | Ja, aber Schalten, Ausstellung und reale Pfade verlangen ausdrückliche Schranken |
 
-Das 1.0.4-Dashboard ersetzt die generische HTTP-Request-Node durch **Shelly HTTP (authentifiziert)**. Bei genau einer deployten `shelly-admin-config` wird diese automatisch verwendet; bei mehreren Konfigurationen vor dem Deployen in der Request-Node die gewünschte Config auswählen.
+Das 1.0.6-Dashboard ersetzt die generische HTTP-Request-Node durch **Shelly HTTP (authentifiziert)**. Bei genau einer deployten `shelly-admin-config` wird diese automatisch verwendet; bei mehreren Konfigurationen vor dem Deployen in der Request-Node die gewünschte Config auswählen.
 
-Das 1.0.4-Dashboard erzeugt außerdem den Geräte-Weblink konservativ: HTTPS wird nur bei aktuell verifiziertem TLS-Zustand und einem zum Zertifikats-SAN passenden DNS-Namen oder einer passenden IP verwendet; alle anderen Fälle nutzen die Inventory-IP über HTTP.
+Das 1.0.6-Dashboard erzeugt außerdem den Geräte-Weblink konservativ: HTTPS wird nur bei aktuell verifiziertem TLS-Zustand und einem zum Zertifikats-SAN passenden DNS-Namen oder einer passenden IP verwendet; alle anderen Fälle nutzen die Inventory-IP über HTTP.
+
+Die 1.0.6-Beispiele korrigieren außerdem den dauerhaft gespeicherten Dashboard-Alert-Cache. Aktive Observations mit `opened`, `updated` und `present` bleiben erhalten; `cleared` und `suppressed` entfernen den aktiven Hinweis. Ein veralteter `availability`-Alert wird nur nach einem fehlerfreien, strukturell vollständigen `shelly-admin.monitor-result/2`-Snapshot entfernt, der genau dieses Gerät ausdrücklich als erreichbar bestätigt. Ein normaler Poll darf dabei `processed: 0` und `total: 0` melden; die Vollständigkeit ergibt sich dann aus der kompletten `devices`-Liste und konsistenten Summary-Zählern für `devices`, `reachable` und `unreachable`. Geräte, die in diesem Snapshot fehlen, bleiben gespeichert: Ein Reservegerät oder vorübergehend entfernter Shelly wird weder gelöscht noch stillschweigend online gesetzt.
 
 ## Erster erfolgreicher Lauf
 
@@ -66,7 +68,7 @@ Mitgelieferte Debug-Nodes öffnen beziehungsweise verbinden. Authentifizierungs-
 4. Echtes Backup nutzt `dryRun:false` und `confirm:true`; es kann das Gerät neu starten.
 5. Zurückgegebene `backup.id` in die Restore-Vorschau kopieren. `restore-plan` lädt kein Archiv hoch.
 
-## Dashboard-1.0.2-Anleitung
+## Dashboard-1.0.6-Anleitung
 
 ### Voraussetzung
 

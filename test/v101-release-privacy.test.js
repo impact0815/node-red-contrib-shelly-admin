@@ -41,11 +41,11 @@ test("1.0.1 READMEs carry aligned administrative safety disclaimers", () => {
   }
 });
 
-test("1.0.5 READMEs lead with aligned Shelly-user features before release internals", () => {
+test("1.0.6 READMEs lead with aligned Shelly-user features before release internals", () => {
   const english = fs.readFileSync(path.join(root, "README.md"), "utf8");
   const german = fs.readFileSync(path.join(root, "README.de.md"), "utf8");
-  assert.ok(english.indexOf("## A practical control center for Shelly users") < english.indexOf("## What is new in 1.0.5"));
-  assert.ok(german.indexOf("## Praktische Schaltzentrale für Shelly-Nutzer") < german.indexOf("## Neu in 1.0.5"));
+  assert.ok(english.indexOf("## A practical control center for Shelly users") < english.indexOf("## What is new in 1.0.6"));
+  assert.ok(german.indexOf("## Praktische Schaltzentrale für Shelly-Nutzer") < german.indexOf("## Neu in 1.0.6"));
   for (const phrase of ["persistent inventory", "fleet health", "fleet Dashboard", "firmware maintenance", "encrypted native backups", "configuration drift", "scheduled reboots", "authenticated and mixed fleets", "bring your own CA", "Stay local", "Safety first"]) {
     assert.match(english, new RegExp(phrase, "i"), `README.md feature spotlight is missing ${phrase}`);
   }

@@ -4,7 +4,7 @@
 
 > **Optional advanced setup.** Shelly Admin works over HTTP without a private CA. Complete the ordinary installation and read-only inventory/monitoring checks first. Do not enable certificate automation while learning the basic flows.
 
-This guide shows a beginner-safe path for connecting the 1.0.5 TLS workflow to an Easy-RSA CA on a Linux/Docker host. It deliberately keeps the CA private key outside the Node-RED container.
+This guide shows a beginner-safe path for connecting the 1.0.6 TLS workflow to an Easy-RSA CA on a Linux/Docker host. It deliberately keeps the CA private key outside the Node-RED container.
 
 ## What this setup does
 

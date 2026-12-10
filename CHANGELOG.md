@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.6
+
+- Fixed Node.js 24 HTTPS requests by omitting `checkServerIdentity` when no custom callback is configured; Node.js then applies its built-in certificate hostname verification instead of rejecting an explicitly passed `undefined` value.
+- Preserved custom identity callbacks, CA trust, `rejectUnauthorized` behavior and SHA-256 certificate fingerprint pinning. The peer fingerprint is captured while the TLS socket is available and is still checked before a response is accepted.
+- Added live local HTTP/HTTPS regression coverage for Node.js 24, successful CA/hostname/custom-identity/fingerprint verification, default hostname rejection and fingerprint mismatch rejection.
+- Fixed both supplied FlowFuse Dashboard flows so a clean, non-cancelled, structurally complete `shelly-admin.monitor-result/2` snapshot removes stale persisted `availability` alerts only for devices explicitly proven reachable, while retaining genuine offline alerts, absent reserve devices and history.
+- Dashboard model functions now retain active observation lifecycles (`opened`, `updated`, and `present`), remove matching `cleared`/`suppressed` alerts, accept valid complete poll snapshots whose work counters are `processed: 0` and `total: 0`, and reject cancelled, error-bearing, issue-state or structurally incomplete results.
+- Added regression coverage in both Dashboard examples for 28 stored versus 27 monitored devices, all five alert lifecycles, zero and positive complete work counters, recovered-versus-offline devices, non-availability findings, invalid monitor results, and the included Trusted Publishing workflow.
+- Included `.github/workflows/publish.yml` with Node.js 24, mandatory checks, `npm publish --dry-run`, npm Trusted Publishing/OIDC, provenance, immutable action commits, and no long-lived npm token.
+- No node types, outputs, message contracts, persistence schemas, discovery behavior, device policy, credentials or maintenance actions changed.
+
 ## 1.0.5
 
 - Removed the release builder's external `zip` dependency. Source and release ZIPs are now written and verified with a deterministic, traversal-safe Node.js implementation on native Windows, Linux and macOS.
