@@ -22,8 +22,8 @@
       "deviceTimeoutSeconds": "Update/reboot device timeout (s)",
       "runTimeoutSeconds": "Run timeout (s)",
       "manualControl": "Manual control",
-      "deviceClass": "Device class selector",
-      "classActions": "Class actions"
+      "deviceClass": "Device category",
+      "classActions": "Category actions"
     },
     "option": {
       "check": "Check firmware",
@@ -114,9 +114,9 @@
       "start": "Start configured action",
       "cancel": "Cancel",
       "refresh": "Refresh",
-      "classCheck": "Check class",
-      "classUpdate": "Update class",
-      "classReboot": "Reboot class"
+      "classCheck": "Check category",
+      "classUpdate": "Update category",
+      "classReboot": "Reboot category"
     },
     "tabs": {
       "settings": "Settings",
@@ -140,11 +140,11 @@
       "noRun": "No active run",
       "sent": "Maintenance action requested",
       "deploy": "Deploy the node before using editor controls.",
-      "selectClass": "Select a device class first."
+      "selectClass": "Select a device category first."
     },
     "confirm": {
       "destructive": "Run the selected maintenance action on the deployed node? This can cause outages.",
-      "classDestructive": "Run this maintenance action for every device in the selected class? This can cause outages."
+      "classDestructive": "Run this maintenance action for every device in the selected category? This can cause outages."
     },
     "statusView": {
       "active": "Maintenance run active",
@@ -187,7 +187,7 @@
       "error": "Error / timeout",
       "recovery": "Recovery after update",
       "maintenance": "Maintenance run",
-      "deviceClass": "Device class",
+      "deviceClass": "Device category",
       "overrides": "Device overrides",
       "inherited": "None (inherited)",
       "note": "Note / label",

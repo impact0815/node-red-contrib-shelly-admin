@@ -24,15 +24,22 @@ Import path: **Menu → Import → select the JSON file → Import**. Open every
 | `03-complete-operations-en.json` | you want the complete English operational example | Some paths can; real paths are gated |
 | `04-kompletter-betrieb-de.json` | you want the equivalent German operational example | Some paths can; real paths are gated |
 | `05-notify-routing.json` | you want to route only `notify === true` observations | No |
-| `06-fleet-dashboard-flowfuse.json` | you want the standalone fleet dashboard with the 1.0.6 alert-cache recovery | Relay controls and maintenance buttons can change devices |
+| `06-fleet-dashboard-flowfuse.json` | you want the standalone fleet dashboard with the 1.0.7 alert-cache recovery | Relay controls and maintenance buttons can change devices |
 | `07-safe-change-pipeline.json` | you need backup, restore preview, snapshots, and drift | Backup can reboot; restore remains preview-only |
-| `08-dashboard-safe-change-tls.json` | you want the complete 1.0.6 dashboard with authenticated channel requests, detailed TLS diagnostics, Safe Change, optional certificate preparation/deployment, and corrected alert lifecycles | Yes, but switching, issuance and destructive paths require explicit gates |
+| `08-dashboard-safe-change-tls.json` | you want the complete 1.0.7 dashboard with authenticated channel requests, detailed TLS diagnostics, Safe Change, optional certificate preparation/deployment, and corrected alert lifecycles | Yes, but switching, issuance and destructive paths require explicit gates |
+| `09-category-management-1.0.7.json` | you want a commented, read-only example of the 1.0.7 category model and settings-only copy | No |
 
-The 1.0.6 Dashboard replaces the generic HTTP Request node with **Shelly HTTP (authenticated)**. It automatically uses the sole deployed `shelly-admin-config`; when several configurations exist, open that request node and select the intended configuration before deployment.
+The 1.0.7 Dashboard replaces the generic HTTP Request node with **Shelly HTTP (authenticated)**. It automatically uses the sole deployed `shelly-admin-config`; when several configurations exist, open that request node and select the intended configuration before deployment.
 
-The 1.0.6 Dashboard also builds a device web link conservatively: HTTPS is used only for a currently verified TLS state and a certificate-SAN-matching DNS name or IP; all other cases use the inventory IP over HTTP.
+The 1.0.7 Dashboard also builds a device web link conservatively: HTTPS is used only for a currently verified TLS state and a certificate-SAN-matching DNS name or IP; all other cases use the inventory IP over HTTP.
 
-The 1.0.6 examples also correct the persistent Dashboard alert cache. They retain active `opened`, `updated`, and `present` observations, remove `cleared` and `suppressed` observations, and reconcile a stale `availability` alert only after a clean, structurally complete `shelly-admin.monitor-result/2` snapshot explicitly proves that device reachable. A normal poll may legitimately report `processed: 0` and `total: 0`; completeness is then established by the full `devices` list plus consistent `devices`, `reachable`, and `unreachable` summary counters. Devices absent from that snapshot remain stored, so a reserve or temporarily removed device is not deleted or silently marked online.
+The 1.0.7 examples also correct the persistent Dashboard alert cache. They retain active `opened`, `updated`, and `present` observations, remove `cleared` and `suppressed` observations, and reconcile a stale `availability` alert only after a clean, structurally complete `shelly-admin.monitor-result/2` snapshot explicitly proves that device reachable. A normal poll may legitimately report `processed: 0` and `total: 0`; completeness is then established by the full `devices` list plus consistent `devices`, `reachable`, and `unreachable` summary counters. Devices absent from that snapshot remain stored, so a reserve or temporarily removed device is not deleted or silently marked online.
+
+Both Dashboard examples prefer the optional Node-RED-local `displayName` while retaining the Shelly-reported `name`. They show `room`, include local names, rooms, and category names in search, and add **Room** as a card-grouping option. Configure those fields in the shared config node under **Categories & Devices** and deploy before refreshing the Dashboard.
+
+### Category-management example
+
+`09-category-management-1.0.7.json` contains a shared config node with the four stable migrated IDs plus one synthetic **Outdoor devices** category. Its policy values demonstrate a settings-only copy of **Poor connection**. The example deliberately has no credentials and no device assignments. Open the Discovery node, edit its shared config, then use **Categories & Devices → Category configuration**. Read the three Comment nodes before saving or deleting a category.
 
 ## First successful run
 
@@ -68,7 +75,7 @@ Import `07-safe-change-pipeline.json` only after the read-only flow works:
 4. A real backup uses `dryRun:false` and `confirm:true`; it can reboot the device.
 5. Copy the returned `backup.id` into the restore-preview message. `restore-plan` never uploads an archive.
 
-## Dashboard 1.0.6 walkthrough
+## Dashboard 1.0.7 walkthrough
 
 ### Prerequisite
 
@@ -182,3 +189,15 @@ Before any update, reboot, backup, or certificate deployment:
 - **Only one device changes:** inspect the Maintenance result/progress and verify `allowAll:true`, the deployment mode, and final per-device outcomes.
 - **HTTPS card remains unchecked:** run the read-only TLS plan/recheck; a package update cannot create TLS evidence by itself.
 - **Card shows unsupported:** inspect firmware and the exact missing RPC methods; generation alone is not enough.
+
+## 1.0.7 Dashboard Critical safeguard
+
+The optional per-category **Mark as critical** checkbox in the shared Shelly Admin config is independent of category names. Enable it to display the Crit shield and require two-step switching, including server-side enforcement. Migration keeps protection on the original stable `critical` ID even when renamed; a newly named “Critical” category is not automatically protected. Existing Dashboard installations must import the updated `08-dashboard-safe-change-tls.json` flow (replace, do not run a duplicate tab) to receive the flag. No devices are renamed or reconfigured by this change.
+
+## Category editor workflow
+
+1. In the shared Config node open **Categories & Devices**, and select a category with **Select category**.
+2. Change the name or Dashboard Critical checkbox; the heading **Category policies: [category]** names the policy being edited.
+3. In **Add, reorder or delete categories**, enter a name, choose **General defaults** or an existing category, and click **Add category**. The new category is selected immediately.
+4. Move the selection with **Move up / Move down**. For a category with devices, **Delete category** reveals the transfer target; choose it and confirm the operation.
+5. Save and Deploy; refresh the imported Dashboard to see the Crit shield and enforced two-step switching. Device IDs, floors, rooms and names are unchanged.

@@ -17,9 +17,10 @@
       return text(node, "shelly-admin-maintenance." + key, german() ? deutsch : english);
     }
     function deviceIdentity(device) {
+      var localDisplayName = device && device.displayName !== null && device.displayName !== undefined ? String(device.displayName).trim() : "";
       var name = device && device.name !== null && device.name !== undefined ? String(device.name).trim() : "";
       var hostname = device && device.hostname !== null && device.hostname !== undefined ? String(device.hostname).trim() : "";
-      return { name: name, displayName: name || hostname || device && device.id || device && device.ip || (german() ? "Unbekanntes Gerät" : "Unknown device"), fallback: !name };
+      return { name: name, displayName: localDisplayName || name || hostname || device && device.id || device && device.ip || (german() ? "Unbekanntes Gerät" : "Unknown device"), fallback: !localDisplayName && !name };
     }
     function compareText(left, right) { return String(left || "").localeCompare(String(right || ""), undefined, { sensitivity: "base", numeric: true }); }
     function ipParts(value) { var parts = String(value || "").split("."); return parts.length === 4 && parts.every(function (part) { return /^\d{1,3}$/.test(part) && Number(part) <= 255; }) ? parts.map(Number) : null; }
@@ -41,10 +42,16 @@
       var identity = deviceIdentity(device);
       var partsByKey = {
         name: { key: "name", value: identity.displayName, fallback: identity.fallback },
+        room: { key: "room", value: (german() ? "Raum: " : "Room: ") + String(device.room || "").trim() },
+        floor: { key: "floor", value: (german() ? "Etage: " : "Floor: ") + String(device.floor || "").trim() },
         type: { key: "type", value: device.model || device.type || device.modelCode || (german() ? "Unbekannt" : "Unknown") },
         ip: { key: "ip", value: device.ip || (german() ? "Nicht verfügbar" : "Not available") }
       };
       var order = sortBy === "type" ? ["type", "name", "ip"] : sortBy === "ip" ? ["ip", "name", "type"] : ["name", "type", "ip"];
+      // Keep the active sort field first; show an assigned room right beside the name.
+      var nameIndex = order.indexOf("name");
+      if (String(device.room || "").trim()) order.splice(nameIndex + 1, 0, "room");
+      if (String(device.floor || "").trim()) order.splice(nameIndex + 1, 0, "floor");
       var parts = order.map(function (key) { return partsByKey[key]; });
       parts.forEach(function (part, index) {
         if (index) parent.appendChild(document.createTextNode(" · "));
@@ -65,13 +72,13 @@
       var menu = document.createElement("div"); menu.className = "shelly-device-dropdown-menu"; menu.setAttribute("role", "listbox"); menu.hidden = true;
       root.appendChild(trigger); root.appendChild(menu);
       var activeIndex = Math.max(0, devices.findIndex(function (item) { return String(item.id) === String(selected); })); var rows = [];
-      function renderTrigger() { trigger.innerHTML = ""; var current = devices.find(function (item) { return String(item.id) === String(hidden.value); }); if (current) { appendDeviceParts(trigger, current, options.sortBy); trigger.title = [deviceIdentity(current).displayName, current.model || current.type, current.ip].filter(Boolean).join(" · "); } else { trigger.textContent = options.emptyText; trigger.title = options.emptyText; } }
+      function renderTrigger() { trigger.innerHTML = ""; var current = devices.find(function (item) { return String(item.id) === String(hidden.value); }); if (current) { appendDeviceParts(trigger, current, options.sortBy); trigger.title = [deviceIdentity(current).displayName, current.floor && ((german() ? "Etage: " : "Floor: ") + String(current.floor).trim()), current.room && ((german() ? "Raum: " : "Room: ") + String(current.room).trim()), current.model || current.type, current.ip].filter(Boolean).join(" · "); } else { trigger.textContent = options.emptyText; trigger.title = options.emptyText; } }
       function focusActive() { rows.forEach(function (row, index) { row.classList.toggle("active", index === activeIndex); }); var row = rows[activeIndex]; if (row) { row.focus(); row.scrollIntoView({ block: "nearest" }); } }
       function close(focusTrigger) { menu.hidden = true; trigger.setAttribute("aria-expanded", "false"); if (focusTrigger) trigger.focus(); }
       function open(direction) { if (!rows.length) return; menu.hidden = false; trigger.setAttribute("aria-expanded", "true"); if (direction === "last") activeIndex = rows.length - 1; else { var index = devices.findIndex(function (item) { return String(item.id) === String(hidden.value); }); activeIndex = index >= 0 ? index : 0; } focusActive(); }
       function choose(index) { var device = devices[index]; if (!device) return; hidden.value = device.id; activeIndex = index; renderTrigger(); rows.forEach(function (row) { row.setAttribute("aria-selected", String(row.dataset.deviceId) === String(device.id) ? "true" : "false"); }); close(true); options.onSelect(device.id); }
       function keydown(event) { if (!event) return; if (event.key === "ArrowDown") { event.preventDefault(); if (menu.hidden) open("first"); else { activeIndex = Math.min(rows.length - 1, activeIndex + 1); focusActive(); } } else if (event.key === "ArrowUp") { event.preventDefault(); if (menu.hidden) open("last"); else { activeIndex = Math.max(0, activeIndex - 1); focusActive(); } } else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (menu.hidden) open("first"); else choose(activeIndex); } else if (event.key === "Escape") { event.preventDefault(); close(true); } }
-      devices.forEach(function (device, index) { var row = document.createElement("button"); row.type = "button"; row.className = "shelly-device-dropdown-option"; row.dataset.deviceId = device.id; row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(device.id) === String(selected) ? "true" : "false"); row.title = [deviceIdentity(device).displayName, device.model || device.type, device.ip].filter(Boolean).join(" · "); appendDeviceParts(row, device, options.sortBy); row.addEventListener("click", function () { choose(index); }); row.addEventListener("keydown", keydown); menu.appendChild(row); rows.push(row); });
+      devices.forEach(function (device, index) { var row = document.createElement("button"); row.type = "button"; row.className = "shelly-device-dropdown-option"; row.dataset.deviceId = device.id; row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(device.id) === String(selected) ? "true" : "false"); row.title = [deviceIdentity(device).displayName, device.floor && ((german() ? "Etage: " : "Floor: ") + String(device.floor).trim()), device.room && ((german() ? "Raum: " : "Room: ") + String(device.room).trim()), device.model || device.type, device.ip].filter(Boolean).join(" · "); appendDeviceParts(row, device, options.sortBy); row.addEventListener("click", function () { choose(index); }); row.addEventListener("keydown", keydown); menu.appendChild(row); rows.push(row); });
       trigger.addEventListener("click", function () { if (menu.hidden) open("first"); else close(false); }); trigger.addEventListener("keydown", keydown); renderTrigger();
       function outside(event) { if (!root.contains(event.target)) close(false); }
       document.addEventListener("mousedown", outside); root._shellyCleanup = function () { document.removeEventListener("mousedown", outside); };
@@ -127,13 +134,13 @@
     function requestClassAction(node, action) {
       var deviceClass = $("#node-input-deviceClass").val();
       if (!deviceClass) {
-        RED.notify(label(node, "notify.selectClass", "Select a device class first.", "Zuerst eine Geräteklasse auswählen."), "warning");
+        RED.notify(label(node, "notify.selectClass", "Select a device category first.", "Zuerst eine Gerätekategorie auswählen."), "warning");
         return;
       }
       var dryRun = $("#node-input-dryRun").prop("checked");
       var request = { action: action, deviceClass: deviceClass, dryRun: dryRun };
       if (!dryRun && (action === "update" || action === "reboot")) {
-        if (!window.confirm(label(node, "confirm.classDestructive", "Run this maintenance action for every device in the selected class? This can cause outages.", "Diese Wartungsaktion für alle Geräte der gewählten Klasse ausführen? Dies kann Ausfälle verursachen."))) return;
+        if (!window.confirm(label(node, "confirm.classDestructive", "Run this maintenance action for every device in the selected category? This can cause outages.", "Diese Wartungsaktion für alle Geräte der gewählten Kategorie ausführen? Dies kann Ausfälle verursachen."))) return;
         request.confirm = true;
       }
       postAction(node, request);
@@ -240,7 +247,9 @@
       addDefinition(fields, label(node, "devices.name", "Name", "Name"), identity.name || label(node, "devices.nameUnset", "No name is set on the device (fallback shown above).", "Am Gerät ist kein Name gesetzt (oben wird der Ersatzname angezeigt)."));
       addDefinition(fields, label(node, "devices.model", "Model", "Modell"), device.model || missing(node));
       addDefinition(fields, label(node, "devices.id", "Device ID", "Geräte-ID"), display(node, device.id));
-      addDefinition(fields, label(node, "devices.deviceClass", "Device class", "Geräteklasse"), display(node, device.deviceClass));
+      addDefinition(fields, label(node, "devices.deviceClass", "Device category", "Gerätekategorie"), display(node, device.categoryName || device.deviceClass));
+      addDefinition(fields, label(node, "devices.floor", "Floor", "Etage"), display(node, device.floor));
+      addDefinition(fields, label(node, "devices.room", "Room", "Raum"), display(node, device.room));
       addDefinition(fields, label(node, "devices.overrides", "Device overrides", "Geräte-Overrides"), Object.keys(device.overrides || {}).join(", ") || label(node, "devices.inherited", "None (inherited)", "Keine (geerbt)"));
       addDefinition(fields, label(node, "devices.note", "Note / label", "Notiz / Bezeichnung"), display(node, device.note));
       addDefinition(fields, label(node, "devices.ip", "IP address", "IP-Adresse"), display(node, device.ip));
@@ -386,6 +395,27 @@
       if (name === "devices" && !node._shellyMaintenanceLoadedTabs.devices) { node._shellyMaintenanceLoadedTabs.devices = true; loadDevices(node, false); }
       if (name === "history" && !node._shellyMaintenanceLoadedTabs.history) { node._shellyMaintenanceLoadedTabs.history = true; loadHistory(node, false); }
     }
+    function maintenanceCategories(configNode) {
+      var defaults = [
+        { id: "standard", name: "Standard" }, { id: "critical", name: "Critical" },
+        { id: "test", name: "Test device" }, { id: "poor-connection", name: "Poor connection" }
+      ];
+      var parsed = configNode && configNode.deviceCategories;
+      try { if (typeof parsed === "string") parsed = JSON.parse(parsed || "{}"); } catch (_error) { parsed = {}; }
+      var source = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.categories) ? parsed.categories : defaults;
+      return source.filter(function (entry, index) { return entry && entry.id && source.findIndex(function (candidate) { return candidate && candidate.id === entry.id; }) === index; }).slice(0, 10).map(function (entry) { return { id: String(entry.id), name: String(entry.name || entry.id) }; });
+    }
+    function populateMaintenanceCategories(node) {
+      var select = $("#node-input-deviceClass");
+      if (!select || typeof select.empty !== "function" || typeof select.append !== "function") return;
+      var selected = select.val() || node.deviceClass || "";
+      var configNode = RED.nodes && typeof RED.nodes.node === "function" ? RED.nodes.node($("#node-input-admin").val() || node.admin) : null;
+      var categories = maintenanceCategories(configNode);
+      select.empty().append($("<option>").val("").text(label(node, "deviceClass.none", "All devices / no category filter", "Alle Geräte / kein Kategorienfilter")));
+      categories.forEach(function (entry) { select.append($("<option>").val(entry.id).text(entry.name)); });
+      if (selected && !categories.some(function (entry) { return entry.id === selected; })) select.append($("<option>").val(selected).text(selected + " (unavailable)"));
+      select.val(selected);
+    }
     RED.nodes.registerType("shelly-admin-maintenance", {
       category: "network",
       color: "#E5A93D",
@@ -408,6 +438,8 @@
         node._shellyMaintenanceLoadedTabs = {};
         node._shellyMaintenanceDeviceData = null;
         node._shellyMaintenanceSelectedDeviceId = null;
+        populateMaintenanceCategories(node);
+        $("#node-input-admin").on("change.shellyAdminCategories", function () { populateMaintenanceCategories(node); });
         $("#node-input-maintenance-sort").val(sortStorage("shelly-admin:sort:maintenance-devices") || "name");
         $("#node-input-manual-start").on("click.shellyAdmin", function () {
           var action = $("#node-input-action").val();
@@ -456,7 +488,7 @@
     <div class="form-row"><label for="node-input-admin"><i class="fa fa-cog"></i> <span data-i18n="shelly-admin-maintenance.label.admin"></span></label><input type="text" id="node-input-admin"></div>
     <div class="form-row"><label for="node-input-action"><span data-i18n="shelly-admin-maintenance.label.action"></span></label><select id="node-input-action"><option value="check" data-i18n="shelly-admin-maintenance.option.check"></option><option value="update" data-i18n="shelly-admin-maintenance.option.update"></option><option value="reboot" data-i18n="shelly-admin-maintenance.option.reboot"></option></select></div>
     <div class="form-row"><label for="node-input-deviceSelectors"><span data-i18n="shelly-admin-maintenance.label.deviceSelectors"></span></label><textarea id="node-input-deviceSelectors" rows="3" style="width:70%"></textarea></div>
-    <div class="form-row"><label for="node-input-deviceClass"><span data-i18n="shelly-admin-maintenance.label.deviceClass"></span></label><select id="node-input-deviceClass"><option value="" data-i18n="shelly-admin-maintenance.deviceClass.none"></option><option value="standard" data-i18n="shelly-admin-maintenance.deviceClass.standard"></option><option value="critical" data-i18n="shelly-admin-maintenance.deviceClass.critical"></option><option value="test" data-i18n="shelly-admin-maintenance.deviceClass.test"></option><option value="poor-connection" data-i18n="shelly-admin-maintenance.deviceClass.poorConnection"></option></select></div>
+    <div class="form-row"><label for="node-input-deviceClass"><span data-i18n="shelly-admin-maintenance.label.deviceClass"></span></label><select id="node-input-deviceClass"></select></div>
     <div class="form-row"><label><span data-i18n="shelly-admin-maintenance.label.classActions"></span></label><button type="button" id="node-input-class-check" class="red-ui-button"><span data-i18n="shelly-admin-maintenance.button.classCheck"></span></button> <button type="button" id="node-input-class-update" class="red-ui-button"><span data-i18n="shelly-admin-maintenance.button.classUpdate"></span></button> <button type="button" id="node-input-class-reboot" class="red-ui-button"><span data-i18n="shelly-admin-maintenance.button.classReboot"></span></button></div>
     <div class="form-row"><label for="node-input-allowAll"><span data-i18n="shelly-admin-maintenance.label.allowAll"></span></label><input type="checkbox" id="node-input-allowAll" style="width:auto"></div>
     <div class="form-row"><label for="node-input-dryRun"><span data-i18n="shelly-admin-maintenance.label.dryRun"></span></label><input type="checkbox" id="node-input-dryRun" style="width:auto"></div>

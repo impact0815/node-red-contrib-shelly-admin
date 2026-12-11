@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.7
+
+- Replaced the four hard-coded device-class choices with centrally managed categories in the existing `shelly-admin-config` node while retaining the compatible `deviceClass` runtime/message field.
+- Added rename, create, reorder, and delete operations with a hard maximum of 10 categories and at least one remaining category.
+- Added explicit device reassignment before an occupied category can be deleted; device IDs and per-device overrides remain unchanged.
+- Added category creation from general defaults or from another category's policy settings. Source assignments, IDs, names, per-device data, inventory, history, findings, maintenance data, and runtime state are never copied.
+- Preserved the four stable IDs `standard`, `critical`, `test`, and `poor-connection`, existing config-node IDs/`admin` references, `deviceClassSettings`, `deviceSettings`, assignments, credentials, and persisted operational state through automatic migration.
+- Added per-device local `displayName` and `room` metadata to `deviceSettings`. Values are normalized, limited to 80 characters, retained across inventory removal/rediscovery, and never written to the Shelly-reported `name`.
+- Advanced the additive editor snapshot to `shelly-admin.device-settings/3`; inventory, maintenance, findings, and observation output expose display names and rooms while retaining existing IDs and raw device names.
+- Updated both Dashboard examples to prefer local display names, display/search rooms and category names, and group cards by room without changing device-selection IDs or switching/maintenance behavior.
+- Added optional room labels after device names in the Config, Monitor and Maintenance selection dropdowns, including selected-value and tooltip text. Sort priority and stable device-ID selection are unchanged; missing rooms do not add an empty label.
+- Added a commented read-only category example, bilingual category/identity/room and upgrade guidance, bilingual release notes, and regression coverage for migration, copy/delete semantics, reassignment, stable IDs, limits, local metadata, Dashboard propagation, editor controls, and package contents.
+- Fixed the pre-release category editor so the `Order / delete` selector is the live category list rather than the reassignment-target list. Add, rename, move, and delete operations now refresh that selector immediately; occupied-category reassignment remains a separate, clearly labelled control.
+- Retained the mandatory source, exact npm-pack, and distribution secret/privacy release gate.
+
 ## 1.0.6
 
 - Fixed Node.js 24 HTTPS requests by omitting `checkServerIdentity` when no custom callback is configured; Node.js then applies its built-in certificate hostname verification instead of rejecting an explicitly passed `undefined` value.
@@ -372,3 +387,12 @@ All notable changes to this project are documented here. The format follows [Kee
 [0.1.3]: https://github.com/impact0815/node-red-contrib-shelly-admin/compare/v0.1.1...v0.1.3
 [0.1.1]: https://github.com/impact0815/node-red-contrib-shelly-admin/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/impact0815/node-red-contrib-shelly-admin/releases/tag/v0.1.0
+
+### Unpublished 1.0.7 floor metadata and Dashboard update
+Local optional floor is stored alongside existing display name and room under the stable ID, without changing Shelly names or categories. The full FlowFuse example gains floor/room/category/status filters, sorting and grouping while retaining TLS, backups, maintenance, power and Findings. Verify regression tests, install from TGZ and run the mandatory release privacy audit before any publication. No publication has been performed.
+
+## Unpublished 1.0.7: category-scoped Dashboard Crit
+
+Added a persistent, independently configurable `dashboardCritical` boolean per category, backwards-compatible migration from stable category IDs, settings-copy behavior, and matching Dashboard UI/server-side switching protection. Updated both dashboard examples, bilingual docs and regressions. Not published.
+
+The 1.0.7 category editor now has a single prominent selector, contextual policy heading, separate management actions and conditional device transfer. All persisted category fields keep their existing format; dashboard Critical is a per-category boolean.

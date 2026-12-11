@@ -8,6 +8,7 @@
  */
 
 const { ShellyAdminRuntime } = require("../lib/runtime");
+const { DEFAULT_DEVICE_CATEGORIES, normalizeDeviceCategories } = require("../lib/device-settings");
 const { listContextStores } = require("../lib/persistence");
 const { safeNodeCall, settleNodeCallback, translate } = require("../lib/node-red");
 const { publicError } = require("../lib/util");
@@ -31,6 +32,7 @@ const CONFIG_DEFAULTS = Object.freeze({
   detailLevel: "normal",
   deviceClassSettings: "{}",
   deviceSettings: "{}",
+  deviceCategories: JSON.stringify({ schema: "shelly-admin.device-categories/1", categories: DEFAULT_DEVICE_CATEGORIES }),
   scheduledRebootEnabled: false,
   scheduledRebootIntervalDays: 7,
   scheduledRebootMode: "maintenance-window",
@@ -133,7 +135,7 @@ module.exports = function registerShellyAdminConfig(RED) {
     }
 
     node.handleEditorDeviceSettings = async () => {
-      if (!node.runtime) return { schema: "shelly-admin.device-settings/1", global: {}, classes: {}, devices: [] };
+      if (!node.runtime) return { schema: "shelly-admin.device-settings/3", global: {}, categories: normalizeDeviceCategories(migratedConfig.deviceCategories), classes: {}, devices: [] };
       if (node.runtime.ready) await node.runtime.ready;
       return node.runtime.getDeviceSettingsSnapshot();
     };
@@ -177,6 +179,13 @@ function migrateConfig(config) {
       result[key] = fallback;
     }
   }
+  // 1.0.6 and older had four hard-coded classes. Materialize those exact IDs
+  // into the config node without rewriting the node ID or device assignments.
+  // dashboardCritical defaults from the historical stable ID, never the name.
+  result.deviceCategories = JSON.stringify({
+    schema: "shelly-admin.device-categories/1",
+    categories: normalizeDeviceCategories(result.deviceCategories).map(({ id, name, order, dashboardCritical }) => ({ id, name, order, dashboardCritical }))
+  });
   return result;
 }
 

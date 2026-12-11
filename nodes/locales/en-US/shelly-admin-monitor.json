@@ -139,7 +139,7 @@
       "noBaselines": "No baseline is available yet.",
       "resolvedErrors": "Resolved errors",
       "noResolved": "No resolved errors are stored.",
-      "deviceClass": "Device class",
+      "deviceClass": "Device category",
       "overrides": "Device overrides",
       "inherited": "None (inherited)",
       "note": "Note / label",

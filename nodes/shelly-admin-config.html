@@ -182,28 +182,90 @@
       test: { firmwarePolicy: "allow-beta", recoveryMinOfflineMinutes: 0, notifyOffline: true, notifyRecovery: true, notifyFirmware: true, notifyTemperature: true, notifyReboot: true, detailLevel: "verbose" },
       "poor-connection": { pollIntervalSeconds: 300, offlineFailureThreshold: 5, recoveryMinOfflineMinutes: 15 }
     };
+    var maxCategories = 10;
+    var defaultCategories = [
+      { id: "standard", name: "Standard", dashboardCritical: false },
+      { id: "critical", name: "Critical", dashboardCritical: true },
+      { id: "test", name: "Test device", dashboardCritical: false },
+      { id: "poor-connection", name: "Poor connection", dashboardCritical: false }
+    ];
 
     function parseMap(value) {
       try { var parsed = JSON.parse(value || "{}"); return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {}; }
       catch (_error) { return {}; }
     }
+    function parseCategories(value) {
+      var parsed = value;
+      try { if (typeof parsed === "string") parsed = JSON.parse(parsed || "{}"); } catch (_error) { parsed = {}; }
+      var source = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.categories) ? parsed.categories : defaultCategories;
+      var ids = {}; var result = [];
+      source.forEach(function (entry) {
+        if (result.length >= maxCategories) return;
+        var id = String(entry && entry.id || "").trim().toLowerCase();
+        if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) || ids[id]) return;
+        ids[id] = true;
+        var legacy = defaultCategories.find(function (item) { return item.id === id; });
+        var name = String(entry && entry.name || legacy && legacy.name || ("Category " + (result.length + 1))).replace(/\s+/g, " ").trim().slice(0, 80);
+        result.push({ id: id, name: name || ("Category " + (result.length + 1)), dashboardCritical: entry && typeof entry.dashboardCritical === "boolean" ? entry.dashboardCritical : id === "critical", order: result.length });
+      });
+      return result.length ? result : defaultCategories.map(function (entry, order) { return { id: entry.id, name: entry.name, dashboardCritical: entry.dashboardCritical, order: order }; });
+    }
+    function categoryName(node, id) {
+      var entry = (node._shellyCategories || []).find(function (item) { return item.id === id; });
+      return entry ? entry.name : id;
+    }
+    function categoryControlModel(node, selected) {
+      var categories = (node._shellyCategories || []).slice();
+      var active = selected || $("#node-config-device-class-select").val();
+      if (!categories.some(function (entry) { return entry.id === active; })) active = categories[0] && categories[0].id;
+      return {
+        active: active,
+        categories: categories,
+        reassignmentTargets: categories.filter(function (entry) { return entry.id !== active; })
+      };
+    }
+    function replaceCategoryOptions(select, entries, selected) {
+      select.empty();
+      (entries || []).forEach(function (entry) {
+        select.append($("<option>").val(entry.id).text(entry.name));
+      });
+      if (selected && select.find("option").filter(function () { return $(this).val() === selected; }).length) select.val(selected);
+      else select.val(select.find("option:first").val());
+    }
+    function newCategoryId(node) {
+      var used = new Set((node._shellyCategories || []).map(function (entry) { return entry.id; }));
+      var id;
+      do {
+        var random = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID().replace(/-/g, "")
+          : Date.now().toString(36) + Math.random().toString(36).slice(2);
+        id = "category-" + random.slice(0, 20).toLowerCase();
+      } while (used.has(id));
+      return id;
+    }
     function fieldLabel(node, key) {
       return text(node, "shelly-admin-config.deviceField." + key, {}, key);
     }
     function classLabel(node, key) {
-      return text(node, "shelly-admin-config.deviceClass." + key, {}, key);
+      return categoryName(node, key);
     }
     function german() { return Boolean(RED.settings && /^de(?:-|$)/i.test(RED.settings.lang || "")); }
     function missing(node) { return text(node, "shelly-admin-config.common.unavailable", {}, german() ? "Nicht verfügbar" : "Not available"); }
     function deviceIdentity(device) {
+      var localDisplayName = device && device.displayName !== null && device.displayName !== undefined ? String(device.displayName).trim() : "";
       var name = device && device.name !== null && device.name !== undefined ? String(device.name).trim() : "";
       var hostname = device && device.hostname !== null && device.hostname !== undefined ? String(device.hostname).trim() : "";
-      return { name: name, displayName: name || hostname || device && device.id || device && device.ip || (german() ? "Unbekanntes Gerät" : "Unknown device"), fallback: !name };
+      return { name: name, localDisplayName: localDisplayName, displayName: localDisplayName || name || hostname || device && device.id || device && device.ip || (german() ? "Unbekanntes Gerät" : "Unknown device"), fallback: !localDisplayName && !name };
+    }
+    function normalizeDeviceMetadata(value) { return String(value === undefined || value === null ? "" : value).replace(/\s+/g, " ").trim().slice(0, 80); }
+    function configuredIdentity(node, device) {
+      var entry = device && node._shellyDeviceSettings && node._shellyDeviceSettings[device.id];
+      return $.extend({}, device || {}, { displayName: normalizeDeviceMetadata(entry && entry.displayName || device && device.displayName), room: normalizeDeviceMetadata(entry && entry.room || device && device.room), floor: normalizeDeviceMetadata(entry && entry.floor || device && device.floor) });
     }
     function compareText(left, right) { return String(left || "").localeCompare(String(right || ""), undefined, { sensitivity: "base", numeric: true }); }
     function ipParts(value) { var parts = String(value || "").split("."); return parts.length === 4 && parts.every(function (part) { return /^\d{1,3}$/.test(part) && Number(part) <= 255; }) ? parts.map(Number) : null; }
     function compareIp(left, right) { var a = ipParts(left); var b = ipParts(right); if (a && b) { for (var index = 0; index < 4; index += 1) { if (a[index] !== b[index]) return a[index] - b[index]; } return 0; } if (a) return -1; if (b) return 1; return compareText(left, right); }
-    function sortDevices(devices, mode) { return (devices || []).slice().sort(function (a, b) { var byName = compareText(deviceIdentity(a).displayName, deviceIdentity(b).displayName); if (mode === "ip") return compareIp(a.ip, b.ip) || byName; if (mode === "type") return compareText(a.model || a.type || a.modelCode, b.model || b.type || b.modelCode) || byName || compareIp(a.ip, b.ip); return byName || compareIp(a.ip, b.ip); }); }
+    function sortDevices(devices, mode) { return (devices || []).slice().sort(function (a, b) { var byName = compareText(deviceIdentity(a).displayName, deviceIdentity(b).displayName); if (mode === "room" || mode === "floor") { var left = normalizeDeviceMetadata(a[mode]); var right = normalizeDeviceMetadata(b[mode]); return Number(!left) - Number(!right) || compareText(left, right) || byName || compareIp(a.ip, b.ip) || compareText(a.id, b.id); } if (mode === "ip") return compareIp(a.ip, b.ip) || byName; if (mode === "type") return compareText(a.model || a.type || a.modelCode, b.model || b.type || b.modelCode) || byName || compareIp(a.ip, b.ip); return byName || compareIp(a.ip, b.ip); }); }
     function sortStorage(key, value) { try { if (window.localStorage) { if (value) window.localStorage.setItem(key, value); return window.localStorage.getItem(key); } } catch (_error) { /* storage can be disabled */ } return null; }
     function deviceTypeKey(device) { return String(device && (device.model || device.type || device.modelCode) || (german() ? "Unbekannt" : "Unknown")); }
     function loadTypeFilter(storageKey, types) {
@@ -220,10 +282,16 @@
       var identity = deviceIdentity(device);
       var partsByKey = {
         name: { key: "name", value: identity.displayName, fallback: identity.fallback },
+        room: { key: "room", value: (german() ? "Raum: " : "Room: ") + (String(device.room || "").trim() || (german() ? "Nicht zugeordnet" : "Not assigned")) },
+        floor: { key: "floor", value: (german() ? "Etage: " : "Floor: ") + (String(device.floor || "").trim() || (german() ? "Nicht zugeordnet" : "Not assigned")) },
         type: { key: "type", value: device.model || device.type || device.modelCode || (german() ? "Unbekannt" : "Unknown") },
         ip: { key: "ip", value: device.ip || (german() ? "Nicht verfügbar" : "Not available") }
       };
-      var order = sortBy === "type" ? ["type", "name", "ip"] : sortBy === "ip" ? ["ip", "name", "type"] : ["name", "type", "ip"];
+      var order = sortBy === "type" ? ["type", "name", "ip"] : sortBy === "ip" ? ["ip", "name", "type"] : sortBy === "room" ? ["room", "name", "type", "ip"] : sortBy === "floor" ? ["floor", "name", "type", "ip"] : ["name", "type", "ip"];
+      // Keep the active sort field first; show an assigned room right beside the name.
+      var nameIndex = order.indexOf("name");
+      if (String(device.room || "").trim() && order.indexOf("room") < 0) order.splice(nameIndex + 1, 0, "room");
+      if (String(device.floor || "").trim() && order.indexOf("floor") < 0) order.splice(nameIndex + 1, 0, "floor");
       var parts = order.map(function (key) { return partsByKey[key]; });
       parts.forEach(function (part, index) {
         if (index) parent.appendChild(document.createTextNode(" · "));
@@ -244,13 +312,13 @@
       var menu = document.createElement("div"); menu.className = "shelly-device-dropdown-menu"; menu.setAttribute("role", "listbox"); menu.hidden = true;
       root.appendChild(trigger); root.appendChild(menu);
       var activeIndex = Math.max(0, devices.findIndex(function (item) { return String(item.id) === String(selected); })); var rows = [];
-      function renderTrigger() { trigger.innerHTML = ""; var current = devices.find(function (item) { return String(item.id) === String(hidden.value); }); if (current) { appendDeviceParts(trigger, current, options.sortBy); trigger.title = [deviceIdentity(current).displayName, current.model || current.type, current.ip].filter(Boolean).join(" · "); } else { trigger.textContent = options.emptyText; trigger.title = options.emptyText; } }
+      function renderTrigger() { trigger.innerHTML = ""; var current = devices.find(function (item) { return String(item.id) === String(hidden.value); }); if (current) { appendDeviceParts(trigger, current, options.sortBy); trigger.title = [deviceIdentity(current).displayName, current.floor && ((german() ? "Etage: " : "Floor: ") + String(current.floor).trim()), current.room && ((german() ? "Raum: " : "Room: ") + String(current.room).trim()), current.model || current.type, current.ip].filter(Boolean).join(" · "); } else { trigger.textContent = options.emptyText; trigger.title = options.emptyText; } }
       function focusActive() { rows.forEach(function (row, index) { row.classList.toggle("active", index === activeIndex); }); var row = rows[activeIndex]; if (row) { row.focus(); row.scrollIntoView({ block: "nearest" }); } }
       function close(focusTrigger) { menu.hidden = true; trigger.setAttribute("aria-expanded", "false"); if (focusTrigger) trigger.focus(); }
       function open(direction) { if (!rows.length) return; menu.hidden = false; trigger.setAttribute("aria-expanded", "true"); if (direction === "last") activeIndex = rows.length - 1; else { var index = devices.findIndex(function (item) { return String(item.id) === String(hidden.value); }); activeIndex = index >= 0 ? index : 0; } focusActive(); }
       function choose(index) { var device = devices[index]; if (!device) return; hidden.value = device.id; activeIndex = index; renderTrigger(); rows.forEach(function (row) { row.setAttribute("aria-selected", String(row.dataset.deviceId) === String(device.id) ? "true" : "false"); }); close(true); options.onSelect(device.id); }
       function keydown(event) { if (!event) return; if (event.key === "ArrowDown") { event.preventDefault(); if (menu.hidden) open("first"); else { activeIndex = Math.min(rows.length - 1, activeIndex + 1); focusActive(); } } else if (event.key === "ArrowUp") { event.preventDefault(); if (menu.hidden) open("last"); else { activeIndex = Math.max(0, activeIndex - 1); focusActive(); } } else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (menu.hidden) open("first"); else choose(activeIndex); } else if (event.key === "Escape") { event.preventDefault(); close(true); } }
-      devices.forEach(function (device, index) { var row = document.createElement("button"); row.type = "button"; row.className = "shelly-device-dropdown-option"; row.dataset.deviceId = device.id; row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(device.id) === String(selected) ? "true" : "false"); row.title = [deviceIdentity(device).displayName, device.model || device.type, device.ip].filter(Boolean).join(" · "); appendDeviceParts(row, device, options.sortBy); row.addEventListener("click", function () { choose(index); }); row.addEventListener("keydown", keydown); menu.appendChild(row); rows.push(row); });
+      devices.forEach(function (device, index) { var row = document.createElement("button"); row.type = "button"; row.className = "shelly-device-dropdown-option"; row.dataset.deviceId = device.id; row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(device.id) === String(selected) ? "true" : "false"); row.title = [deviceIdentity(device).displayName, device.floor && ((german() ? "Etage: " : "Floor: ") + String(device.floor).trim()), device.room && ((german() ? "Raum: " : "Room: ") + String(device.room).trim()), device.model || device.type, device.ip].filter(Boolean).join(" · "); appendDeviceParts(row, device, options.sortBy); row.addEventListener("click", function () { choose(index); }); row.addEventListener("keydown", keydown); menu.appendChild(row); rows.push(row); });
       trigger.addEventListener("click", function () { if (menu.hidden) open("first"); else close(false); }); trigger.addEventListener("keydown", keydown); renderTrigger();
       function outside(event) { if (!root.contains(event.target)) close(false); }
       document.addEventListener("mousedown", outside); root._shellyCleanup = function () { document.removeEventListener("mousedown", outside); };
@@ -331,7 +399,9 @@
         var inherited = inheritedValues && Object.prototype.hasOwnProperty.call(inheritedValues, field.key) ? inheritedValues[field.key] : globalSettingValue(field.key);
         $("<label>").text(fieldLabel(node, field.key)).appendTo(row);
         var inherit = $("<input>").attr("type", "checkbox").prop("checked", !enabled).appendTo(row);
-        $("<span>").text(text(node, "shelly-admin-config.deviceSettings.inherit", {}, "Inherit")).appendTo(row);
+        // Only the label changes; a checked box still deletes the stored override.
+        var inheritanceSource = hostSelector === "#node-config-device-class-fields" ? "useGeneralSettings" : "useCategorySettings";
+        $("<span>").text(text(node, "shelly-admin-config.deviceSettings." + inheritanceSource, {}, inheritanceSource === "useGeneralSettings" ? "Use general settings" : "Use category settings")).appendTo(row);
         var input = settingInput(field, enabled ? values[field.key] : inherited).prop("disabled", !enabled).appendTo(row);
         inherit.on("change.shellyAdmin", function () {
           if ($(this).prop("checked")) delete values[field.key];
@@ -347,8 +417,9 @@
       });
     }
     function effectiveFor(node, deviceId) {
-      var entry = node._shellyDeviceSettings[deviceId] || { deviceClass: "standard", overrides: {} };
-      var classId = entry.deviceClass || "standard";
+      var fallbackId = node._shellyCategories[0] && node._shellyCategories[0].id || "standard";
+      var entry = node._shellyDeviceSettings[deviceId] || { deviceClass: fallbackId, overrides: {} };
+      var classId = entry.deviceClass || fallbackId;
       var classValues = $.extend({}, classPresets[classId] || {}, node._shellyClassSettings[classId] || {});
       var effective = {}; var origins = {};
       deviceFields.forEach(function (field) { effective[field.key] = globalSettingValue(field.key); origins[field.key] = "global"; });
@@ -368,13 +439,104 @@
       });
     }
     function renderClassEditor(node) {
-      var classId = $("#node-config-device-class-select").val() || "standard";
+      var classId = $("#node-config-device-class-select").val() || node._shellyCategories[0] && node._shellyCategories[0].id || "standard";
+      $("#node-config-category-settings-heading").text(text(node, "shelly-admin-config.category.settingsFor", { name: categoryName(node, classId) }, "Category policies: " + categoryName(node, classId)));
       node._shellyClassSettings[classId] = node._shellyClassSettings[classId] || {};
       renderSettingsEditor(node, "#node-config-device-class-fields", node._shellyClassSettings[classId], function () {
         renderEffective(node, $("#node-config-device-selector").val());
         renderClassMembers(node, classId);
       }, classPresets[classId] || {});
       renderClassMembers(node, classId);
+    }
+    function refreshCategoryControls(node, selected) {
+      var model = categoryControlModel(node, selected);
+      var active = model.active;
+      var deleteSelected = $("#node-config-category-delete-target").val();
+      replaceCategoryOptions($("#node-config-device-class-select"), model.categories, active);
+      replaceCategoryOptions($("#node-config-device-class"), model.categories, $("#node-config-device-class").val() || active);
+      var copy = $("#node-config-category-copy-source"); var copySelected = copy.val() || "default";
+      copy.empty().append($("<option>").val("default").text(text(node, "shelly-admin-config.category.defaults", {}, "General defaults")));
+      model.categories.forEach(function (entry) { copy.append($("<option>").val(entry.id).text(entry.name)); });
+      copy.val(copy.find('option[value="' + copySelected + '"]').length ? copySelected : "default");
+      replaceCategoryOptions($("#node-config-category-delete-target"), model.reassignmentTargets, deleteSelected);
+      renderCategoryManager(node);
+      renderClassEditor(node);
+      renderDeviceEditor(node);
+    }
+    function renderCategoryManager(node) {
+      var id = $("#node-config-device-class-select").val() || node._shellyCategories[0] && node._shellyCategories[0].id;
+      var index = node._shellyCategories.findIndex(function (entry) { return entry.id === id; });
+      var category = node._shellyCategories[index];
+      if (!category) return;
+      $("#node-config-category-name").val(category.name);
+      $("#node-config-category-dashboard-critical").prop("checked", category.dashboardCritical === true);
+      var count = Object.keys(node._shellyDeviceSettings || {}).filter(function (deviceId) {
+        return (node._shellyDeviceSettings[deviceId].deviceClass || "standard") === id;
+      }).length;
+      $("#node-config-category-summary").text(text(node, "shelly-admin-config.category.summary", { count: node._shellyCategories.length, max: maxCategories, devices: count }, node._shellyCategories.length + " of " + maxCategories + " categories · " + count + " assigned devices"));
+      $("#node-config-category-add").prop("disabled", node._shellyCategories.length >= maxCategories);
+      $("#node-config-category-up").prop("disabled", index <= 0);
+      $("#node-config-category-down").prop("disabled", index < 0 || index >= node._shellyCategories.length - 1);
+      $("#node-config-category-delete").prop("disabled", node._shellyCategories.length <= 1);
+      var model = categoryControlModel(node, id);
+      replaceCategoryOptions($("#node-config-category-delete-target"), model.reassignmentTargets, $("#node-config-category-delete-target").val());
+      // A transfer choice is relevant only after Delete was pressed on an
+      // occupied category. Never show an unrelated reassignment selector.
+      var prompting = node._shellyCategoryTransferId === id && count > 0;
+      $("#node-config-category-transfer-row").toggle(prompting);
+      $("#node-config-category-delete").text(prompting
+        ? text(node, "shelly-admin-config.category.confirmTransfer", {}, "Confirm transfer and delete")
+        : text(node, "shelly-admin-config.category.delete", {}, "Delete category"));
+    }
+    function addCategory(node) {
+      if (node._shellyCategories.length >= maxCategories) return;
+      var name = String($("#node-config-category-new-name").val() || "").replace(/\s+/g, " ").trim().slice(0, 80);
+      if (!name) name = text(node, "shelly-admin-config.category.newFallback", { number: node._shellyCategories.length + 1 }, "Category " + (node._shellyCategories.length + 1));
+      var source = $("#node-config-category-copy-source").val();
+      var id = newCategoryId(node);
+      var copied = source && source !== "default" ? $.extend({}, classPresets[source] || {}, node._shellyClassSettings[source] || {}) : {};
+      var sourceCategory = source && source !== "default" && node._shellyCategories.find(function (entry) { return entry.id === source; });
+      node._shellyCategories.push({ id: id, name: name, dashboardCritical: Boolean(sourceCategory && sourceCategory.dashboardCritical), order: node._shellyCategories.length });
+      node._shellyClassSettings[id] = copied;
+      $("#node-config-category-new-name").val("");
+      node._shellyCategoryTransferId = null;
+      refreshCategoryControls(node, id);
+    }
+    function moveCategory(node, delta) {
+      var id = $("#node-config-device-class-select").val();
+      var index = node._shellyCategories.findIndex(function (entry) { return entry.id === id; });
+      var target = index + delta;
+      if (index < 0 || target < 0 || target >= node._shellyCategories.length) return;
+      var moved = node._shellyCategories.splice(index, 1)[0]; node._shellyCategories.splice(target, 0, moved);
+      node._shellyCategories.forEach(function (entry, order) { entry.order = order; });
+      node._shellyCategoryTransferId = null;
+      refreshCategoryControls(node, id);
+    }
+    function deleteCategory(node) {
+      if (node._shellyCategories.length <= 1) return;
+      var id = $("#node-config-device-class-select").val();
+      var members = Object.keys(node._shellyDeviceSettings || {}).filter(function (deviceId) { return (node._shellyDeviceSettings[deviceId].deviceClass || "standard") === id; });
+      var target = $("#node-config-category-delete-target").val();
+      if (members.length && node._shellyCategoryTransferId !== id) {
+        node._shellyCategoryTransferId = id;
+        renderCategoryManager(node);
+        return;
+      }
+      if (members.length && (!target || target === id)) {
+        if (RED.notify) RED.notify(text(node, "shelly-admin-config.category.reassignRequired", {}, "Choose another category for the assigned devices first."), "error");
+        return;
+      }
+      var message = members.length
+        ? text(node, "shelly-admin-config.category.confirmDeleteAssigned", { name: categoryName(node, id), count: members.length, target: categoryName(node, target) }, "Delete this category and move its devices to the selected category?")
+        : text(node, "shelly-admin-config.category.confirmDeleteEmpty", { name: categoryName(node, id) }, "Delete this empty category?");
+      if (typeof window !== "undefined" && typeof window.confirm === "function" && !window.confirm(message)) return;
+      members.forEach(function (deviceId) { node._shellyDeviceSettings[deviceId].deviceClass = target; });
+      delete node._shellyClassSettings[id];
+      node._shellyCategories = node._shellyCategories.filter(function (entry) { return entry.id !== id; });
+      node._shellyCategories.forEach(function (entry, order) { entry.order = order; });
+      node._shellyCategoryTransferId = null;
+      refreshCategoryControls(node, target || node._shellyCategories[0].id);
+      renderDeviceList(node, { devices: Object.keys(node._shellyRuntimeDevices || {}).map(function (deviceId) { return node._shellyRuntimeDevices[deviceId]; }) });
     }
     function renderClassMembers(node, classId) {
       var host = $("#node-config-device-class-members").empty();
@@ -389,7 +551,7 @@
         effective.enabled ? text(node, "shelly-admin-config.classWindow.enabled", {}, "Reboot enabled") : text(node, "shelly-admin-config.classWindow.disabled", {}, "Reboot disabled"),
         effective.interval + " " + (german() ? "Tage" : "days"), effective.mode, effective.mode === "maintenance-window" ? effective.time : null
       ].filter(Boolean).join(" · ")).appendTo(host);
-      var devices = Object.keys(node._shellyRuntimeDevices || {}).map(function (id) { return node._shellyRuntimeDevices[id]; }).filter(function (device) {
+      var devices = Object.keys(node._shellyRuntimeDevices || {}).map(function (id) { return configuredIdentity(node, node._shellyRuntimeDevices[id]); }).filter(function (device) {
         var entry = node._shellyDeviceSettings[device.id] || {};
         return (entry.deviceClass || device.deviceClass || "standard") === classId;
       });
@@ -403,11 +565,15 @@
     function renderDeviceRuntime(node, id) {
       var host = $("#node-config-device-runtime").empty();
       var device = node._shellyRuntimeDevices && node._shellyRuntimeDevices[id];
-      if (!device) { $("<div>").addClass("form-tips").text(missing(node)).appendTo(host); return; }
+      if (!device) { $("#node-config-device-original-name").text(missing(node)); $("<div>").addClass("form-tips").text(missing(node)).appendTo(host); return; }
       var identity = deviceIdentity(device);
+      $("#node-config-device-original-name").text(identity.name || missing(node));
       $("#node-config-device-heading").toggleClass("fallback", identity.fallback).attr("title", identity.displayName).text(identity.displayName);
       var fields = $("<dl>").addClass("shelly-device-runtime-fields").appendTo(host);
-      addRuntimeValue(fields, text(node, "shelly-admin-config.deviceRuntime.name", {}, "Name"), identity.name || text(node, "shelly-admin-config.deviceRuntime.nameUnset", {}, "No name is set on the device (fallback shown above)."));
+      addRuntimeValue(fields, text(node, "shelly-admin-config.deviceRuntime.localDisplayName", {}, "Local display name"), identity.localDisplayName || text(node, "shelly-admin-config.deviceRuntime.localDisplayNameUnset", {}, "Not set (the Shelly name or another fallback is used)."));
+      addRuntimeValue(fields, text(node, "shelly-admin-config.deviceRuntime.room", {}, "Room"), device.room || text(node, "shelly-admin-config.deviceRuntime.roomUnset", {}, "Not assigned"));
+      addRuntimeValue(fields, text(node, "shelly-admin-config.deviceRuntime.floor", {}, "Floor"), device.floor || text(node, "shelly-admin-config.deviceRuntime.floorUnset", {}, "Not assigned"));
+      addRuntimeValue(fields, text(node, "shelly-admin-config.deviceRuntime.name", {}, "Name on Shelly"), identity.name || text(node, "shelly-admin-config.deviceRuntime.nameUnset", {}, "No name is set on the device (fallback shown above)."));
       addRuntimeValue(fields, text(node, "shelly-admin-config.deviceRuntime.model", {}, "Model"), device.model || missing(node));
       addRuntimeValue(fields, text(node, "shelly-admin-config.deviceRuntime.ip", {}, "IP address"), device.ip || missing(node));
       addRuntimeValue(fields, text(node, "shelly-admin-config.deviceRuntime.lastScan", {}, "Last inventory scan"), device.lastScan ? [device.lastScan.mode, device.lastScan.status, timestampText(node, device.lastScan.at)].filter(Boolean).join(" · ") : missing(node));
@@ -420,9 +586,12 @@
     function renderDeviceEditor(node) {
       var id = $("#node-config-device-selector").val();
       var host = $("#node-config-device-overrides").empty();
-      if (!id) { $("#node-config-device-effective,#node-config-device-runtime,#node-config-device-heading").empty(); return; }
-      var entry = node._shellyDeviceSettings[id] || { deviceClass: "standard", overrides: {} };
+      if (!id) { $("#node-config-device-effective,#node-config-device-runtime,#node-config-device-heading,#node-config-device-original-name").empty(); return; }
+       var entry = node._shellyDeviceSettings[id] || { deviceClass: node._shellyCategories[0] && node._shellyCategories[0].id || "standard", overrides: {}, displayName: "", room: "", floor: "" };
       node._shellyDeviceSettings[id] = entry;
+      $("#node-config-device-display-name").val(entry.displayName || "");
+      $("#node-config-device-room").val(entry.room || "");
+      $("#node-config-device-floor").val(entry.floor || "");
       $("#node-config-device-class").val(entry.deviceClass || "standard");
       var inherited = $.extend({}, classPresets[entry.deviceClass] || {}, node._shellyClassSettings[entry.deviceClass] || {});
       renderSettingsEditor(node, host, entry.overrides, function () { renderEffective(node, id); }, inherited);
@@ -437,9 +606,16 @@
       node._shellyRuntimeDevices = {};
       var allDevices = response.devices || [];
       allDevices.forEach(function (device) {
-        node._shellyRuntimeDevices[device.id] = device;
-        if (!node._shellyDeviceSettings[device.id]) node._shellyDeviceSettings[device.id] = { deviceClass: device.deviceClass || "standard", overrides: device.overrides || {} };
+         node._shellyRuntimeDevices[device.id] = device;
+          if (!node._shellyDeviceSettings[device.id]) node._shellyDeviceSettings[device.id] = { deviceClass: device.deviceClass || node._shellyCategories[0] && node._shellyCategories[0].id || "standard", overrides: device.overrides || {}, displayName: device.displayName || "", room: device.room || "", floor: device.floor || "" };
       });
+      var rooms = Array.from(new Set(Object.keys(node._shellyDeviceSettings || {}).map(function (id) { return normalizeDeviceMetadata(node._shellyDeviceSettings[id].room); }).filter(Boolean))).sort(compareText);
+      var roomSuggestions = $("#node-config-room-suggestions").empty();
+      rooms.forEach(function (room) { roomSuggestions.append($("<option>").attr("value", room)); });
+      // Free-form datalist: defaults plus existing custom values, not a floor taxonomy.
+      var floors = Array.from(new Set(["KG", "EG", "OG", "DG", "Sonstige"].concat(Object.keys(node._shellyDeviceSettings || {}).map(function (id) { return normalizeDeviceMetadata(node._shellyDeviceSettings[id].floor); }).filter(Boolean))));
+      var floorSuggestions = $("#node-config-floor-suggestions").empty();
+      floors.forEach(function (floor) { floorSuggestions.append($("<option>").attr("value", floor)); });
       var types = Array.from(new Set(allDevices.map(deviceTypeKey))).sort(compareText);
       var selectedTypes = renderTypeFilter({
         rootId: "node-config-device-type-filter", types: types, storageKey: "shelly-admin:types:config-devices",
@@ -447,7 +623,7 @@
         allLabel: text(node, "shelly-admin-config.deviceSettings.typesAll", {}, "Types: all"), countLabel: text(node, "shelly-admin-config.deviceSettings.typesCount", {}, "Types: {selected} of {total}"),
         onChange: function () { renderDeviceList(node, { devices: allDevices }); }
       });
-      var devices = sortDevices(filterDeviceTypes(allDevices, selectedTypes), sortBy);
+      var devices = sortDevices(filterDeviceTypes(allDevices.map(function (device) { return configuredIdentity(node, device); }), selectedTypes), sortBy);
       var selected = selectedBefore && devices.some(function (device) { return String(device.id) === String(selectedBefore); }) ? selectedBefore : devices[0] && devices[0].id;
       node._shellySelectedDeviceId = selected || null;
       select.val(selected || "");
@@ -455,12 +631,16 @@
       renderDeviceEditor(node);
       renderClassEditor(node);
     }
+    function setDeviceSettingsStatus(message) {
+      var value = String(message || "").trim();
+      $("#node-config-device-settings-status").text(value).toggle(Boolean(value));
+    }
     function loadDeviceSettings(node, preserve) {
       var selected = preserve ? $("#node-config-device-selector").val() : null;
-      $("#node-config-device-settings-status").text(text(node, "shelly-admin-config.deviceSettings.loading", {}, "Loading devices…"));
+      setDeviceSettingsStatus(text(node, "shelly-admin-config.deviceSettings.loading", {}, "Loading devices…"));
       $.ajax({ url: "shelly-admin/config/" + encodeURIComponent(node.id) + "/device-settings", type: "GET", dataType: "json", cache: false })
-        .done(function (response) { if (selected) node._shellySelectedDeviceId = selected; $("#node-config-device-settings-status").text(""); renderDeviceList(node, response || {}); })
-        .fail(function () { $("#node-config-device-settings-status").text(text(node, "shelly-admin-config.deviceSettings.loadError", {}, "Deploy this configuration node before loading its inventory.")); });
+        .done(function (response) { if (selected) node._shellySelectedDeviceId = selected; setDeviceSettingsStatus(""); renderDeviceList(node, response || {}); })
+        .fail(function () { setDeviceSettingsStatus(text(node, "shelly-admin-config.deviceSettings.loadError", {}, "Deploy this configuration node before loading its inventory.")); });
     }
     function activateConfigTab(node, name) {
       $(".shelly-config-tab-button").each(function () { $(this).toggleClass("active", $(this).attr("data-tab") === name); });
@@ -496,6 +676,7 @@
         detailLevel: { value: "normal" },
         deviceClassSettings: { value: "{}" },
         deviceSettings: { value: "{}" },
+        deviceCategories: { value: JSON.stringify({ schema: "shelly-admin.device-categories/1", categories: defaultCategories }) },
         scheduledRebootEnabled: { value: false },
         scheduledRebootIntervalDays: { value: 7, validate: optionalNumber() },
         scheduledRebootMode: { value: "maintenance-window" },
@@ -569,6 +750,7 @@
       label: function () { return this.name || text(this, "shelly-admin-config.label.default", {}, "Shelly administration"); },
       oneditprepare: function () {
         var node = this;
+        node._shellyCategories = parseCategories(node.deviceCategories);
         node._shellyClassSettings = parseMap(node.deviceClassSettings);
         node._shellyDeviceSettings = parseMap(node.deviceSettings);
         node._shellyRuntimeDevices = {};
@@ -641,8 +823,41 @@
           node._shellyDeviceSettings[id] = node._shellyDeviceSettings[id] || { overrides: {} };
           node._shellyDeviceSettings[id].deviceClass = $(this).val(); renderDeviceEditor(node); renderClassEditor(node);
         });
-        $("#node-config-device-class-select").off("change.shellyAdmin").on("change.shellyAdmin", function () { renderClassEditor(node); });
-        renderClassEditor(node);
+        $("#node-config-device-display-name,#node-config-device-room,#node-config-device-floor").off("input.shellyAdminMetadata change.shellyAdminMetadata").on("input.shellyAdminMetadata change.shellyAdminMetadata", function (event) {
+          var id = $("#node-config-device-selector").val(); if (!id) return;
+          var entry = node._shellyDeviceSettings[id] = node._shellyDeviceSettings[id] || { overrides: {} };
+          entry.displayName = normalizeDeviceMetadata($("#node-config-device-display-name").val());
+          entry.room = normalizeDeviceMetadata($("#node-config-device-room").val());
+          entry.floor = normalizeDeviceMetadata($("#node-config-device-floor").val());
+          var runtimeDevice = node._shellyRuntimeDevices && node._shellyRuntimeDevices[id];
+          if (runtimeDevice) { runtimeDevice.displayName = entry.displayName; runtimeDevice.room = entry.room; runtimeDevice.floor = entry.floor; }
+          renderDeviceRuntime(node, id);
+          if (event.type === "change") renderDeviceList(node, { devices: Object.keys(node._shellyRuntimeDevices || {}).map(function (deviceId) { return node._shellyRuntimeDevices[deviceId]; }) });
+        });
+        $("#node-config-device-class-select").off("change.shellyAdmin").on("change.shellyAdmin", function () { node._shellyCategoryTransferId = null; refreshCategoryControls(node, $(this).val()); });
+        $("#node-config-category-name").off("input.shellyAdmin change.shellyAdmin").on("input.shellyAdmin change.shellyAdmin", function (event) {
+          var id = $("#node-config-device-class-select").val();
+          var entry = node._shellyCategories.find(function (item) { return item.id === id; });
+          var name = String($(this).val() || "").replace(/\s+/g, " ").trim().slice(0, 80);
+          if (!entry || !name) return;
+          entry.name = name;
+          // Update every visible selector immediately, without replacing the
+          // focused name input on every keystroke (which would reset the caret).
+          $("#node-config-device-class-select option:selected,#node-config-device-class option[value='" + id + "'],#node-config-category-copy-source option[value='" + id + "'],#node-config-category-delete-target option[value='" + id + "']").text(name);
+          $("#node-config-category-settings-heading").text(text(node, "shelly-admin-config.category.settingsFor", { name: name }, "Category policies: " + name));
+          if (event.type === "change") refreshCategoryControls(node, id);
+        });
+        $("#node-config-category-dashboard-critical").off("change.shellyAdmin").on("change.shellyAdmin", function () {
+          var id = $("#node-config-device-class-select").val();
+          var entry = node._shellyCategories.find(function (item) { return item.id === id; });
+          if (entry) entry.dashboardCritical = $(this).prop("checked") === true;
+        });
+        $("#node-config-category-add").off("click.shellyAdmin").on("click.shellyAdmin", function () { addCategory(node); });
+        $("#node-config-category-up").off("click.shellyAdmin").on("click.shellyAdmin", function () { moveCategory(node, -1); });
+        $("#node-config-category-down").off("click.shellyAdmin").on("click.shellyAdmin", function () { moveCategory(node, 1); });
+        $("#node-config-category-delete").off("click.shellyAdmin").on("click.shellyAdmin", function () { deleteCategory(node); });
+        node._shellyCategoryTransferId = null;
+        refreshCategoryControls(node, node._shellyCategories[0] && node._shellyCategories[0].id);
         activateConfigTab(node, "general");
       },
       oneditsave: function () {
@@ -652,12 +867,20 @@
         persistNewConfigValues(this);
         persistNumericValues(this);
         this.deviceClassSettings = JSON.stringify(this._shellyClassSettings || {});
+        Object.keys(this._shellyDeviceSettings || {}).forEach(function (deviceId) {
+          var entry = this._shellyDeviceSettings[deviceId] || {};
+          entry.displayName = normalizeDeviceMetadata(entry.displayName);
+          entry.room = normalizeDeviceMetadata(entry.room);
+          entry.floor = normalizeDeviceMetadata(entry.floor);
+        }, this);
         this.deviceSettings = JSON.stringify(this._shellyDeviceSettings || {});
+        this.deviceCategories = JSON.stringify({ schema: "shelly-admin.device-categories/1", categories: (this._shellyCategories || defaultCategories).map(function (entry, order) { return { id: entry.id, name: entry.name, dashboardCritical: entry.dashboardCritical === true, order: order }; }) });
         $("#node-config-input-deviceClassSettings").val(this.deviceClassSettings);
         $("#node-config-input-deviceSettings").val(this.deviceSettings);
+        $("#node-config-input-deviceCategories").val(this.deviceCategories);
       }
     });
-    if (typeof window !== "undefined") window.shellyAdminConfigEditor = { deviceIdentity: deviceIdentity, sortDevices: sortDevices, sortStorage: sortStorage, filterDeviceTypes: filterDeviceTypes, loadTypeFilter: loadTypeFilter, saveTypeFilter: saveTypeFilter, renderDeviceDropdown: renderDeviceDropdown, renderTypeFilter: renderTypeFilter, renderClassMembers: renderClassMembers, applyNewConfigDefaults: applyNewConfigDefaults, persistNewConfigValues: persistNewConfigValues, applyNumericDefaults: applyNumericDefaults, persistNumericValues: persistNumericValues, tlsConfigFields: tlsConfigFields.slice() };
+    if (typeof window !== "undefined") window.shellyAdminConfigEditor = { deviceIdentity: deviceIdentity, normalizeDeviceMetadata: normalizeDeviceMetadata, sortDevices: sortDevices, sortStorage: sortStorage, setDeviceSettingsStatus: setDeviceSettingsStatus, filterDeviceTypes: filterDeviceTypes, loadTypeFilter: loadTypeFilter, saveTypeFilter: saveTypeFilter, renderDeviceDropdown: renderDeviceDropdown, renderTypeFilter: renderTypeFilter, renderClassMembers: renderClassMembers, parseCategories: parseCategories, categoryControlModel: categoryControlModel, applyNewConfigDefaults: applyNewConfigDefaults, persistNewConfigValues: persistNewConfigValues, applyNumericDefaults: applyNumericDefaults, persistNumericValues: persistNumericValues, tlsConfigFields: tlsConfigFields.slice() };
   }());
 </script>
 
@@ -666,7 +889,8 @@
     .shelly-config-tabs{display:flex;gap:6px;margin-bottom:12px;border-bottom:1px solid #ccc}.shelly-config-tab-button{border:0;background:transparent;padding:8px 12px}.shelly-config-tab-button.active{border-bottom:3px solid #4b8bcb;font-weight:600}.shelly-device-setting-row,.shelly-device-effective-row{display:grid;grid-template-columns:minmax(180px,1.5fr) auto auto minmax(120px,1fr);gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #eee}.shelly-device-effective-row{grid-template-columns:minmax(180px,1.5fr) minmax(120px,1fr) 90px}.shelly-device-setting-value{width:100%}.shelly-device-settings-scroll{max-height:340px;overflow-y:auto;overflow-x:hidden;border:1px solid #ddd;padding:6px;margin-bottom:12px}.shelly-device-effective-row em{color:#666}.shelly-device-runtime-fields{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,2fr);gap:5px 12px;border:1px solid #ddd;padding:8px;margin-bottom:12px}.shelly-device-runtime-fields dt{font-weight:600}.shelly-device-runtime-fields dd{margin:0}.shelly-device-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.shelly-sort-refresh{display:flex;gap:8px;align-items:center;margin-left:auto;white-space:nowrap}.shelly-device-toolbar .shelly-compact-select{width:auto;min-width:75px;max-width:110px}.shelly-device-dropdown,.shelly-type-filter{position:relative;min-width:0}.shelly-device-dropdown{margin-bottom:10px}.shelly-device-dropdown-trigger{width:100%;display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shelly-device-dropdown-menu,.shelly-type-filter-menu{position:absolute;z-index:1001;top:100%;left:0;right:0;max-height:260px;overflow-y:auto;overflow-x:hidden;border:1px solid #bbb;background:var(--red-ui-secondary-background,#fff);box-shadow:0 4px 10px rgba(0,0,0,.18);padding:4px}.shelly-device-dropdown-option{display:block;width:100%;border:0;background:transparent;color:inherit;text-align:left;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shelly-device-dropdown-option:hover,.shelly-device-dropdown-option:focus,.shelly-device-dropdown-option.active{background:var(--red-ui-list-item-background-hover,#e8e8e8);outline:none}.shelly-device-part.fallback,#node-config-device-heading.fallback,.shelly-class-member strong.fallback{font-style:italic;color:#6b7280}.shelly-type-filter-trigger{white-space:nowrap}.shelly-type-filter-menu{right:0;left:auto;min-width:220px}.shelly-type-filter-actions{display:flex;gap:4px;padding:3px}.shelly-type-filter-option{display:flex;gap:7px;align-items:center;padding:5px;min-width:0}.shelly-type-filter-option span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shelly-type-filter-option input{width:auto;margin:0}.shelly-class-window-summary{font-weight:600;margin:7px 0}.shelly-class-member{display:flex;flex-direction:column;padding:5px 0;border-bottom:1px solid #eee;min-width:0}.shelly-class-member strong,.shelly-class-member span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
     .shelly-type-filter{flex:0 1 280px;width:280px;max-width:100%;min-width:0}.shelly-type-filter-trigger{width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis}.shelly-type-filter-menu{left:0;right:auto;width:100%;min-width:100%;max-width:100%;box-sizing:border-box}.shelly-type-filter-option{white-space:normal;box-sizing:border-box;align-items:flex-start}.shelly-type-filter-option span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;min-width:0}
-    .shelly-config-inline-help{margin:-4px 0 12px 105px;max-width:calc(70% - 5px);line-height:1.35}.shelly-config-inline-help code{white-space:normal;overflow-wrap:anywhere}@media(max-width:600px){.shelly-config-inline-help{margin-left:0;max-width:none}}
+    .shelly-config-inline-help{margin:-4px 0 12px 105px;max-width:calc(70% - 5px);line-height:1.35}.shelly-config-inline-help code{white-space:normal;overflow-wrap:anywhere}.shelly-category-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.shelly-category-summary{margin:6px 0 10px;color:#555}.shelly-category-current{border:1px solid var(--red-ui-form-input-border-color,#ccd7e1);border-left:4px solid #4b8bcb;border-radius:5px;padding:12px;margin:10px 0 14px;background:var(--red-ui-secondary-background,#fff)}.shelly-category-current .form-row{margin-bottom:10px}.shelly-category-primary{width:min(100%,520px);font-weight:600;min-height:34px}.shelly-category-critical-help{display:block;color:var(--red-ui-tertiary-text-color,#666);font-size:12px;margin:3px 0 0 105px}.shelly-category-management{border-top:1px solid #ccd7e1;margin-top:14px;padding-top:10px}.shelly-category-management .form-row{margin-bottom:9px}.shelly-category-hint{color:var(--red-ui-tertiary-text-color,#666);font-size:12px;margin:5px 0 12px}.shelly-category-critical-check{vertical-align:middle;width:auto!important}@media(max-width:600px){.shelly-config-inline-help{margin-left:0;max-width:none}.shelly-category-critical-help{margin-left:0}}
+    .shelly-device-section{border-top:1px solid var(--red-ui-form-input-border-color,#ccd7e1);padding-top:8px;margin-top:13px}.shelly-device-section h4{font-size:1.08em;margin:6px 0 12px}.shelly-device-section .form-row{margin-bottom:10px}.shelly-device-toolbar #node-config-device-sort{max-width:145px}#node-config-device-settings-status:empty{display:none}
   </style>
   <div class="shelly-config-tabs" role="tablist">
     <button type="button" class="red-ui-button shelly-config-tab-button active" data-tab="general" data-i18n="shelly-admin-config.tab.general"></button>
@@ -809,39 +1033,77 @@
   </div>
   <div class="shelly-config-tab-panel" data-panel="devices" style="display:none">
     <div class="form-tips" data-i18n="shelly-admin-config.deviceSettings.help"></div>
-    <h3 data-i18n="shelly-admin-config.deviceSettings.classDefaults"></h3>
-    <div class="form-row"><label for="node-config-device-class-select" data-i18n="shelly-admin-config.deviceSettings.class"></label><select id="node-config-device-class-select"><option value="standard" data-i18n="shelly-admin-config.deviceClass.standard"></option><option value="critical" data-i18n="shelly-admin-config.deviceClass.critical"></option><option value="test" data-i18n="shelly-admin-config.deviceClass.test"></option><option value="poor-connection" data-i18n="shelly-admin-config.deviceClass.poor-connection"></option></select></div>
+    <h3 data-i18n="shelly-admin-config.category.heading"></h3>
+    <div class="shelly-category-current">
+      <div class="form-row"><label for="node-config-device-class-select" data-i18n="shelly-admin-config.category.edit"></label><select id="node-config-device-class-select" class="shelly-category-primary"></select></div>
+      <div class="form-row"><label for="node-config-category-name" data-i18n="shelly-admin-config.category.name"></label><input type="text" id="node-config-category-name" maxlength="80"></div>
+      <div class="form-row"><label for="node-config-category-dashboard-critical" data-i18n="shelly-admin-config.category.dashboardCritical"></label><input type="checkbox" id="node-config-category-dashboard-critical" class="shelly-category-critical-check"></div>
+      <div class="shelly-category-critical-help" data-i18n="shelly-admin-config.category.dashboardCriticalHelp"></div>
+      <div id="node-config-category-summary" class="shelly-category-summary"></div>
+    </div>
+    <h3 id="node-config-category-settings-heading" aria-live="polite"></h3>
+    <p class="shelly-category-hint" data-i18n="shelly-admin-config.category.settingsHelp"></p>
     <div id="node-config-device-class-fields" class="shelly-device-settings-scroll"></div>
     <h3 data-i18n="shelly-admin-config.classWindow.membersHeading"></h3>
     <div id="node-config-device-class-members" class="shelly-device-settings-scroll"></div>
+    <section class="shelly-category-management">
+    <h3 data-i18n="shelly-admin-config.category.manage"></h3>
+    <div class="form-row"><label for="node-config-category-new-name" data-i18n="shelly-admin-config.category.newName"></label><input type="text" id="node-config-category-new-name" maxlength="80" data-i18n="[placeholder]shelly-admin-config.category.newPlaceholder"></div>
+    <div class="form-row"><label for="node-config-category-copy-source" data-i18n="shelly-admin-config.category.copyFrom"></label><select id="node-config-category-copy-source"></select><button type="button" id="node-config-category-add" class="red-ui-button"><i class="fa fa-plus"></i> <span data-i18n="shelly-admin-config.category.add"></span></button></div>
+    <div class="form-row"><div class="shelly-category-actions"><button type="button" id="node-config-category-up" class="red-ui-button" data-i18n="shelly-admin-config.category.up"></button><button type="button" id="node-config-category-down" class="red-ui-button" data-i18n="shelly-admin-config.category.down"></button><button type="button" id="node-config-category-delete" class="red-ui-button"><i class="fa fa-trash"></i> <span data-i18n="shelly-admin-config.category.delete"></span></button></div></div>
+    <div class="form-row" id="node-config-category-transfer-row" style="display:none"><label for="node-config-category-delete-target" data-i18n="shelly-admin-config.category.reassignTo"></label><select id="node-config-category-delete-target" title="Reassignment target"></select><p class="shelly-category-hint" data-i18n="shelly-admin-config.category.transferHelp"></p></div>
+    <p class="shelly-category-hint" data-i18n="shelly-admin-config.category.shortHelp"></p>
+    </section>
     <h3 data-i18n="shelly-admin-config.deviceSettings.deviceOverrides"></h3>
-    <div class="form-row shelly-device-toolbar"><div id="node-config-device-type-filter" class="shelly-type-filter"></div><div class="shelly-sort-refresh"><label for="node-config-device-sort"><span data-i18n="shelly-admin-config.deviceSettings.sortBy"></span></label><select id="node-config-device-sort" class="shelly-compact-select"><option value="type" data-i18n="shelly-admin-config.deviceSettings.sortType"></option><option value="name" data-i18n="shelly-admin-config.deviceSettings.sortName"></option><option value="ip" data-i18n="shelly-admin-config.deviceSettings.sortIp"></option></select><button type="button" id="node-config-device-settings-refresh" class="red-ui-button"><i class="fa fa-refresh"></i> <span data-i18n="shelly-admin-config.deviceSettings.refresh"></span></button></div></div>
+    <section class="shelly-device-section">
+    <h4 data-i18n="shelly-admin-config.deviceSettings.selectDevice"></h4>
+    <div class="form-row shelly-device-toolbar"><div id="node-config-device-type-filter" class="shelly-type-filter"></div><div class="shelly-sort-refresh"><label for="node-config-device-sort"><span data-i18n="shelly-admin-config.deviceSettings.sortBy"></span></label><select id="node-config-device-sort" class="shelly-compact-select"><option value="type" data-i18n="shelly-admin-config.deviceSettings.sortType"></option><option value="name" data-i18n="shelly-admin-config.deviceSettings.sortName"></option><option value="ip" data-i18n="shelly-admin-config.deviceSettings.sortIp"></option><option value="room" data-i18n="shelly-admin-config.deviceSettings.sortRoom"></option><option value="floor" data-i18n="shelly-admin-config.deviceSettings.sortFloor"></option></select><button type="button" id="node-config-device-settings-refresh" class="red-ui-button"><i class="fa fa-refresh"></i> <span data-i18n="shelly-admin-config.deviceSettings.refresh"></span></button></div></div>
     <input type="hidden" id="node-config-device-selector">
     <div id="node-config-device-dropdown" class="shelly-device-dropdown"></div>
-    <div id="node-config-device-settings-status" class="form-tips"></div>
+    <div id="node-config-device-settings-status" class="form-tips" aria-live="polite"></div>
+    </section>
+    <section class="shelly-device-section">
+    <h4 data-i18n="shelly-admin-config.deviceSettings.identityLocation"></h4>
     <h3 id="node-config-device-heading"></h3>
-    <div class="form-row"><label for="node-config-device-class" data-i18n="shelly-admin-config.deviceSettings.class"></label><select id="node-config-device-class"><option value="standard" data-i18n="shelly-admin-config.deviceClass.standard"></option><option value="critical" data-i18n="shelly-admin-config.deviceClass.critical"></option><option value="test" data-i18n="shelly-admin-config.deviceClass.test"></option><option value="poor-connection" data-i18n="shelly-admin-config.deviceClass.poor-connection"></option></select></div>
-    <h3 data-i18n="shelly-admin-config.deviceRuntime.heading"></h3>
-    <div id="node-config-device-runtime"></div>
+    <div class="form-row"><label for="node-config-device-display-name" data-i18n="shelly-admin-config.deviceSettings.displayName"></label><input type="text" id="node-config-device-display-name" maxlength="80" data-i18n="[placeholder]shelly-admin-config.deviceSettings.displayNamePlaceholder"></div>
+    <div class="form-row"><label for="node-config-device-room" data-i18n="shelly-admin-config.deviceSettings.room"></label><input type="text" id="node-config-device-room" maxlength="80" list="node-config-room-suggestions" data-i18n="[placeholder]shelly-admin-config.deviceSettings.roomPlaceholder"><datalist id="node-config-room-suggestions"></datalist></div>
+    <div class="form-row"><label for="node-config-device-floor" data-i18n="shelly-admin-config.deviceSettings.floor"></label><input type="text" id="node-config-device-floor" maxlength="80" list="node-config-floor-suggestions" data-i18n="[placeholder]shelly-admin-config.deviceSettings.floorPlaceholder"><datalist id="node-config-floor-suggestions"></datalist></div>
+    <div class="form-row"><span data-i18n="shelly-admin-config.deviceRuntime.name"></span>: <span id="node-config-device-original-name"></span></div>
+    <div class="form-tips" data-i18n="shelly-admin-config.deviceSettings.identityHelp"></div>
+    </section>
+    <section class="shelly-device-section">
+    <h4 data-i18n="shelly-admin-config.deviceSettings.categoryAssignment"></h4>
+    <div class="form-row"><label for="node-config-device-class" data-i18n="shelly-admin-config.deviceSettings.class"></label><select id="node-config-device-class"></select></div>
+    </section>
+    <section class="shelly-device-section">
+    <h4 data-i18n="shelly-admin-config.deviceSettings.devicePolicies"></h4>
     <div id="node-config-device-overrides" class="shelly-device-settings-scroll"></div>
     <h3 data-i18n="shelly-admin-config.deviceSettings.effective"></h3>
     <div id="node-config-device-effective" class="shelly-device-settings-scroll"></div>
+    </section>
+    <section class="shelly-device-section">
+    <h4 data-i18n="shelly-admin-config.deviceSettings.deviceStatus"></h4>
+    <div id="node-config-device-runtime"></div>
+    </section>
     <textarea id="node-config-input-deviceClassSettings" style="display:none"></textarea>
     <textarea id="node-config-input-deviceSettings" style="display:none"></textarea>
+    <textarea id="node-config-input-deviceCategories" style="display:none"></textarea>
   </div>
 </script>
 
 <script type="text/html" data-help-name="shelly-admin-config">
   <p>Shared configuration and runtime for discovery, inventory, schema-2 persistence, bounded history, device baselines, peer comparison and guarded actions.</p>
-    <p><strong>Device dropdown and classes (0.5.1):</strong> Device Settings uses one accessible dropdown followed by details; no separate button list. The bold active sort key comes first (`Name · Type · IP`, `Type · Name · IP`, or `IP · Name · Type`) and sort/type filter persist. The width-bounded type popover wraps long choices inside the dialog. Class reboot enablement, interval, mode and time remain editable; the selected class shows assigned devices and each next planned reboot.</p>
+    <p><strong>Categories (1.0.7):</strong> the four compatible IDs are migrated automatically and centrally managed here. Rename, add, reorder, or delete up to ten categories. New categories copy settings only from general defaults or an existing category. Select a reassignment target before deleting an occupied category. Names are single stored values, not language-specific; IDs and device assignments remain stable.</p>
+    <p><strong>Local display names, rooms and floors (1.0.7):</strong> each inventoried device can have an optional human-readable display name, room and floor (KG, EG, OG, DG, Sonstige, or any custom value). These values are stored only in the Node-RED config node, never written to the Shelly, and are exposed in inventory, monitoring, maintenance and dashboard data. Clearing either field restores the normal Shelly-name/hostname/ID fallback or removes the room assignment.</p>
+    <p><strong>Device dropdown:</strong> Categories &amp; Devices uses one accessible dropdown followed by details; no separate button list. The bold active sort key comes first (`Name · Type · IP`, `Type · Name · IP`, or `IP · Name · Type`) and sort/type filter persist. Where a room is assigned, its label (`Room:` / `Raum:`) is shown immediately after the device name in both the dropdown and the selected value; the selection still uses the stable device ID. The width-bounded type popover wraps long choices inside the dialog. Category reboot enablement, interval, mode and time remain editable; the selected category shows assigned devices and each next planned reboot.</p>
 <p><strong>⚠️ Use at your own risk – no warranty.</strong> This unofficial community project is not affiliated with Shelly or Allterco. It is provided “as is”. It is not a certified fire-protection system.</p>
   <p>Targets accept CIDR networks, full or short IP ranges, individual addresses, and multiple comma/newline-separated entries. Automatic interface networks are limited by the configured minimum prefix and global address cap.</p>
   <p>The storage dropdown lists the Context stores currently exposed by Node-RED. Select a <code>localfilesystem</code> store (commonly named <code>file</code>) for durable state. If none is available, the editor and runtime warn clearly and the node uses the default store through the supported Context API. No private Node-RED files are accessed directly.</p>
   <p>The firmware policy defaults to <em>Stable only</em>; <em>Allow beta</em> is explicit. <em>Firmware Check Timeout (ms)</em> defaults to 2500 ms and is limited to 250–60000 ms. Missing or empty legacy numeric fields are visibly defaulted and saved as concrete numbers.</p>
   <p><strong>Transport safety:</strong> automatic protocol mode may fall back from HTTPS to HTTP only when the HTTPS listener is unreachable. TLS/certificate, authentication, abort and application errors fail closed. During the first certificate bootstrap a device without verified HTTPS may receive its device private key over HTTP; use an isolated trusted network and inspect <code>keyTransport</code> in the deployment result.</p>
-  <p><strong>Device Settings:</strong> settings resolve as device override, device class, then general configuration. All classes, including Standard, are editable. Reboot interval, immediate/maintenance-window mode and window time inherit independently; the runtime scheduler uses those effective values. The tab shows effective origins, current/pre-reboot uptime, reboot classification and the next planned reboot. Missing values are Not available, not zero.</p>
+  <p><strong>Categories &amp; Devices:</strong> settings resolve as device override, category, then general configuration. All categories are editable. Reboot interval, immediate/maintenance-window mode and window time inherit independently; the runtime scheduler uses those effective values. The tab shows effective origins, current/pre-reboot uptime, reboot classification and the next planned reboot. Missing values are Not available, not zero.</p>
   <p><strong>Beta notices:</strong> <em>Show beta firmware notices</em> is off by default. When enabled, one beta-only notice is opened per device and beta version. Availability remains machine-readable while notices are off; Stable update behavior is unchanged.</p>
-  <p>The inventory is loaded through a <code>shelly-admin.read</code>-protected, no-store Admin endpoint only when the Device Settings tab is opened or Refresh is clicked. Deploy the configuration node to persist class and override changes.</p>
+  <p>The inventory is loaded through a <code>shelly-admin.read</code>-protected, no-store Admin endpoint only when the Categories &amp; Devices tab is opened or Refresh is clicked. Deploy the configuration node to persist class and override changes.</p>
   <p>History stores available raw values plus compact buckets with retention, count and byte limits. Conservative is the default anomaly profile; firmware/configuration changes start warm-up. Peer comparison requires at least three closely matching devices by default.</p>
   <p>State schema 2 migrates 0.1.x inventory, history, errors and analysis sections independently. A damaged optional section is isolated instead of discarding a valid inventory.</p>
   <p>Temperature defaults are 70 °C warning, 85 °C critical, 5 °C hysteresis, three consecutive observations and a 15-minute cooldown. These thresholds are separate from the device overtemperature flag.</p>

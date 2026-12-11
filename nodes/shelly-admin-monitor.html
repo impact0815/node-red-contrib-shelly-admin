@@ -17,9 +17,10 @@
       return text(node, "shelly-admin-monitor." + key, german() ? deutsch : english);
     }
     function deviceIdentity(device) {
+      var localDisplayName = device && device.displayName !== null && device.displayName !== undefined ? String(device.displayName).trim() : "";
       var name = device && device.name !== null && device.name !== undefined ? String(device.name).trim() : "";
       var hostname = device && device.hostname !== null && device.hostname !== undefined ? String(device.hostname).trim() : "";
-      return { name: name, displayName: name || hostname || device && device.id || device && device.ip || (german() ? "Unbekanntes Gerät" : "Unknown device"), fallback: !name };
+      return { name: name, displayName: localDisplayName || name || hostname || device && device.id || device && device.ip || (german() ? "Unbekanntes Gerät" : "Unknown device"), fallback: !localDisplayName && !name };
     }
     function compareText(left, right) { return String(left || "").localeCompare(String(right || ""), undefined, { sensitivity: "base", numeric: true }); }
     function ipParts(value) { var parts = String(value || "").split("."); return parts.length === 4 && parts.every(function (part) { return /^\d{1,3}$/.test(part) && Number(part) <= 255; }) ? parts.map(Number) : null; }
@@ -48,10 +49,16 @@
       var identity = deviceIdentity(device);
       var partsByKey = {
         name: { key: "name", value: identity.displayName, fallback: identity.fallback },
+        room: { key: "room", value: (german() ? "Raum: " : "Room: ") + String(device.room || "").trim() },
+        floor: { key: "floor", value: (german() ? "Etage: " : "Floor: ") + String(device.floor || "").trim() },
         type: { key: "type", value: device.model || device.type || device.modelCode || (german() ? "Unbekannt" : "Unknown") },
         ip: { key: "ip", value: device.ip || (german() ? "Nicht verfügbar" : "Not available") }
       };
       var order = sortBy === "type" ? ["type", "name", "ip"] : sortBy === "ip" ? ["ip", "name", "type"] : ["name", "type", "ip"];
+      // Keep the active sort field first; show an assigned room right beside the name.
+      var nameIndex = order.indexOf("name");
+      if (String(device.room || "").trim()) order.splice(nameIndex + 1, 0, "room");
+      if (String(device.floor || "").trim()) order.splice(nameIndex + 1, 0, "floor");
       var parts = order.map(function (key) { return partsByKey[key]; });
       parts.forEach(function (part, index) {
         if (index) parent.appendChild(document.createTextNode(" · "));
@@ -72,13 +79,13 @@
       var menu = document.createElement("div"); menu.className = "shelly-device-dropdown-menu"; menu.setAttribute("role", "listbox"); menu.hidden = true;
       root.appendChild(trigger); root.appendChild(menu);
       var activeIndex = Math.max(0, devices.findIndex(function (item) { return String(item.id) === String(selected); })); var rows = [];
-      function renderTrigger() { trigger.innerHTML = ""; var current = devices.find(function (item) { return String(item.id) === String(hidden.value); }); if (current) { appendDeviceParts(trigger, current, options.sortBy); trigger.title = [deviceIdentity(current).displayName, current.model || current.type, current.ip].filter(Boolean).join(" · "); } else { trigger.textContent = options.emptyText; trigger.title = options.emptyText; } }
+      function renderTrigger() { trigger.innerHTML = ""; var current = devices.find(function (item) { return String(item.id) === String(hidden.value); }); if (current) { appendDeviceParts(trigger, current, options.sortBy); trigger.title = [deviceIdentity(current).displayName, current.floor && ((german() ? "Etage: " : "Floor: ") + String(current.floor).trim()), current.room && ((german() ? "Raum: " : "Room: ") + String(current.room).trim()), current.model || current.type, current.ip].filter(Boolean).join(" · "); } else { trigger.textContent = options.emptyText; trigger.title = options.emptyText; } }
       function focusActive() { rows.forEach(function (row, index) { row.classList.toggle("active", index === activeIndex); }); var row = rows[activeIndex]; if (row) { row.focus(); row.scrollIntoView({ block: "nearest" }); } }
       function close(focusTrigger) { menu.hidden = true; trigger.setAttribute("aria-expanded", "false"); if (focusTrigger) trigger.focus(); }
       function open(direction) { if (!rows.length) return; menu.hidden = false; trigger.setAttribute("aria-expanded", "true"); if (direction === "last") activeIndex = rows.length - 1; else { var index = devices.findIndex(function (item) { return String(item.id) === String(hidden.value); }); activeIndex = index >= 0 ? index : 0; } focusActive(); }
       function choose(index) { var device = devices[index]; if (!device) return; hidden.value = device.id; activeIndex = index; renderTrigger(); rows.forEach(function (row) { row.setAttribute("aria-selected", String(row.dataset.deviceId) === String(device.id) ? "true" : "false"); }); close(true); options.onSelect(device.id); }
       function keydown(event) { if (!event) return; if (event.key === "ArrowDown") { event.preventDefault(); if (menu.hidden) open("first"); else { activeIndex = Math.min(rows.length - 1, activeIndex + 1); focusActive(); } } else if (event.key === "ArrowUp") { event.preventDefault(); if (menu.hidden) open("last"); else { activeIndex = Math.max(0, activeIndex - 1); focusActive(); } } else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (menu.hidden) open("first"); else choose(activeIndex); } else if (event.key === "Escape") { event.preventDefault(); close(true); } }
-      devices.forEach(function (device, index) { var row = document.createElement("button"); row.type = "button"; row.className = "shelly-device-dropdown-option"; row.dataset.deviceId = device.id; row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(device.id) === String(selected) ? "true" : "false"); row.title = [deviceIdentity(device).displayName, device.model || device.type, device.ip].filter(Boolean).join(" · "); appendDeviceParts(row, device, options.sortBy); row.addEventListener("click", function () { choose(index); }); row.addEventListener("keydown", keydown); menu.appendChild(row); rows.push(row); });
+      devices.forEach(function (device, index) { var row = document.createElement("button"); row.type = "button"; row.className = "shelly-device-dropdown-option"; row.dataset.deviceId = device.id; row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(device.id) === String(selected) ? "true" : "false"); row.title = [deviceIdentity(device).displayName, device.floor && ((german() ? "Etage: " : "Floor: ") + String(device.floor).trim()), device.room && ((german() ? "Raum: " : "Room: ") + String(device.room).trim()), device.model || device.type, device.ip].filter(Boolean).join(" · "); appendDeviceParts(row, device, options.sortBy); row.addEventListener("click", function () { choose(index); }); row.addEventListener("keydown", keydown); menu.appendChild(row); rows.push(row); });
       trigger.addEventListener("click", function () { if (menu.hidden) open("first"); else close(false); }); trigger.addEventListener("keydown", keydown); renderTrigger();
       function outside(event) { if (!root.contains(event.target)) close(false); }
       document.addEventListener("mousedown", outside); root._shellyCleanup = function () { document.removeEventListener("mousedown", outside); };
@@ -308,13 +315,15 @@
         $("<div>").addClass("shelly-view-state shelly-view-state-empty").text(label(node, "devices.empty", "No inventoried devices are available.", "Keine inventarisierten Geräte verfügbar.")).appendTo(host);
         return;
       }
-      var identity = details.identity || {}; var displayIdentity = deviceIdentity({ name: identity.name, hostname: identity.hostname, id: identity.id, ip: details.ip });
+      var identity = details.identity || {}; var displayIdentity = deviceIdentity({ displayName: details.displayName || identity.displayName, name: identity.name, hostname: identity.hostname, id: identity.id, ip: details.ip });
       $("<h4>").addClass(displayIdentity.fallback ? "shelly-device-detail-name fallback" : "shelly-device-detail-name").attr("title", displayIdentity.displayName).text(displayIdentity.displayName).appendTo(host);
       var fields = $("<dl>").addClass("shelly-device-fields").appendTo(host);
       addDeviceField(node, fields, label(node, "devices.name", "Name", "Name"), identity.name || label(node, "devices.nameUnset", "No name is set on the device (fallback shown above).", "Am Gerät ist kein Name gesetzt (oben wird der Ersatzname angezeigt)."));
       addDeviceField(node, fields, label(node, "devices.identity", "Identity", "Identität"), identity.id);
       addDeviceField(node, fields, label(node, "devices.inventoryState", "Inventory state", "Inventarstatus"), details.persistentInventoryEntry ? label(node, "devices.inventoryStored", "Stored persistent entry", "Gespeicherter persistenter Eintrag") : null);
-      addDeviceField(node, fields, label(node, "devices.deviceClass", "Device class", "Geräteklasse"), details.deviceClass);
+      addDeviceField(node, fields, label(node, "devices.deviceClass", "Device category", "Gerätekategorie"), details.categoryName || details.deviceClass);
+      addDeviceField(node, fields, label(node, "devices.floor", "Floor", "Etage"), details.floor);
+      addDeviceField(node, fields, label(node, "devices.room", "Room", "Raum"), details.room);
       addDeviceField(node, fields, label(node, "devices.overrides", "Device overrides", "Geräte-Overrides"), Object.keys(details.overrides || {}).join(", ") || label(node, "devices.inherited", "None (inherited)", "Keine (geerbt)"));
       addDeviceField(node, fields, label(node, "devices.note", "Note / label", "Notiz / Bezeichnung"), details.note);
       addDeviceField(node, fields, label(node, "devices.model", "Model", "Modell"), details.model);

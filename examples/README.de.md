@@ -24,15 +24,22 @@ Importpfad: **Menü → Importieren → JSON-Datei auswählen → Importieren**.
 | `03-complete-operations-en.json` | der vollständige englische Betriebsflow gewünscht ist | Einige Pfade können; echte Pfade sind gesperrt |
 | `04-kompletter-betrieb-de.json` | der gleichwertige deutsche Betriebsflow gewünscht ist | Einige Pfade können; echte Pfade sind gesperrt |
 | `05-notify-routing.json` | nur Observations mit `notify === true` weitergeleitet werden sollen | Nein |
-| `06-fleet-dashboard-flowfuse.json` | das eigenständige Flotten-Dashboard mit der 1.0.6-Alert-Cache-Korrektur benötigt wird | Schalt-/Wartungsaktionen können Geräte ändern |
+| `06-fleet-dashboard-flowfuse.json` | das eigenständige Flotten-Dashboard mit der 1.0.7-Alert-Cache-Korrektur benötigt wird | Schalt-/Wartungsaktionen können Geräte ändern |
 | `07-safe-change-pipeline.json` | Backup, Restore-Vorschau, Snapshots und Drift benötigt werden | Backup kann rebooten; Restore bleibt Vorschau |
-| `08-dashboard-safe-change-tls.json` | das vollständige 1.0.6-Dashboard mit authentifizierten Kanalabfragen, detaillierter TLS-Diagnose, Safe Change, optionaler Zertifikatsvorbereitung/-deployment und korrigierten Alert-Lebenszyklen gewünscht ist | Ja, aber Schalten, Ausstellung und reale Pfade verlangen ausdrückliche Schranken |
+| `08-dashboard-safe-change-tls.json` | das vollständige 1.0.7-Dashboard mit authentifizierten Kanalabfragen, detaillierter TLS-Diagnose, Safe Change, optionaler Zertifikatsvorbereitung/-deployment und korrigierten Alert-Lebenszyklen gewünscht ist | Ja, aber Schalten, Ausstellung und reale Pfade verlangen ausdrückliche Schranken |
+| `09-category-management-1.0.7.json` | ein kommentiertes, nur lesendes Beispiel für das 1.0.7-Kategorienmodell und die reine Einstellungskopie gewünscht ist | Nein |
 
-Das 1.0.6-Dashboard ersetzt die generische HTTP-Request-Node durch **Shelly HTTP (authentifiziert)**. Bei genau einer deployten `shelly-admin-config` wird diese automatisch verwendet; bei mehreren Konfigurationen vor dem Deployen in der Request-Node die gewünschte Config auswählen.
+Das 1.0.7-Dashboard ersetzt die generische HTTP-Request-Node durch **Shelly HTTP (authentifiziert)**. Bei genau einer deployten `shelly-admin-config` wird diese automatisch verwendet; bei mehreren Konfigurationen vor dem Deployen in der Request-Node die gewünschte Config auswählen.
 
-Das 1.0.6-Dashboard erzeugt außerdem den Geräte-Weblink konservativ: HTTPS wird nur bei aktuell verifiziertem TLS-Zustand und einem zum Zertifikats-SAN passenden DNS-Namen oder einer passenden IP verwendet; alle anderen Fälle nutzen die Inventory-IP über HTTP.
+Das 1.0.7-Dashboard erzeugt außerdem den Geräte-Weblink konservativ: HTTPS wird nur bei aktuell verifiziertem TLS-Zustand und einem zum Zertifikats-SAN passenden DNS-Namen oder einer passenden IP verwendet; alle anderen Fälle nutzen die Inventory-IP über HTTP.
 
-Die 1.0.6-Beispiele korrigieren außerdem den dauerhaft gespeicherten Dashboard-Alert-Cache. Aktive Observations mit `opened`, `updated` und `present` bleiben erhalten; `cleared` und `suppressed` entfernen den aktiven Hinweis. Ein veralteter `availability`-Alert wird nur nach einem fehlerfreien, strukturell vollständigen `shelly-admin.monitor-result/2`-Snapshot entfernt, der genau dieses Gerät ausdrücklich als erreichbar bestätigt. Ein normaler Poll darf dabei `processed: 0` und `total: 0` melden; die Vollständigkeit ergibt sich dann aus der kompletten `devices`-Liste und konsistenten Summary-Zählern für `devices`, `reachable` und `unreachable`. Geräte, die in diesem Snapshot fehlen, bleiben gespeichert: Ein Reservegerät oder vorübergehend entfernter Shelly wird weder gelöscht noch stillschweigend online gesetzt.
+Die 1.0.7-Beispiele korrigieren außerdem den dauerhaft gespeicherten Dashboard-Alert-Cache. Aktive Observations mit `opened`, `updated` und `present` bleiben erhalten; `cleared` und `suppressed` entfernen den aktiven Hinweis. Ein veralteter `availability`-Alert wird nur nach einem fehlerfreien, strukturell vollständigen `shelly-admin.monitor-result/2`-Snapshot entfernt, der genau dieses Gerät ausdrücklich als erreichbar bestätigt. Ein normaler Poll darf dabei `processed: 0` und `total: 0` melden; die Vollständigkeit ergibt sich dann aus der kompletten `devices`-Liste und konsistenten Summary-Zählern für `devices`, `reachable` und `unreachable`. Geräte, die in diesem Snapshot fehlen, bleiben gespeichert: Ein Reservegerät oder vorübergehend entfernter Shelly wird weder gelöscht noch stillschweigend online gesetzt.
+
+Beide Dashboard-Beispiele bevorzugen den optionalen, nur in Node-RED gespeicherten `displayName` und erhalten gleichzeitig den vom Shelly gemeldeten `name`. Sie zeigen `room`, beziehen lokale Namen, Räume und Kategorienamen in die Suche ein und ergänzen **Raum** als Kachelgruppierung. Diese Felder in der gemeinsamen Config-Node unter **Kategorien & Geräte** setzen, deployen und danach das Dashboard aktualisieren.
+
+### Beispiel zur Kategorienverwaltung
+
+`09-category-management-1.0.7.json` enthält eine gemeinsame Config-Node mit den vier stabilen migrierten IDs sowie einer synthetischen Kategorie **Outdoor devices**. Deren Richtlinienwerte demonstrieren eine reine Einstellungskopie von **Poor connection**. Das Beispiel enthält bewusst weder Zugangsdaten noch Gerätezuordnungen. Die Discovery-Node öffnen, deren gemeinsame Konfiguration bearbeiten und danach **Kategorien & Geräte → Kategoriekonfiguration** wählen. Vor dem Speichern oder Löschen einer Kategorie die drei Kommentar-Nodes lesen.
 
 ## Erster erfolgreicher Lauf
 
@@ -68,7 +75,7 @@ Mitgelieferte Debug-Nodes öffnen beziehungsweise verbinden. Authentifizierungs-
 4. Echtes Backup nutzt `dryRun:false` und `confirm:true`; es kann das Gerät neu starten.
 5. Zurückgegebene `backup.id` in die Restore-Vorschau kopieren. `restore-plan` lädt kein Archiv hoch.
 
-## Dashboard-1.0.6-Anleitung
+## Dashboard-1.0.7-Anleitung
 
 ### Voraussetzung
 
@@ -182,3 +189,15 @@ Vor Update, Neustart, Backup oder Zertifikatsdeployment:
 - **Nur ein Gerät wird geändert:** Maintenance-Ergebnis/-Fortschritt prüfen und `allowAll:true`, Deployment-Modus sowie finale Geräteergebnisse kontrollieren.
 - **HTTPS-Kachel bleibt ungeprüft:** lesenden TLS-Plan/Recheck ausführen; ein Paketupdate erzeugt keine TLS-Evidenz.
 - **Kachel zeigt nicht unterstützt:** Firmware und exakt fehlende RPC-Methoden prüfen; die Generation allein reicht nicht.
+
+## 1.0.7: Kritischer Schalterschutz je Kategorie
+
+Die Checkbox **Als kritisch markieren** in der gemeinsamen Shelly Admin Config-Node ist unabhängig vom Kategorienamen. Sie zeigt das Crit-Schutzschild und fordert beim Schalten eine zweite Bestätigung – auch serverseitig. Beim Upgrade behält die ursprüngliche ID `critical` den Schutz, selbst wenn die Kategorie umbenannt wurde. Eine neu angelegte Kategorie namens „Critical“ ist nicht automatisch geschützt. Im vorhandenen Dashboard den aktualisierten Flow `08-dashboard-safe-change-tls.json` kontrolliert ersetzen, nicht parallel importiert aktivieren. Die Shelly-Hardware wird dabei nicht umbenannt oder verändert.
+
+## Bedienung der Kategorienverwaltung
+
+1. In der Config-Node unter **Kategorien & Geräte** per **Kategorie auswählen** eine Kategorie wählen.
+2. Namen oder Critical-Checkbox anpassen; **Kategorierichtlinien: [Kategorie]** zeigt die gerade bearbeitete Policy.
+3. Unter **Kategorien hinzufügen, sortieren oder löschen** einen Namen eingeben, **Allgemeine Standardwerte** oder eine bestehende Kategorie als Quelle wählen und hinzufügen. Die neue Kategorie wird sofort ausgewählt.
+4. Die Auswahl mit **Nach oben / Nach unten** verschieben. Beim Löschen belegter Kategorien erscheint erst dann die Geräteübertragung; Ziel wählen und bestätigen.
+5. Speichern und Deploy. Das aktualisierte Dashboard zeigt das Crit-Symbol und fordert vor dem Schalten die zweite Bestätigung. IDs, Etagen, Räume und Namen bleiben erhalten.

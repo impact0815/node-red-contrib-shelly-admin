@@ -243,6 +243,7 @@ function scanDist() {
     `impact0815-node-red-contrib-shelly-admin-${version}.zip`,
     `impact0815-node-red-contrib-shelly-admin-${version}-release.zip`,
     `08-dashboard-safe-change-tls-${version}.json`,
+    `09-category-management-${version}.json`,
     `RELEASE-NOTES-${version}.md`,
     `RELEASE-NOTES-${version}.de.md`,
     `SHA256SUMS-${version}.txt`

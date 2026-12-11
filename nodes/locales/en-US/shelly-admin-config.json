@@ -178,14 +178,14 @@
     },
     "tab": {
       "general": "General settings",
-      "deviceSettings": "Device Settings"
+      "deviceSettings": "Categories & Devices"
     },
     "deviceSettings": {
-      "help": "Class settings inherit from General. Device overrides inherit from their selected class. Clear each override by selecting Inherit. Devices load only when this tab is opened or Refresh is clicked. Deploy to persist changes.",
-      "classDefaults": "Device class presets",
-      "deviceOverrides": "Device overrides",
+      "help": "Select a category below to edit its policies; each category setting can use general settings. Select a device below to set its identity, category and device-specific policies; each device setting can use category settings. Display names, rooms and floors remain in Node-RED, never on a Shelly. Devices load only on opening this tab or Refresh; Deploy to save.",
+      "classDefaults": "Category policy settings",
+      "deviceOverrides": "Device configuration",
       "device": "Inventory device",
-      "class": "Device class",
+      "class": "Device category",
       "refresh": "Refresh",
       "effective": "Effective values and origin",
       "inherit": "Inherit",
@@ -195,11 +195,27 @@
       "sortType": "Type",
       "sortName": "Name",
       "sortIp": "IP",
+      "sortRoom": "Room",
+      "sortFloor": "Floor/Level",
       "typesAllAction": "All",
       "typesNoneAction": "None",
       "typesAll": "Types: all",
       "typesCount": "Types: {selected} of {total}",
-      "noTypeMatch": "No devices match the type filter."
+      "noTypeMatch": "No devices match the type filter.",
+      "displayName": "Local display name",
+      "displayNamePlaceholder": "e.g. Kitchen ceiling light",
+      "room": "Room",
+      "roomPlaceholder": "e.g. Kitchen",
+      "identityHelp": "Optional, up to 80 characters each. Local display name, room and floor are stored only in this Node-RED configuration, independently of categories; the name on the Shelly remains unchanged.",
+      "floor": "Floor",
+      "floorPlaceholder": "e.g. EG, OG or another floor",
+      "useGeneralSettings": "Use general settings",
+      "useCategorySettings": "Use category settings",
+      "selectDevice": "Select device",
+      "identityLocation": "Device identity & location",
+      "categoryAssignment": "Category assignment",
+      "devicePolicies": "Device-specific policies",
+      "deviceStatus": "Device status & maintenance"
     },
     "deviceClass": {
       "standard": "Standard",
@@ -209,7 +225,7 @@
     },
     "origin": {
       "global": "general",
-      "class": "class",
+      "class": "category",
       "device": "device"
     },
     "deviceField": {
@@ -245,11 +261,17 @@
       "lastReboot": "Last reboot",
       "rebootType": "Reboot classification",
       "nextReboot": "Next planned reboot",
-      "name": "Name",
+      "name": "Name on Shelly",
       "nameUnset": "No name is set on the device (fallback shown above).",
       "model": "Model",
       "ip": "IP address",
-      "lastScan": "Last inventory scan"
+      "lastScan": "Last inventory scan",
+      "localDisplayName": "Local display name",
+      "localDisplayNameUnset": "Not set (the Shelly name or another fallback is used).",
+      "room": "Room",
+      "roomUnset": "Not assigned",
+      "floor": "Floor",
+      "floorUnset": "Not assigned"
     },
     "rebootType": {
       "planned": "Planned",
@@ -257,11 +279,39 @@
       "unexpected": "Unexpected"
     },
     "classWindow": {
-      "membersHeading": "Class maintenance window and devices",
+      "membersHeading": "Assigned devices & maintenance",
       "enabled": "Reboot enabled",
       "disabled": "Reboot disabled",
-      "noDevices": "No inventoried devices belong to this class.",
+      "noDevices": "No inventoried devices belong to this category.",
       "nextReboot": "Next reboot"
+    },
+    "category": {
+      "heading": "Category configuration",
+      "name": "Category name",
+      "newName": "New category name",
+      "newPlaceholder": "e.g. Outdoor devices",
+      "copyFrom": "Initial settings",
+      "defaults": "General defaults",
+      "add": "Add category",
+      "up": "Move up",
+      "down": "Move down",
+      "delete": "Delete category",
+      "reassignTo": "Reassign devices to",
+      "help": "Up to 10 categories are stored centrally in this config node. Names are single, user-defined values (not multilingual). New categories copy settings only; device assignments, IDs, names, history and runtime state are never copied. To delete an occupied category, choose a reassignment target first. The Dashboard critical flag is independently configurable for each category and is copied with category settings.",
+      "summary": "{{count}} of {{max}} categories · {{devices}} assigned devices",
+      "newFallback": "Category {{number}}",
+      "reassignRequired": "Choose another category for the assigned devices first.",
+      "confirmDeleteAssigned": "Delete “{{name}}” and move {{count}} assigned device(s) to “{{target}}”?",
+      "confirmDeleteEmpty": "Delete the empty category “{{name}}”?",
+      "dashboardCritical": "Mark as critical",
+      "dashboardCriticalHelp": "Shows the “Crit” shield and requires a second confirmation before switching. Independent of category name; unrelated to temperature alarms.",
+      "edit": "Select category",
+      "manage": "Add, reorder or delete categories",
+      "settingsFor": "Category policies: {{name}}",
+      "settingsHelp": "Each checkbox removes an explicit category override. Built-in category presets still apply where defined; otherwise the general setting is used.",
+      "transferHelp": "Devices are assigned. Select a destination, then confirm deletion.",
+      "shortHelp": "Use the category selected above to move or delete it. New categories are selected automatically.",
+      "confirmTransfer": "Transfer and delete"
     }
   }
 }

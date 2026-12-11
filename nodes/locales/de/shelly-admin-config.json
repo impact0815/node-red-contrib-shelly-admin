@@ -178,14 +178,14 @@
     },
     "tab": {
       "general": "Allgemeine Einstellungen",
-      "deviceSettings": "Geräte-Einstellungen"
+      "deviceSettings": "Kategorien & Geräte"
     },
     "deviceSettings": {
-      "help": "Klasseneinstellungen erben von Allgemein. Geräte-Overrides erben von der gewählten Klasse. Jeder Override kann mit Erben zurückgesetzt werden. Geräte werden nur beim Öffnen dieses Reiters oder über Aktualisieren geladen. Zum Speichern deployen.",
-      "classDefaults": "Voreinstellungen der Geräteklassen",
-      "deviceOverrides": "Geräte-Overrides",
+      "help": "Unten eine Kategorie wählen und ihre Richtlinien bearbeiten; Kategorieeinstellungen können die allgemeinen Einstellungen verwenden. Weiter unten ein Gerät wählen und Namen, Standort, Kategorie und gerätespezifische Richtlinien festlegen; Geräte können Kategorieeinstellungen verwenden. Anzeigenamen, Räume und Etagen bleiben in Node-RED und werden nicht auf Shelly-Geräte geschrieben. Geräte werden beim Öffnen oder Aktualisieren geladen; zum Speichern deployen.",
+      "classDefaults": "Richtlinieneinstellungen der Kategorie",
+      "deviceOverrides": "Gerätekonfiguration",
       "device": "Inventargerät",
-      "class": "Geräteklasse",
+      "class": "Gerätekategorie",
       "refresh": "Aktualisieren",
       "effective": "Effektive Werte und Herkunft",
       "inherit": "Erben",
@@ -195,11 +195,27 @@
       "sortType": "Typ",
       "sortName": "Name",
       "sortIp": "IP",
+      "sortRoom": "Raum",
+      "sortFloor": "Etage/Ebene",
       "typesAllAction": "Alle",
       "typesNoneAction": "Keine",
       "typesAll": "Typen: alle",
       "typesCount": "Typen: {selected} von {total}",
-      "noTypeMatch": "Keine Geräte entsprechen dem Typfilter."
+      "noTypeMatch": "Keine Geräte entsprechen dem Typfilter.",
+      "displayName": "Lokaler Anzeigename",
+      "displayNamePlaceholder": "z. B. Deckenlicht Küche",
+      "room": "Raum",
+      "roomPlaceholder": "z. B. Küche",
+      "identityHelp": "Optional, jeweils maximal 80 Zeichen. Anzeigename, Raum und Etage werden unabhängig von Kategorien nur in dieser Node-RED-Konfiguration gespeichert; der Name auf dem Shelly bleibt unverändert.",
+      "floor": "Etage",
+      "floorPlaceholder": "z. B. EG, OG oder eine eigene Etage",
+      "useGeneralSettings": "Allgemeine Einstellungen verwenden",
+      "useCategorySettings": "Kategorieeinstellungen verwenden",
+      "selectDevice": "Gerät auswählen",
+      "identityLocation": "Geräteidentität & Standort",
+      "categoryAssignment": "Kategoriezuordnung",
+      "devicePolicies": "Gerätespezifische Richtlinien",
+      "deviceStatus": "Gerätestatus & Wartung"
     },
     "deviceClass": {
       "standard": "Standard",
@@ -209,7 +225,7 @@
     },
     "origin": {
       "global": "allgemein",
-      "class": "Klasse",
+      "class": "Kategorie",
       "device": "Gerät"
     },
     "deviceField": {
@@ -245,11 +261,17 @@
       "lastReboot": "Letzter Neustart",
       "rebootType": "Neustartklassifikation",
       "nextReboot": "Nächster geplanter Neustart",
-      "name": "Name",
+      "name": "Name auf dem Shelly",
       "nameUnset": "Am Gerät ist kein Name gesetzt (oben wird der Ersatzname angezeigt).",
       "model": "Modell",
       "ip": "IP-Adresse",
-      "lastScan": "Letzter Inventarscan"
+      "lastScan": "Letzter Inventarscan",
+      "localDisplayName": "Lokaler Anzeigename",
+      "localDisplayNameUnset": "Nicht gesetzt (Shelly-Name oder anderer Ersatzwert wird verwendet).",
+      "room": "Raum",
+      "roomUnset": "Nicht zugeordnet",
+      "floor": "Etage",
+      "floorUnset": "Nicht zugeordnet"
     },
     "rebootType": {
       "planned": "Geplant",
@@ -257,11 +279,39 @@
       "unexpected": "Unerwartet"
     },
     "classWindow": {
-      "membersHeading": "Klassen-Wartungsfenster und Geräte",
+      "membersHeading": "Zugeordnete Geräte & Wartung",
       "enabled": "Neustart aktiviert",
       "disabled": "Neustart deaktiviert",
-      "noDevices": "Keine inventarisierten Geräte gehören zu dieser Klasse.",
+      "noDevices": "Keine inventarisierten Geräte gehören zu dieser Kategorie.",
       "nextReboot": "Nächster Neustart"
+    },
+    "category": {
+      "heading": "Kategoriekonfiguration",
+      "name": "Kategoriename",
+      "newName": "Name der neuen Kategorie",
+      "newPlaceholder": "z. B. Außengeräte",
+      "copyFrom": "Anfangseinstellungen",
+      "defaults": "Allgemeine Standardwerte",
+      "add": "Kategorie hinzufügen",
+      "up": "Nach oben",
+      "down": "Nach unten",
+      "delete": "Kategorie löschen",
+      "reassignTo": "Geräte übertragen nach",
+      "help": "Bis zu 10 Kategorien werden zentral in dieser Config-Node gespeichert. Namen sind einzelne benutzerdefinierte Werte (nicht mehrsprachig). Neue Kategorien kopieren ausschließlich Einstellungen; Gerätezuordnungen, IDs, Namen, Historie und Laufzeitstatus werden nie kopiert. Wähle vor dem Löschen einer belegten Kategorie ein Übertragungsziel. Das Dashboard-Critical-Flag ist pro Kategorie separat einstellbar und wird bei der Übernahme von Kategorieeinstellungen mitkopiert.",
+      "summary": "{{count}} von {{max}} Kategorien · {{devices}} zugeordnete Geräte",
+      "newFallback": "Kategorie {{number}}",
+      "reassignRequired": "Wähle zuerst eine andere Kategorie als Ziel für die zugeordneten Geräte.",
+      "confirmDeleteAssigned": "„{{name}}“ löschen und {{count}} zugeordnete(s) Gerät(e) nach „{{target}}“ übertragen?",
+      "confirmDeleteEmpty": "Die leere Kategorie „{{name}}“ löschen?",
+      "dashboardCritical": "Als kritisch markieren",
+      "dashboardCriticalHelp": "Blendet das Schutzsymbol „Crit“ ein und erzwingt eine zweite Bestätigung vor dem Schalten. Unabhängig vom Kategorienamen; nicht identisch mit der Temperaturwarnung.",
+      "edit": "Kategorie auswählen",
+      "manage": "Kategorien hinzufügen, sortieren oder löschen",
+      "settingsFor": "Kategorierichtlinien: {{name}}",
+      "settingsHelp": "Jede Checkbox entfernt einen eigenen Kategorie-Override. Vorhandene Kategorie-Voreinstellungen gelten weiterhin; andernfalls wird der allgemeine Wert verwendet.",
+      "transferHelp": "Diese Kategorie hat zugeordnete Geräte. Ziel wählen und Löschen erneut bestätigen.",
+      "shortHelp": "Die oben ausgewählte Kategorie kann verschoben oder gelöscht werden. Neue Kategorien werden automatisch ausgewählt.",
+      "confirmTransfer": "Übertragen und löschen"
     }
   }
 }

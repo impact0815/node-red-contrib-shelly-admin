@@ -25,7 +25,10 @@
     "configurationMaxSnapshots": 20,
     "backupRetentionCount": 10,
     "backupRetentionDays": 90,
-    "backupFreshnessDays": 30
+    "backupFreshnessDays": 30,
+    "deviceCategories": "{\"schema\":\"shelly-admin.device-categories/1\",\"categories\":[{\"id\":\"standard\",\"name\":\"Standard\",\"order\":0},{\"id\":\"critical\",\"name\":\"Critical\",\"order\":1},{\"id\":\"test\",\"name\":\"Test device\",\"order\":2},{\"id\":\"poor-connection\",\"name\":\"Poor connection\",\"order\":3}]}",
+    "deviceClassSettings": "{}",
+    "deviceSettings": "{}"
   },
   {
     "id": "c060000000000003",
@@ -42,67 +45,207 @@
     "validationTimeoutSeconds": 180,
     "x": 560,
     "y": 220,
-    "wires": [["c060000000000020"], ["c060000000000021"], ["c060000000000022"]]
+    "wires": [
+      [
+        "c060000000000020"
+      ],
+      [
+        "c060000000000021"
+      ],
+      [
+        "c060000000000022"
+      ]
+    ]
   },
   {
     "id": "c060000000000004",
     "type": "inject",
     "z": "c060000000000001",
     "name": "Backup plan · no reboot",
-    "props": [{"p":"action","v":"backup","vt":"str"},{"p":"devices","v":"REPLACE-WITH-EXACT-DEVICE-ID","vt":"str"},{"p":"dryRun","v":"true","vt":"bool"},{"p":"encrypt","v":"true","vt":"bool"}],
+    "props": [
+      {
+        "p": "action",
+        "v": "backup",
+        "vt": "str"
+      },
+      {
+        "p": "devices",
+        "v": "REPLACE-WITH-EXACT-DEVICE-ID",
+        "vt": "str"
+      },
+      {
+        "p": "dryRun",
+        "v": "true",
+        "vt": "bool"
+      },
+      {
+        "p": "encrypt",
+        "v": "true",
+        "vt": "bool"
+      }
+    ],
     "x": 210,
     "y": 100,
-    "wires": [["c060000000000003"]]
+    "wires": [
+      [
+        "c060000000000003"
+      ]
+    ]
   },
   {
     "id": "c060000000000005",
     "type": "inject",
     "z": "c060000000000001",
     "name": "REAL encrypted backup · reboots",
-    "props": [{"p":"action","v":"backup","vt":"str"},{"p":"devices","v":"REPLACE-WITH-EXACT-DEVICE-ID","vt":"str"},{"p":"dryRun","v":"false","vt":"bool"},{"p":"confirm","v":"false","vt":"bool"},{"p":"encrypt","v":"true","vt":"bool"}],
+    "props": [
+      {
+        "p": "action",
+        "v": "backup",
+        "vt": "str"
+      },
+      {
+        "p": "devices",
+        "v": "REPLACE-WITH-EXACT-DEVICE-ID",
+        "vt": "str"
+      },
+      {
+        "p": "dryRun",
+        "v": "false",
+        "vt": "bool"
+      },
+      {
+        "p": "confirm",
+        "v": "false",
+        "vt": "bool"
+      },
+      {
+        "p": "encrypt",
+        "v": "true",
+        "vt": "bool"
+      }
+    ],
     "x": 220,
     "y": 140,
-    "wires": [["c060000000000003"]]
+    "wires": [
+      [
+        "c060000000000003"
+      ]
+    ]
   },
   {
     "id": "c060000000000006",
     "type": "inject",
     "z": "c060000000000001",
     "name": "Restore preview only",
-    "props": [{"p":"action","v":"restore-plan","vt":"str"},{"p":"devices","v":"REPLACE-WITH-EXACT-DEVICE-ID","vt":"str"},{"p":"backupRef","v":"REPLACE-WITH-BACKUP-ID","vt":"str"}],
+    "props": [
+      {
+        "p": "action",
+        "v": "restore-plan",
+        "vt": "str"
+      },
+      {
+        "p": "devices",
+        "v": "REPLACE-WITH-EXACT-DEVICE-ID",
+        "vt": "str"
+      },
+      {
+        "p": "backupRef",
+        "v": "REPLACE-WITH-BACKUP-ID",
+        "vt": "str"
+      }
+    ],
     "x": 190,
     "y": 200,
-    "wires": [["c060000000000003"]]
+    "wires": [
+      [
+        "c060000000000003"
+      ]
+    ]
   },
   {
     "id": "c060000000000007",
     "type": "inject",
     "z": "c060000000000001",
     "name": "Capture snapshot + drift check",
-    "props": [{"p":"action","v":"drift-check","vt":"str"},{"p":"devices","v":"REPLACE-WITH-EXACT-DEVICE-ID","vt":"str"}],
+    "props": [
+      {
+        "p": "action",
+        "v": "drift-check",
+        "vt": "str"
+      },
+      {
+        "p": "devices",
+        "v": "REPLACE-WITH-EXACT-DEVICE-ID",
+        "vt": "str"
+      }
+    ],
     "x": 220,
     "y": 260,
-    "wires": [["c060000000000003"]]
+    "wires": [
+      [
+        "c060000000000003"
+      ]
+    ]
   },
   {
     "id": "c060000000000008",
     "type": "inject",
     "z": "c060000000000001",
     "name": "Preview baseline change",
-    "props": [{"p":"action","v":"set-baseline","vt":"str"},{"p":"devices","v":"REPLACE-WITH-EXACT-DEVICE-ID","vt":"str"},{"p":"dryRun","v":"true","vt":"bool"}],
+    "props": [
+      {
+        "p": "action",
+        "v": "set-baseline",
+        "vt": "str"
+      },
+      {
+        "p": "devices",
+        "v": "REPLACE-WITH-EXACT-DEVICE-ID",
+        "vt": "str"
+      },
+      {
+        "p": "dryRun",
+        "v": "true",
+        "vt": "bool"
+      }
+    ],
     "x": 200,
     "y": 320,
-    "wires": [["c060000000000003"]]
+    "wires": [
+      [
+        "c060000000000003"
+      ]
+    ]
   },
   {
     "id": "c060000000000009",
     "type": "inject",
     "z": "c060000000000001",
     "name": "Accept latest snapshot as baseline",
-    "props": [{"p":"action","v":"set-baseline","vt":"str"},{"p":"devices","v":"REPLACE-WITH-EXACT-DEVICE-ID","vt":"str"},{"p":"dryRun","v":"false","vt":"bool"}],
+    "props": [
+      {
+        "p": "action",
+        "v": "set-baseline",
+        "vt": "str"
+      },
+      {
+        "p": "devices",
+        "v": "REPLACE-WITH-EXACT-DEVICE-ID",
+        "vt": "str"
+      },
+      {
+        "p": "dryRun",
+        "v": "false",
+        "vt": "bool"
+      }
+    ],
     "x": 230,
     "y": 360,
-    "wires": [["c060000000000003"]]
+    "wires": [
+      [
+        "c060000000000003"
+      ]
+    ]
   },
   {
     "id": "c060000000000020",

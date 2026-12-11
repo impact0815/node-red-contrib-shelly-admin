@@ -25,7 +25,10 @@
     "configurationSnapshotsEnabled": true,
     "backupRetentionCount": 10,
     "backupRetentionDays": 90,
-    "backupFreshnessDays": 30
+    "backupFreshnessDays": 30,
+    "deviceCategories": "{\"schema\":\"shelly-admin.device-categories/1\",\"categories\":[{\"id\":\"standard\",\"name\":\"Standard\",\"order\":0},{\"id\":\"critical\",\"name\":\"Critical\",\"order\":1},{\"id\":\"test\",\"name\":\"Test device\",\"order\":2},{\"id\":\"poor-connection\",\"name\":\"Poor connection\",\"order\":3}]}",
+    "deviceClassSettings": "{}",
+    "deviceSettings": "{}"
   },
   {
     "id": "f060000000000003",
@@ -36,7 +39,17 @@
     "mode": "full",
     "x": 470,
     "y": 100,
-    "wires": [["f060000000000010"], ["f060000000000010"], ["f060000000000011"]]
+    "wires": [
+      [
+        "f060000000000010"
+      ],
+      [
+        "f060000000000010"
+      ],
+      [
+        "f060000000000011"
+      ]
+    ]
   },
   {
     "id": "f060000000000004",
@@ -50,7 +63,17 @@
     "outputMode": "current-and-transitions",
     "x": 460,
     "y": 180,
-    "wires": [["f060000000000010"], ["f060000000000010"], ["f060000000000011"]]
+    "wires": [
+      [
+        "f060000000000010"
+      ],
+      [
+        "f060000000000010"
+      ],
+      [
+        "f060000000000011"
+      ]
+    ]
   },
   {
     "id": "f060000000000005",
@@ -64,40 +87,95 @@
     "firmwarePolicy": "stable",
     "x": 470,
     "y": 260,
-    "wires": [["f060000000000010"], ["f060000000000010"], ["f060000000000011"]]
+    "wires": [
+      [
+        "f060000000000010"
+      ],
+      [
+        "f060000000000010"
+      ],
+      [
+        "f060000000000011"
+      ]
+    ]
   },
   {
     "id": "f060000000000006",
     "type": "inject",
     "z": "f060000000000001",
     "name": "1 · Full scan",
-    "props": [{"p":"action","v":"scan","vt":"str"},{"p":"mode","v":"full","vt":"str"}],
+    "props": [
+      {
+        "p": "action",
+        "v": "scan",
+        "vt": "str"
+      },
+      {
+        "p": "mode",
+        "v": "full",
+        "vt": "str"
+      }
+    ],
     "once": false,
     "x": 170,
     "y": 100,
-    "wires": [["f060000000000003"]]
+    "wires": [
+      [
+        "f060000000000003"
+      ]
+    ]
   },
   {
     "id": "f060000000000007",
     "type": "inject",
     "z": "f060000000000001",
     "name": "2 · Monitor once",
-    "props": [{"p":"action","v":"poll","vt":"str"}],
+    "props": [
+      {
+        "p": "action",
+        "v": "poll",
+        "vt": "str"
+      }
+    ],
     "once": false,
     "x": 170,
     "y": 180,
-    "wires": [["f060000000000004"]]
+    "wires": [
+      [
+        "f060000000000004"
+      ]
+    ]
   },
   {
     "id": "f060000000000008",
     "type": "inject",
     "z": "f060000000000001",
     "name": "3 · Read-only firmware check",
-    "props": [{"p":"action","v":"check","vt":"str"},{"p":"allowAll","v":"true","vt":"bool"},{"p":"dryRun","v":"true","vt":"bool"}],
+    "props": [
+      {
+        "p": "action",
+        "v": "check",
+        "vt": "str"
+      },
+      {
+        "p": "allowAll",
+        "v": "true",
+        "vt": "bool"
+      },
+      {
+        "p": "dryRun",
+        "v": "true",
+        "vt": "bool"
+      }
+    ],
     "once": false,
     "x": 190,
     "y": 260,
-    "wires": [["f060000000000005"]]
+    "wires": [
+      [
+        "f060000000000005"
+      ]
+    ]
   },
   {
     "id": "f060000000000010",

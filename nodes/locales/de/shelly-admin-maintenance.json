@@ -22,8 +22,8 @@
       "deviceTimeoutSeconds": "Update-/Neustart-Zeitlimit je Gerät (s)",
       "runTimeoutSeconds": "Laufzeitlimit (s)",
       "manualControl": "Manuelle Bedienung",
-      "deviceClass": "Geräteklassenauswahl",
-      "classActions": "Klassenaktionen"
+      "deviceClass": "Gerätekategorie",
+      "classActions": "Kategorieaktionen"
     },
     "option": {
       "check": "Firmware prüfen",
@@ -114,9 +114,9 @@
       "start": "Konfigurierte Aktion starten",
       "cancel": "Abbrechen",
       "refresh": "Aktualisieren",
-      "classCheck": "Klasse prüfen",
-      "classUpdate": "Klasse aktualisieren",
-      "classReboot": "Klasse neu starten"
+      "classCheck": "Kategorie prüfen",
+      "classUpdate": "Kategorie aktualisieren",
+      "classReboot": "Kategorie neu starten"
     },
     "tabs": {
       "settings": "Einstellungen",
@@ -140,11 +140,11 @@
       "noRun": "Kein aktiver Lauf",
       "sent": "Wartungsaktion angefordert",
       "deploy": "Node vor der Editor-Bedienung deployen.",
-      "selectClass": "Zuerst eine Geräteklasse auswählen."
+      "selectClass": "Zuerst eine Gerätekategorie auswählen."
     },
     "confirm": {
       "destructive": "Ausgewählte Wartungsaktion auf der deployten Node ausführen? Dies kann Ausfälle verursachen.",
-      "classDestructive": "Diese Wartungsaktion für alle Geräte der gewählten Klasse ausführen? Dies kann Ausfälle verursachen."
+      "classDestructive": "Diese Wartungsaktion für alle Geräte der gewählten Kategorie ausführen? Dies kann Ausfälle verursachen."
     },
     "statusView": {
       "active": "Wartungslauf aktiv",
@@ -187,7 +187,7 @@
       "error": "Fehler / Zeitüberschreitung",
       "recovery": "Recovery nach Update",
       "maintenance": "Wartungslauf",
-      "deviceClass": "Geräteklasse",
+      "deviceClass": "Gerätekategorie",
       "overrides": "Geräte-Overrides",
       "inherited": "Keine (geerbt)",
       "note": "Notiz / Bezeichnung",

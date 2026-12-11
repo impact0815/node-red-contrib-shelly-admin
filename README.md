@@ -17,7 +17,8 @@ Shelly Admin turns Node-RED into a local operations console for a mixed Shelly i
 - **Handle firmware maintenance more safely:** check stable or beta availability, preview eligible targets with dry-run, require explicit confirmation for real updates, serialize risky work, expose progress, and reconcile device state after reconnect.
 - **Back up supported devices:** create encrypted native backups, keep archive and encryption key separate, verify checksums and retention metadata, and inspect a restore plan before any recovery work. Restore execution intentionally remains preview-only.
 - **Track configuration drift:** capture redacted canonical snapshots, compare desired/current state, set baselines, and follow open/present/cleared drift findings without putting credentials into browser-facing data.
-- **Automate planned care:** apply per-device and per-class policies, maintenance windows, scheduled reboots, firmware-check intervals, history retention, and carefully opt-in temperature actions.
+- **Organize policy by category:** keep the four compatible defaults, rename or reorder them, add up to six more, copy policy settings, and safely reassign devices when deleting an occupied category.
+- **Automate planned care:** apply per-device and per-category policies, maintenance windows, scheduled reboots, firmware-check intervals, history retention, and carefully opt-in temperature actions.
 - **Work with authenticated and mixed fleets:** reuse the configuration node's default or per-device credential profiles with Digest/Basic authentication, protocol/TLS settings, retries, timeouts, and request serialization.
 - **Optionally bring your own CA:** plan, prepare, deploy, renew, and verify Shelly HTTPS server certificates with DNS, SAN, CA, fingerprint, capability, backup, reboot, and post-deployment identity gates—while keeping the CA private key outside Node-RED.
 - **Stay local:** normal discovery, monitoring, Dashboard requests, and maintenance use the devices' local APIs; Shelly Cloud and MQTT are not required.
@@ -26,14 +27,16 @@ The package includes beginner, read-only monitoring, guarded maintenance, notifi
 
 > **Safety first:** this project can perform real administrative operations. Write actions are deliberately gated, but firmware updates, backups, reboots, switching, configuration work, and certificate deployment can still interrupt devices or connectivity. Review dry-runs, start with one non-critical recoverable device, keep current backups and a tested recovery path, and read the full [Safety and disclaimer](#safety-and-disclaimer) section before enabling mutations.
 
-## What is new in 1.0.6
+## What is new in 1.0.7
 
-- Fixes the Node.js 24 `ERR_INVALID_ARG_TYPE` failure by not passing an undefined `checkServerIdentity` option to HTTPS requests.
-- Retains Node.js default certificate hostname verification, configured CA trust, custom identity callbacks and SHA-256 certificate fingerprint pinning.
-- Adds local HTTP/HTTPS regression tests, including successful verified HTTPS, hostname mismatch and fingerprint mismatch cases.
-- Reconciles stale Dashboard `availability` alerts after a complete monitor poll proves a device directly reachable; real offline alerts and the alert history remain intact.
-- Includes the reviewed `.github/workflows/publish.yml` for npm Trusted Publishing/OIDC with provenance and mandatory validation.
-- Changes no Shelly Admin node types, outputs, message contracts, persistence schemas, policies, credentials, maintenance actions or Dashboard functions.
+- Adds central category management to the existing Shelly Admin config node: rename, create, reorder, and delete categories with a maximum of 10.
+- Preserves the four 1.0.6 category IDs, existing device assignments, config-node IDs, `admin` references, per-device overrides, inventory, history, and runtime state through automatic migration.
+- Creates a category from general defaults or copies the settings of an existing category. Assignments, IDs, names, per-device data, history, and runtime status are never copied.
+- Requires an explicit target before deleting an occupied category and moves assigned devices without changing device IDs or per-device overrides.
+- Stores one user-defined name per category rather than separate language-specific names.
+- Adds optional per-device local display names and room assignments in Node-RED. The Shelly-reported name is retained unchanged, while `displayName` and `room` are available to inventory, monitoring, maintenance, findings, and Dashboard consumers.
+- Updates both supplied Dashboard flows to show and search local display names, show room assignments, and group cards by room.
+- Adds bilingual documentation, a commented importable example, regression coverage, and the mandatory source/package/distribution secret and privacy gate.
 
 ## Quick start for first-time users
 
@@ -60,14 +63,14 @@ Published package:
 
 ```bash
 cd ~/.node-red
-npm install @impact0815/node-red-contrib-shelly-admin@1.0.6
+npm install @impact0815/node-red-contrib-shelly-admin@1.0.7
 ```
 
 Supplied release archive:
 
 ```bash
 cd ~/.node-red
-npm install /path/to/impact0815-node-red-contrib-shelly-admin-1.0.6.tgz
+npm install /path/to/impact0815-node-red-contrib-shelly-admin-1.0.7.tgz
 ```
 
 Restart Node-RED after installation.
@@ -153,14 +156,15 @@ If you want certificates issued by your own Easy-RSA CA, follow:
 
 The CA private key must remain on the host. During initial certificate bootstrap, the device private key may be uploaded over HTTP when the device has no verified HTTPS endpoint; perform that operation only on an isolated trusted network and review the returned `keyTransport` field. Do not mount the PKI, Docker socket, or CA key into Node-RED. Node-RED communicates with the supplied allow-listed broker over a Unix socket and receives only the short-lived device certificate material needed for a confirmed operation.
 
-## Upgrade from 0.8.x or 1.0.0–1.0.3
+## Upgrade from 1.0.6 or earlier
 
 1. Back up the Node-RED user directory or Docker `/data` volume.
-2. Install `1.0.6` and restart Node-RED.
+2. Install `1.0.7` and restart Node-RED.
 3. Keep the existing `shelly-admin-config` node and its references; do not recreate or rewire it.
-4. Import the new `examples/08-dashboard-safe-change-tls.json` if you use the Dashboard. An npm package update cannot modify a flow that was already imported.
-5. With multiple Shelly Admin configurations, select the intended configuration in **Shelly HTTP (authenticated)**; a sole deployed configuration is selected automatically.
-6. Test a read-only channel-state request on one Gen1 and one Gen2+ device before any switch command.
+4. Open **Categories & Devices → Category configuration** and verify the four migrated category IDs/names and the existing assignments before saving.
+5. Import the new `examples/08-dashboard-safe-change-tls.json` if you use the Dashboard. An npm package update cannot modify a flow that was already imported.
+6. With multiple Shelly Admin configurations, select the intended configuration in **Shelly HTTP (authenticated)**; a sole deployed configuration is selected automatically.
+7. Test a read-only channel-state request on one Gen1 and one Gen2+ device before any switch command.
 
 ## Nodes
 
@@ -246,10 +250,11 @@ Additional limits:
 ## Documentation map
 
 - [Examples guide](examples/README.md) · [Deutsch](examples/README.de.md)
+- [Category management](docs/CATEGORY-MANAGEMENT.md) · [Deutsch](docs/CATEGORY-MANAGEMENT.de.md)
 - [Message API](docs/MESSAGE-API.md) · [Deutsch](docs/MESSAGE-API.de.md)
 - [Optional custom CA](docs/OPTIONAL-CUSTOM-CA.md) · [Deutsch](docs/OPTIONAL-CUSTOM-CA.de.md)
 - [Release operations](RELEASE.md)
-- [Release notes 1.0.6](docs/releases/RELEASE-NOTES-1.0.6.md) · [Deutsch](docs/releases/RELEASE-NOTES-1.0.6.de.md)
+- [Release notes 1.0.7](docs/releases/RELEASE-NOTES-1.0.7.md) · [Deutsch](docs/releases/RELEASE-NOTES-1.0.7.de.md)
 - [Changelog](CHANGELOG.md)
 - [Security policy](SECURITY.md)
 
@@ -268,3 +273,18 @@ Build release artifacts with:
 ```bash
 npm run release:build
 ```
+
+
+## Optional floors and the updated Dashboard (unpublished 1.0.7)
+
+The **Categories & Devices** editor now stores `floor` in the existing per-device `deviceSettings` map, alongside `displayName` and `room`. All three values are presentation-only and keyed by the unchanged Shelly ID; none is pushed to the Shelly device. Floor is optional, max. 80 characters. The input is an editable datalist with initial suggestions `KG`, `EG`, `OG`, `DG`, `Sonstige` and all previously used custom floors. No floor taxonomy or building administrator is required. A room name can occur on more than one floor. An empty floor means *Not assigned*. Legacy 1.0.6/earlier or 1.0.7 configs without a `floor` load with an empty floor, keeping original room, category, name, IP, credentials and device ID. Clearing a floor removes the floor assignment on the next inventory refresh, not the room or name.
+
+The complete importable FlowFuse Dashboard 2 example, `08-dashboard-safe-change-tls-1.0.7.json`, consumes `displayName`, `room`, `floor`, `categoryName` and unchanged `name`. It retains the previous TLS, safe-change, firmware, backup/restore planning, power, health and Findings components and guards. You can search the local name, original name, floor, room, model, category or IP; use independent floor/room/category/status filters; sort by name, floor, room, device category, status or numeric IP; and group cards by floor or by floor-qualified room (two bathrooms on separate floors remain distinct). The existing hardware-type, generation, firmware, power and other controls remain. Unassigned floors/rooms are shown as such and are filterable. The Node-RED Config, Monitor and Maintenance selectors show `Floor: ...`/`Etage: ...` only when set, followed by the room, while selection remains based on the stable ID.
+
+For an existing Dashboard, **export and disable** the old tab before importing the replacement; avoid parallel copies. On the imported `Shelly HTTP (authenticated)` request node, choose your existing Shelly Admin configuration; credentials are not embedded in the example. Deploy then run a read-only inventory refresh and check that the assigned floor and room are visible. Node-RED and FlowFuse Dashboard must already be installed; `@flowfuse/node-red-dashboard` is declared in the flow's `global-config`. The full release set includes a ready-to-install npm TGZ and source/release ZIPs; it is deliberately **not published** to npm or GitHub. Before publication, run `npm run release:build` (including the mandatory source, npm-pack and distribution secret/privacy audit).
+
+## 1.0.7 Dashboard Critical safeguard
+
+The optional per-category **Mark as critical** checkbox in the shared Shelly Admin config is independent of category names. Enable it to display the Crit shield and require two-step switching, including server-side enforcement. Migration keeps protection on the original stable `critical` ID even when renamed; a newly named “Critical” category is not automatically protected. Existing Dashboard installations must import the updated `08-dashboard-safe-change-tls.json` flow (replace, do not run a duplicate tab) to receive the flag. No devices are renamed or reconfigured by this change.
+
+The 1.0.7 category editor now has a single prominent selector, contextual policy heading, separate management actions and conditional device transfer. All persisted category fields keep their existing format; dashboard Critical is a per-category boolean.

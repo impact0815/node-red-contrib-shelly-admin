@@ -283,7 +283,7 @@ The same one-time-on-first-selection/reopen/manual-Refresh rule applies; status 
 
 ## Config node
 
-The config node has no message input/output. It owns credentials/transport, authorized scan targets, concurrency/timeouts, backup retention, desired state, Context-store persistence, history limits, anomaly profiles/categories, temperature thresholds and exact device policies. Credentials and optional CA material stay in Node-RED credentials. Persisted operational state uses only `node.context().get/set`; binary backup archives use the dedicated filesystem repository. Use a `localfilesystem` Context store for restart durability.
+The config node has no message input/output. It owns credentials/transport, authorized scan targets, concurrency/timeouts, backup retention, desired state, Context-store persistence, history limits, anomaly profiles/categories, temperature thresholds, exact device policies, and the ordered device-category definitions. Credentials and optional CA material stay in Node-RED credentials. Persisted operational state uses only `node.context().get/set`; binary backup archives use the dedicated filesystem repository. Use a `localfilesystem` Context store for restart durability.
 
 ### Mixed credentials and HTTPS
 
@@ -298,11 +298,13 @@ The config editor provides localized inline purpose/default/unit/impact help for
 Automatic configuration snapshots are enabled by default for reachable Gen2+ devices when no snapshot exists or the reported revision changes. The repository keeps 20 snapshots per device by default. Disabling automatic capture does not delete existing snapshots or disable the explicit `snapshot` action. Desired-state JSON resolves by device ID, then device class, then `default`; it is comparison-only and never applies configuration.
 
 
-### Three-level device settings (0.5.0)
+### Three-level device settings and categories (1.0.7)
 
-Effective settings resolve as device override → device class → general. Class and device mappings are stored as ordinary configuration-node properties; runtime inventory/history remains in Node-RED Context. Missing mappings migrate to Standard/no overrides. The protected no-store endpoint `GET /shelly-admin/config/:id/device-settings` returns safe inventory summaries, class defaults, overrides, effective values and an origin map.
+Effective settings resolve as device override → category → general. Category and device mappings are stored as ordinary configuration-node properties; runtime inventory/history remains in Node-RED Context. The compatible `deviceClass` field contains the stable category ID. Missing 1.0.6 category metadata is materialized as `shelly-admin.device-categories/1` without changing assignments. The protected no-store endpoint `GET /shelly-admin/config/:id/device-settings` returns `shelly-admin.device-settings/3` with safe inventory summaries, ordered category metadata, category defaults, overrides, effective values, an origin map, and optional per-device `displayName` and `room` values.
 
-Built-in classes: Standard (general settings), Critical (no automatic firmware update/reboot and immediate Offline confirmation), Test device (beta allowed, every confirmed Recovery and verbose detail), and Poor connection (five failures, 15-minute Recovery minimum, 300-second polling). Class values are editable, and every device override can be removed independently. Config Device Settings exposes reboot enablement, interval, immediate/maintenance-window mode and time per class and shows the devices assigned to the selected class plus each device's `scheduledReboot.scheduledFor`.
+The four stable presets remain `standard`, `critical`, `test`, and `poor-connection`. Up to ten categories can be named and ordered centrally. New categories start from general defaults or copy another category's policy settings only. Config Device Settings exposes reboot enablement, interval, immediate/maintenance-window mode and time per category and shows assigned devices plus each device's `scheduledReboot.scheduledFor`. Deleting an occupied category requires explicit reassignment; device IDs and per-device overrides remain unchanged.
+
+`displayName` and `room` are additive Node-RED-local presentation metadata keyed by the stable device ID. They are normalized to at most 80 characters and never replace the Shelly-reported `name`. Inventory, observation/finding and maintenance views expose the local values while retaining the raw name and technical ID for compatible automation and safe device selection.
 
 
 ### Uptime, reboot status and effective scheduling

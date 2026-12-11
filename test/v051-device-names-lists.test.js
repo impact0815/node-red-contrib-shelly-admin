@@ -92,7 +92,7 @@ test("display fallback order and sorting cover case-insensitive names, type tie-
   assert.deepEqual(sortDevices(devices, "type").map((item) => item.id), ["b", "a", "c"]);
 });
 
-function loadEditorHelpers(file, objectName, document) {
+function loadEditorHelpers(file, objectName, document, jquery) {
   const html = fs.readFileSync(path.join(root, "nodes", file), "utf8");
   const script = html.match(/<script type="text\/javascript">([\s\S]*?)<\/script>/)[1];
   const values = new Map();
@@ -104,7 +104,7 @@ function loadEditorHelpers(file, objectName, document) {
     console,
     window: { localStorage },
     RED: { settings: { lang: "en-US" }, _: (key) => key, validators: { number: () => () => true }, nodes: { registerType() {} } },
-    $() { throw new Error("jQuery must not be needed while registering editor helpers"); }
+    $: jquery || function () { throw new Error("jQuery must not be needed while registering editor helpers"); }
   };
   if (document) context.document = document;
   vm.runInNewContext(script, context, { filename: file });
@@ -126,6 +126,74 @@ test("all device editors persist sort selection and implement numeric IP orderin
       { id: "ten", ip: "192.0.2.10" },
       { id: "nine", ip: "192.0.2.9" }
     ], "ip"), (item) => item.id), ["nine", "ten"]);
+  }
+});
+
+test("Categories & Devices sort uses local room and floor with stable, deterministic ordering", () => {
+  const { helper, html, localStorage } = loadEditorHelpers("shelly-admin-config.html", "shellyAdminConfigEditor");
+  const devices = [
+    { id: "empty", name: "No location", room: "", floor: "", ip: "192.0.2.50" },
+    { id: "k10", name: "Lamp 10", room: "Kitchen", floor: "OG", ip: "192.0.2.10" },
+    { id: "office", name: "Desk", room: "office", floor: "EG", ip: "192.0.2.30" },
+    { id: "k2", name: "Lamp 2", room: "kitchen", floor: "OG", ip: "192.0.2.2" },
+    { id: "basement", name: "Boiler", room: " Basement ", floor: "KG", ip: "192.0.2.40" },
+    { id: "empty2", name: "No location 2", ip: "192.0.2.51" }
+  ];
+  const original = devices.map((device) => device.id);
+  assert.deepEqual(Array.from(helper.sortDevices(devices, "room"), (item) => item.id), ["basement", "k2", "k10", "office", "empty", "empty2"]);
+  assert.deepEqual(Array.from(helper.sortDevices(devices, "floor"), (item) => item.id), ["office", "basement", "k2", "k10", "empty", "empty2"]);
+  assert.deepEqual(devices.map((device) => device.id), original, "sorting cannot mutate the inventory");
+  helper.sortStorage("shelly-admin:sort:config-devices", "floor");
+  assert.equal(localStorage.getItem("shelly-admin:sort:config-devices"), "floor");
+  for (const mode of ["room", "floor"]) assert.match(html, new RegExp(`<option value="${mode}" data-i18n="shelly-admin-config.deviceSettings.sort`));
+  const libSorted = sortDevices(devices, "floor");
+  assert.deepEqual(libSorted.map((item) => item.id), ["office", "basement", "k2", "k10", "empty", "empty2"]);
+});
+
+test("device status hint is absent when empty but visible during loading and on errors", () => {
+  const status = { value: "", visible: true, text(value) { this.value = value; return this; }, toggle(show) { this.visible = show; return this; } };
+  const jquery = (selector) => { assert.equal(selector, "#node-config-device-settings-status"); return status; };
+  const { html, helper } = loadEditorHelpers("shelly-admin-config.html", "shellyAdminConfigEditor", null, jquery);
+  assert.match(html, /#node-config-device-settings-status:empty\{display:none\}/);
+  assert.match(html, /id="node-config-device-settings-status" class="form-tips" aria-live="polite"/);
+  helper.setDeviceSettingsStatus("Loading devices…");
+  assert.equal(status.visible, true);
+  assert.equal(status.value, "Loading devices…");
+  helper.setDeviceSettingsStatus("");
+  assert.equal(status.visible, false);
+  assert.equal(status.value, "");
+  helper.setDeviceSettingsStatus("Deploy this configuration node before loading its inventory.");
+  assert.equal(status.visible, true);
+  assert.match(status.value, /Deploy this configuration/);
+  helper.setDeviceSettingsStatus("   ");
+  assert.equal(status.visible, false);
+});
+
+test("category guidance points below in both locales, and new location sort labels are translated", () => {
+  for (const [language, expected] of [["en-US", { room: "Room", floor: "Floor/Level", below: /Select a category below/ }], ["de", { room: "Raum", floor: "Etage\/Ebene", below: /Unten eine Kategorie wählen/ }]]) {
+    const locale = JSON.parse(fs.readFileSync(path.join(root, "nodes/locales", language, "shelly-admin-config.json"), "utf8"))["shelly-admin-config"].deviceSettings;
+    assert.match(locale.help, expected.below);
+    assert.equal(locale.sortRoom, expected.room);
+    assert.equal(locale.sortFloor, expected.floor);
+  }
+});
+
+test("location sorting takes priority in both selected dropdown and menu, including unassigned locations", () => {
+  const document = new FakeDocument(["picker", "selected"]);
+  const { helper } = loadEditorHelpers("shelly-admin-config.html", "shellyAdminConfigEditor", document);
+  const devices = [
+    { id: "a", displayName: "Lamp", room: "Kitchen", floor: "EG", model: "Plug", ip: "192.0.2.1" },
+    { id: "b", displayName: "Boiler", model: "Plug", ip: "192.0.2.2" }
+  ];
+  for (const [mode, expected] of [["room", "Room: Kitchen"], ["floor", "Floor: EG"]]) {
+    helper.renderDeviceDropdown({ rootId: "picker", hiddenId: "selected", devices, selected: "a", sortBy: mode, emptyText: "Empty", onSelect() {} });
+    const [trigger, menu] = document.getElementById("picker").children;
+    assert.deepEqual(dropdownPartKeys(trigger).map((part) => part.key), mode === "room" ? ["room", "name", "floor", "type", "ip"] : ["floor", "name", "room", "type", "ip"]);
+    assert.equal(dropdownPartKeys(trigger)[0].tag, "STRONG");
+    assert.equal(dropdownPartKeys(trigger)[0].value, expected);
+    assert.equal(dropdownPartKeys(menu.children[0])[0].tag, "STRONG");
+    assert.equal(dropdownPartKeys(menu.children[1])[0].value, (mode === "room" ? "Room" : "Floor") + ": Not assigned");
+    assert.equal(document.getElementById("selected").value, "a");
   }
 });
 
@@ -184,7 +252,7 @@ function key(name) { return { key: name, preventDefault() {} }; }
 
 function dropdownPartKeys(element) {
   return element.children.filter((child) => child.tagName !== "#TEXT").map((child) => ({
-    key: child.className.match(/shelly-device-part-(name|type|ip)/)[1],
+    key: child.className.match(/shelly-device-part-(name|floor|room|type|ip)/)[1],
     tag: child.tagName,
     value: child.textContent
   }));
@@ -240,6 +308,41 @@ test("custom device dropdown bolds the sort key and supports arrows, Enter, Esca
     { key: "type", tag: "SPAN", value: "Shelly Plus 1" }
   ]);
   assert.deepEqual(dropdownPartKeys(document.getElementById("picker").children[1].children[0]), dropdownPartKeys(document.getElementById("picker").children[0]));
+});
+
+test("device dropdown shows assigned room beside the display name in every editor without changing selection or sorting", () => {
+  const editors = [
+    ["shelly-admin-config.html", "shellyAdminConfigEditor"],
+    ["shelly-admin-monitor.html", "shellyAdminMonitorEditor"],
+    ["shelly-admin-maintenance.html", "shellyAdminMaintenanceEditor"]
+  ];
+  for (const [file, objectName] of editors) {
+    const document = new FakeDocument(["picker", "selected"]);
+    const { helper } = loadEditorHelpers(file, objectName, document);
+    const devices = [
+      { id: "a", name: "machine-01", displayName: "Lamp", room: "Kitchen", model: "Plus 1", ip: "192.0.2.10" },
+      { id: "b", name: "machine-02", displayName: "Lamp", room: "Office", model: "Plus 1", ip: "192.0.2.11" },
+      { id: "c", name: "machine-03", displayName: "Lamp", room: "", model: "Plus 1", ip: "192.0.2.12" }
+    ];
+    let chosen = null;
+    for (const mode of ["name", "type", "ip"]) {
+      helper.renderDeviceDropdown({ rootId: "picker", hiddenId: "selected", devices, selected: "a", sortBy: mode, emptyText: "Empty", onSelect: (id) => { chosen = id; } });
+      const [trigger, menu] = document.getElementById("picker").children;
+      const keys = dropdownPartKeys(trigger);
+      assert.deepEqual(keys.map((item) => item.key), mode === "name" ? ["name", "room", "type", "ip"] : mode === "type" ? ["type", "name", "room", "ip"] : ["ip", "name", "room", "type"], file);
+      assert.equal(keys.find((part) => part.key === "room").value, "Room: Kitchen");
+      assert.equal(keys.find((part) => part.key === mode).tag, "STRONG");
+      assert.deepEqual(dropdownPartKeys(menu.children[1]).find((part) => part.key === "room").value, "Room: Office");
+      assert.equal(dropdownPartKeys(menu.children[2]).some((part) => part.key === "room"), false);
+      assert.match(trigger.title, /Room: Kitchen/);
+      assert.match(menu.children[1].title, /Room: Office/);
+      assert.equal(menu.children[2].title.includes("Room:"), false);
+      menu.children[1].dispatch("click");
+      assert.equal(document.getElementById("selected").value, "b");
+      assert.equal(chosen, "b");
+      assert.match(trigger.title, /Room: Office/);
+    }
+  }
 });
 
 test("type filter popovers are bounded by their in-dialog container and wrap option text", () => {
@@ -340,6 +443,37 @@ test("all three editors put the active sort key first and bold in selected and o
       assert.equal(rowParts[0].tag, "STRONG", `${file}: open ${sortBy} key bold`);
       assert.ok(triggerParts.slice(1).every((part) => part.tag === "SPAN"));
       assert.ok(rowParts.slice(1).every((part) => part.tag === "SPAN"));
+    }
+  }
+});
+
+
+test("floor and room distinguish duplicate local names across all three device selectors", () => {
+  for (const [file, name] of [
+    ["shelly-admin-config.html", "shellyAdminConfigEditor"],
+    ["shelly-admin-monitor.html", "shellyAdminMonitorEditor"],
+    ["shelly-admin-maintenance.html", "shellyAdminMaintenanceEditor"]
+  ]) {
+    const document = new FakeDocument(["picker", "selected"]);
+    const { helper } = loadEditorHelpers(file, name, document);
+    const devices = [
+      { id: "a", displayName: "Lamp", floor: "EG", room: "Bath", model: "Plus 1", ip: "192.0.2.10" },
+      { id: "b", displayName: "Lamp", floor: "OG", room: "Bath", model: "Plus 1", ip: "192.0.2.11" },
+      { id: "c", displayName: "Lamp", model: "Plus 1", ip: "192.0.2.12" }
+    ];
+    let chosen;
+    for (const mode of ["name", "type", "ip"]) {
+      helper.renderDeviceDropdown({ rootId: "picker", hiddenId: "selected", devices, selected: "a", sortBy: mode, emptyText: "Empty", onSelect: id => { chosen = id; } });
+      const [trigger, menu] = document.getElementById("picker").children;
+      const expected = mode === "name" ? ["name", "floor", "room", "type", "ip"] : mode === "type" ? ["type", "name", "floor", "room", "ip"] : ["ip", "name", "floor", "room", "type"];
+      assert.deepEqual(dropdownPartKeys(trigger).map(part => part.key), expected, file);
+      assert.equal(dropdownPartKeys(trigger).find(part => part.key === "floor").value, "Floor: EG");
+      assert.equal(dropdownPartKeys(menu.children[1]).find(part => part.key === "floor").value, "Floor: OG");
+      assert.ok(!dropdownPartKeys(menu.children[2]).some(part => ["floor", "room"].includes(part.key)));
+      assert.match(menu.children[1].title, /Floor: OG.*Room: Bath/);
+      menu.children[1].dispatch("click");
+      assert.equal(chosen, "b");
+      assert.equal(document.getElementById("selected").value, "b");
     }
   }
 });

@@ -1,31 +1,32 @@
 # Build and verification information
 
-Build date: 2026-12-10
-Version: 1.0.6
-Source baseline: complete 1.0.5 release archive `impact0815-node-red-contrib-shelly-admin-1.0.5-release.zip`
+Build date: 2026-12-11
+Version: 1.0.7
+Source baseline: published 1.0.6 release archive `impact0815-node-red-contrib-shelly-admin-1.0.6-release.zip`
 Node.js used for local verification: v24.22.1
 npm used for local verification: 11.21.2
 
 ## Compatibility retained
 
 - Existing Node-RED node type names, configuration-node IDs and `admin` references are unchanged.
-- State schema 2, inventory schema 3, history schema 2, observation schema 2, lifecycle schema 1, device-settings schema 1, backup-manifest schema 1, configuration-snapshot schema 1 and OTA-reconciliation schema 1 remain compatible.
+- State schema 2, inventory schema 3, history schema 2, observation schema 2, lifecycle schema 1, backup-manifest schema 1, configuration-snapshot schema 1 and OTA-reconciliation schema 1 remain compatible. The protected editor snapshot advances additively to device-settings schema 3 and category definitions use schema 1.
+- The four published category IDs, existing device assignments, config-node IDs, `admin` references, per-device overrides, credentials, inventory, history, findings and runtime state are preserved automatically.
 - Node.js `>=18` remains declared for the 1.0.x line; Node.js 20+ is recommended because 18 is end-of-life.
 
 ## Completed automated verification
 
 - Dependency-free JavaScript/JSON lint plus Python AST and shell syntax validation.
-- Dependency-free lint validated 125 source files and JSON examples.
-- 284 Node.js regression tests passed; 0 failed, skipped, cancelled or todo.
-- Experimental coverage: 87.62% lines, 70.28% branches and 85.66% functions. The measured set includes the HTTP/TLS hotfix, Dashboard availability reconciliation, lint, npm-pack, import-safe release-build, and self-contained ZIP helpers loaded by their regression tests.
+- Dependency-free lint validated 128 source files and JSON examples.
+- 301 Node.js regression tests passed; 0 failed, skipped, cancelled or todo.
+- Historical experimental coverage (pre-floor draft): 83.17% lines, 70.56% branches and 81.78% functions; not re-measured for the floor extension. The measured set includes the HTTP/TLS hotfix, Dashboard availability reconciliation, category-editor synchronization, lint, npm-pack, import-safe release-build, and self-contained ZIP helpers loaded by their regression tests.
 - Release ZIP creation, verification and audit extraction use only Node.js built-ins. Tests cover deterministic hashes, UTF-8/safe forward-slash names, expected source/release entries, embedded TGZ bytes, extraction, unsafe roots, and project/output/dist paths with spaces.
 - Release building and release auditing share one cross-platform npm resolver. Build regression tests cover Windows Node/npm JavaScript CLI execution, `npm.cmd` fallback, exact `pack --pack-destination` arguments, inherited output, and spaced project/dist paths.
 - Native Windows npm 11 empty-array pack output is covered: the audit resolves exactly one TGZ from its fresh private destination, rejects no/ambiguous tarballs, unpacks the resolved bytes, and still detects package-only secrets.
 - Windows npm execution is regression-tested for `npm_execpath` JavaScript CLIs, `npm.cmd`/batch shims, extensionless npm shims, paths with spaces, and exact `npm pack` argument preservation. POSIX remains shell-free.
 - Windows/PowerShell lint compatibility is regression-tested: shell contents are streamed to `bash -n -s`, no native `C:\...` path is passed to Git Bash, and real shell syntax failures still fail the gate.
 - Mandatory release audit passed for repository source and exact `npm pack --ignore-scripts` contents.
-- `npm publish --dry-run` passed its full `prepublishOnly` lifecycle and produced the expected 1.0.6 package inventory.
-- npm dry-run package inventory: 135 files, 489.9 kB packed, 1.8 MB unpacked.
+- The preceding 1.0.7 room draft passed `npm publish --dry-run`; for this floor update the confirmed checks are `npm run release:build` (including tests and three-scope secret/privacy gate), archive checks and an isolated offline TGZ install.
+- npm pack inventory: 140 files, approximately 522 kB packed, 1.9 MB unpacked. No npm publish action was performed during this floor update.
 - Source and package audit includes private-key variants, Authorization secrets, provider tokens, JWTs, URL credentials, populated secret fields, sensitive files, backups, email addresses, RFC1918/private DNS/MAC/device identifiers and optional local environment values.
 - Synthetic fixtures are admitted only by rule-specific, path-specific allowlist entries carrying a reason.
 - HTTPS automatic-protocol regression verifies fail-closed TLS/certificate handling and reachability-only HTTP fallback with recorded downgrade evidence.
@@ -38,7 +39,9 @@ npm used for local verification: 11.21.2
 - The included publication workflow is regression-checked for Node.js 24, `npm ci`, the mandatory source/package gate, publication dry-run, Trusted Publishing/OIDC, provenance, and absence of long-lived npm tokens.
 - Every supplied Function node has an Info contract; every example has a guide/comment node; security-sensitive runtime modules have module/security-boundary comments.
 - English and German READMEs lead with an aligned Shelly-user feature tour covering fleet inventory, health, Dashboard, measurements, findings, firmware, backups, drift, scheduled care, authentication, optional HTTPS and local operation; safety guidance remains directly adjacent.
-- Built TGZ, source ZIP, release ZIP, Dashboard JSON and bilingual release notes are re-opened by the final audit and covered by `SHA256SUMS-1.0.6.txt`.
+- Floor regression covers editable floor suggestions, stable categories and IDs, independent room clearing, real Dashboard filter/sort/group behavior, both examples and the three selectors.
+- Category and identity regression covers lossless 1.0.6 migration, stable IDs, editable category names, immediate `Order / delete` synchronization for the rename-then-add fifth-category workflow, ordering, the ten-category ceiling, settings-only copies, occupied-category reassignment, per-device override preservation, local display-name/room normalization, raw-name preservation, inventory/observation/maintenance propagation, Dashboard use and editor controls. Device dropdown regression checks room labels, unassigned-room fallback, selected values, tooltips, stable IDs, and all sort modes in the Config, Monitor and Maintenance editors.
+- Built TGZ, source ZIP, release ZIP, Dashboard JSON, category example and bilingual release notes are re-opened by the final audit and covered by `SHA256SUMS-1.0.7.txt`.
 
 ## Environment limitations
 
@@ -49,3 +52,18 @@ npm used for local verification: 11.21.2
 - Restore remains preview-only; automatic restore execution is not implemented.
 
 Operational recommendation: use Stable-only, dry-run, exact pilot selection, encrypted backups, stable power/network, authorized scan ranges, an isolated trusted network for first private-key bootstrap, and supervised sequential rollout. Complete representative Gen1/Gen2/Gen3/Gen4 hardware tests before broad production use.
+
+
+## Optional floors and the updated Dashboard (unpublished 1.0.7)
+
+The **Device settings** editor now stores `floor` in the existing per-device `deviceSettings` map, alongside `displayName` and `room`. All three values are presentation-only and keyed by the unchanged Shelly ID; none is pushed to the Shelly device. Floor is optional, max. 80 characters. The input is an editable datalist with initial suggestions `KG`, `EG`, `OG`, `DG`, `Sonstige` and all previously used custom floors. No floor taxonomy or building administrator is required. A room name can occur on more than one floor. An empty floor means *Not assigned*. Legacy 1.0.6/earlier or 1.0.7 configs without a `floor` load with an empty floor, keeping original room, category, name, IP, credentials and device ID. Clearing a floor removes the floor assignment on the next inventory refresh, not the room or name.
+
+The complete importable FlowFuse Dashboard 2 example, `08-dashboard-safe-change-tls-1.0.7.json`, consumes `displayName`, `room`, `floor`, `categoryName` and unchanged `name`. It retains the previous TLS, safe-change, firmware, backup/restore planning, power, health and Findings components and guards. You can search the local name, original name, floor, room, model, category or IP; use independent floor/room/category/status filters; sort by name, floor, room, device category, status or numeric IP; and group cards by floor or by floor-qualified room (two bathrooms on separate floors remain distinct). The existing hardware-type, generation, firmware, power and other controls remain. Unassigned floors/rooms are shown as such and are filterable. The Node-RED Config, Monitor and Maintenance selectors show `Floor: ...`/`Etage: ...` only when set, followed by the room, while selection remains based on the stable ID.
+
+For an existing Dashboard, **export and disable** the old tab before importing the replacement; avoid parallel copies. On the imported `Shelly HTTP (authenticated)` request node, choose your existing Shelly Admin configuration; credentials are not embedded in the example. Deploy then run a read-only inventory refresh and check that the assigned floor and room are visible. Node-RED and FlowFuse Dashboard must already be installed; `@flowfuse/node-red-dashboard` is declared in the flow's `global-config`. The full release set includes a ready-to-install npm TGZ and source/release ZIPs; it is deliberately **not published** to npm or GitHub. Before publication, run `npm run release:build` (including the mandatory source, npm-pack and distribution secret/privacy audit).
+
+## Unpublished 1.0.7: category-scoped Dashboard Crit
+
+Added a persistent, independently configurable `dashboardCritical` boolean per category, backwards-compatible migration from stable category IDs, settings-copy behavior, and matching Dashboard UI/server-side switching protection. Updated both dashboard examples, bilingual docs and regressions. Not published.
+
+The 1.0.7 category editor now has a single prominent selector, contextual policy heading, separate management actions and conditional device transfer. All persisted category fields keep their existing format; dashboard Critical is a per-category boolean.

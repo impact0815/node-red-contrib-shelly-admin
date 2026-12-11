@@ -1,7 +1,7 @@
 {
   "name": "@impact0815/node-red-contrib-shelly-admin",
-  "version": "1.0.6",
-  "description": "Safety-first local Shelly Gen1-Gen4 fleet operations with guarded maintenance, encrypted backups, configuration drift and Easy-RSA HTTPS certificate automation.",
+  "version": "1.0.7",
+  "description": "Safety-first local Shelly Gen1-Gen4 fleet operations with managed categories, local display names, rooms, optional floors, guarded maintenance, encrypted backups, drift and optional HTTPS automation.",
   "keywords": [
     "node-red",
     "shelly",
@@ -13,7 +13,11 @@
     "backup",
     "configuration-drift",
     "tls",
-    "easy-rsa"
+    "easy-rsa",
+    "device-categories",
+    "device-display-names",
+    "rooms",
+    "device-floors"
   ],
   "license": "MIT",
   "author": "impact0815",

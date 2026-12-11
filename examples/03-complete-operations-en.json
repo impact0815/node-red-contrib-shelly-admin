@@ -71,7 +71,8 @@
     "scheduledRebootIntervalDays": 7,
     "scheduledRebootMode": "maintenance-window",
     "scheduledRebootTime": "03:00",
-    "showBetaFirmwareNotices": false
+    "showBetaFirmwareNotices": false,
+    "deviceCategories": "{\"schema\":\"shelly-admin.device-categories/1\",\"categories\":[{\"id\":\"standard\",\"name\":\"Standard\",\"order\":0},{\"id\":\"critical\",\"name\":\"Critical\",\"order\":1},{\"id\":\"test\",\"name\":\"Test device\",\"order\":2},{\"id\":\"poor-connection\",\"name\":\"Poor connection\",\"order\":3}]}"
   },
   {
     "id": "comment-guide-en",

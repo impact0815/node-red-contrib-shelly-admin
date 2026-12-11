@@ -139,7 +139,7 @@
       "noBaselines": "Noch keine Baseline verfügbar.",
       "resolvedErrors": "Aufgelöste Fehler",
       "noResolved": "Keine aufgelösten Fehler gespeichert.",
-      "deviceClass": "Geräteklasse",
+      "deviceClass": "Gerätekategorie",
       "overrides": "Geräte-Overrides",
       "inherited": "Keine (geerbt)",
       "note": "Notiz / Bezeichnung",

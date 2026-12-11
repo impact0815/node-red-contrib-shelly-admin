@@ -1,0 +1,132 @@
+[
+  {
+    "id": "f107000000000001",
+    "type": "tab",
+    "label": "Shelly Admin · Category management 1.0.7",
+    "disabled": false,
+    "info": "Commented, read-only example for the 1.0.7 category editor. Open the shared config node through the Discovery node, then use Device settings → Category management. The example contains no credentials or real device assignment."
+  },
+  {
+    "id": "f107000000000002",
+    "type": "shelly-admin-config",
+    "name": "Shelly Admin category example 1.0.7",
+    "targets": "192.0.2.0/24",
+    "autoSubnets": false,
+    "contextStore": "file",
+    "firmwarePolicy": "stable",
+    "pollIntervalSeconds": 60,
+    "offlineFailureThreshold": 3,
+    "recoveryMinOfflineMinutes": 5,
+    "showBetaFirmwareNotices": false,
+    "protocol": "http",
+    "tlsRejectUnauthorized": true,
+    "deviceCredentials": "{}",
+    "desiredState": "{}",
+    "configurationSnapshotsEnabled": true,
+    "backupRetentionCount": 10,
+    "backupRetentionDays": 90,
+    "backupFreshnessDays": 30,
+    "deviceCategories": "{\"schema\":\"shelly-admin.device-categories/1\",\"categories\":[{\"id\":\"standard\",\"name\":\"Standard\",\"order\":0,\"dashboardCritical\":false},{\"id\":\"critical\",\"name\":\"Critical\",\"order\":1,\"dashboardCritical\":true},{\"id\":\"test\",\"name\":\"Test device\",\"order\":2,\"dashboardCritical\":false},{\"id\":\"poor-connection\",\"name\":\"Poor connection\",\"order\":3,\"dashboardCritical\":false},{\"id\":\"category-outdoor-example\",\"name\":\"Outdoor devices\",\"order\":4,\"dashboardCritical\":false}]}",
+    "deviceClassSettings": "{\"category-outdoor-example\":{\"pollIntervalSeconds\":300,\"offlineFailureThreshold\":5,\"recoveryMinOfflineMinutes\":15}}",
+    "deviceSettings": "{}"
+  },
+  {
+    "id": "f107000000000003",
+    "type": "shelly-admin-discovery",
+    "z": "f107000000000001",
+    "name": "Open me to reach the shared config node",
+    "admin": "f107000000000002",
+    "mode": "full",
+    "x": 470,
+    "y": 220,
+    "wires": [
+      [
+        "f107000000000007"
+      ],
+      [
+        "f107000000000007"
+      ],
+      [
+        "f107000000000008"
+      ]
+    ]
+  },
+  {
+    "id": "f107000000000004",
+    "type": "inject",
+    "z": "f107000000000001",
+    "name": "Optional read-only scan",
+    "props": [
+      {
+        "p": "action",
+        "v": "scan",
+        "vt": "str"
+      },
+      {
+        "p": "mode",
+        "v": "full",
+        "vt": "str"
+      }
+    ],
+    "once": false,
+    "x": 180,
+    "y": 220,
+    "wires": [
+      [
+        "f107000000000003"
+      ]
+    ]
+  },
+  {
+    "id": "f107000000000005",
+    "type": "comment",
+    "z": "f107000000000001",
+    "name": "1 · Select category: one highlighted selector",
+    "info": "In Categories & Devices → Category configuration, Select category is the highlighted primary selector. It controls Category name, Mark as critical, Category policies: [category], and Assigned devices & maintenance. The stable ID, not the display name, controls legacy protection: renaming original critical to Gen1 leaves its flag on, while naming a new category Critical does not automatically turn it on.\n\nDE: Im Reiter Kategorien & Geräte unter Kategoriekonfiguration die Kategorie auswählen. Kategoriename, Als kritisch markieren, Kategorierichtlinien und Zugeordnete Geräte & Wartung folgen dieser Auswahl. Gerätekonfiguration: Gerät auswählen → Geräteidentität & Standort → Kategoriezuordnung → Gerätespezifische Richtlinien → Gerätestatus & Wartung. Auf Kategorienebene Allgemeine Einstellungen verwenden; auf Geräteebene Kategorieeinstellungen verwenden.",
+    "x": 300,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "f107000000000006",
+    "type": "comment",
+    "z": "f107000000000001",
+    "name": "2 · Add from defaults or another category",
+    "info": "In Add, reorder or delete categories enter a name, choose General defaults or a source category, then Add. The new category is selected immediately. Copying an existing category also copies the Dashboard Critical flag, but not the source device assignment, ID, overrides, history or runtime state. This example has five categories and no device assignments or credentials.\n\nDE: Im Reiter Kategorien & Geräte unter Kategoriekonfiguration die Kategorie auswählen. Kategoriename, Als kritisch markieren, Kategorierichtlinien und Zugeordnete Geräte & Wartung folgen dieser Auswahl. Gerätekonfiguration: Gerät auswählen → Geräteidentität & Standort → Kategoriezuordnung → Gerätespezifische Richtlinien → Gerätestatus & Wartung. Auf Kategorienebene Allgemeine Einstellungen verwenden; auf Geräteebene Kategorieeinstellungen verwenden.",
+    "x": 320,
+    "y": 110,
+    "wires": []
+  },
+  {
+    "id": "f107000000000009",
+    "type": "comment",
+    "z": "f107000000000001",
+    "name": "3 · Move, delete, or transfer occupied category",
+    "info": "The highlighted Select category choice is the same category targeted by Move up, Move down and Delete. Transfer devices is hidden until Delete is clicked on a category with assigned devices. Choose a different target and confirm again. Save/Deploy persists IDs and the independent dashboardCritical field in the existing deviceCategories format; at most 10 categories and at least one must remain.\n\nDE: Im Reiter Kategorien & Geräte unter Kategoriekonfiguration die Kategorie auswählen. Kategoriename, Als kritisch markieren, Kategorierichtlinien und Zugeordnete Geräte & Wartung folgen dieser Auswahl. Gerätekonfiguration: Gerät auswählen → Geräteidentität & Standort → Kategoriezuordnung → Gerätespezifische Richtlinien → Gerätestatus & Wartung. Auf Kategorienebene Allgemeine Einstellungen verwenden; auf Geräteebene Kategorieeinstellungen verwenden.",
+    "x": 330,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "id": "f107000000000007",
+    "type": "debug",
+    "z": "f107000000000001",
+    "name": "Read-only discovery result",
+    "active": true,
+    "complete": "true",
+    "x": 760,
+    "y": 210,
+    "wires": []
+  },
+  {
+    "id": "f107000000000008",
+    "type": "debug",
+    "z": "f107000000000001",
+    "name": "Discovery errors",
+    "active": true,
+    "complete": "true",
+    "x": 740,
+    "y": 270,
+    "wires": []
+  }
+]
