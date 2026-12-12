@@ -122,7 +122,8 @@
       "settings": "Einstellungen",
       "status": "Aktueller Status",
       "devices": "Geräteübersicht",
-      "history": "Historie"
+      "history": "Historie",
+      "security": "Sicherheit"
     },
     "common": {
       "unavailable": "Nicht verfügbar"
@@ -240,6 +241,89 @@
       "noneAction": "Keine",
       "all": "Typen: alle",
       "count": "Typen: {selected} von {total}"
+    },
+    "security": {
+      "copyStatus": "Status kopieren",
+      "statusCopied": "Status kopiert",
+      "copyUnavailable": "Kopieren nicht verfügbar: Statustext manuell markieren.",
+      "overview": "Authentifizierungsübersicht",
+      "refresh": "Aktualisieren",
+      "selectionHelp": "Erkannte Geräte nach ID auswählen oder ausdrücklich alle markieren. Audit prüft den aktuellen Schutzstatus je Gerät.",
+      "deviceSelection": "Geräteauswahl für Sicherheit",
+      "all": "Alle erkannten Geräte",
+      "passwordManagement": "Passwortverwaltung",
+      "action": "Aktion",
+      "newPassword": "Neues Passwort",
+      "confirmPassword": "Passwort bestätigen",
+      "externalNodesWarning": "⚠ Warnung: Andere Shelly-Nodes oder Integrationen außerhalb von Shelly Admin, die auf diese Geräte zugreifen, müssen ihre gespeicherten Passwörter ebenfalls zeitnah aktualisieren. Andernfalls können wiederholte Anmeldeversuche mit dem alten Passwort unerwartetes Verhalten, HTTP 429 (zu viele Anfragen) und zeitweise Unerreichbarkeit verursachen. Shelly Admin aktualisiert die Zugangsdaten fremder Nodes nicht automatisch.",
+      "passwordHelp": "Neues Gerätepasswort zweimal eingeben. Für einen Probelauf direkt „Ausführen“ klicken — KEIN Speichern und KEIN Deploy notwendig. Erst Ergebnis prüfen; für echte Rotation Probelauf ausschalten und ausdrücklich bestätigen. Passwort nur einmalig über den berechtigungsgeschützten Node-RED-Admin-Endpunkt; niemals in Nachrichten, Debug oder Dashboard. Nach echter Ausführung oder Schließen werden beide Eingaben gelöscht. Node-RED-Editor per HTTPS nutzen. Nicht MQTT.",
+      "execution": "Ausführung und Prüfung",
+      "dryRun": "Probelauf (keine Änderung)",
+      "configPassword": "Neues Passwort auch in Config übernehmen",
+      "configPasswordHelp": "Optional nur bei „Alle Geräte“ und „Passwort rotieren“. Das allgemeine Shelly-Admin-Config-Passwort wird erst geändert, wenn alle erkannten Geräte rotiert, verifiziert und deren Zugangsdaten sicher gespeichert sind. Bei Teilerfolg, Fehlern oder Probelauf bleibt das bisherige Config-Passwort erhalten. Geräteprofile und IDs bleiben unverändert.",
+      "configSyncStatus": "Config-Passwortübernahme",
+      "configSyncStates": {
+        "updated": "Gespeichert",
+        "withheld": "Nicht gespeichert (Rotation unvollständig)",
+        "dry-run": "Nicht gespeichert (Probelauf)",
+        "failed": "Sicheres Speichern fehlgeschlagen",
+        "not-requested": "Nicht angefordert"
+      },
+      "http": "HTTP im isolierten vertrauenswürdigen LAN erlauben",
+      "httpHelp": "Nur in einem isolierten vertrauenswürdigen LAN; Zugangsdaten werden ohne TLS übertragen. Geprüftes HTTPS bevorzugen.",
+      "httpFallback": "Wenn kein HTTPS verfügbar, dann Fallback auf HTTP",
+      "httpFallbackHelp": "Standardmäßig aus. Zuerst zertifikatgeprüftes HTTPS versuchen. Nur Verbindungsfehler erlauben HTTP im isolierten vertrauenswürdigen LAN, niemals Zertifikats- oder Authentifizierungsfehler. Passwörter werden über HTTP unverschlüsselt übertragen. Unabhängig von der Freigabe explizit konfigurierter HTTP-Geräte.",
+      "executionHelp": "1. Einzelnes Gerät auswählen. 2. Mit aktiviertem „Probelauf“ auf „Ausführen“ klicken: keine Änderung. 3. Ergebnisse prüfen. 4. Für echte Änderung Probelauf ausschalten, erneut ausführen und bestätigen. Bei Entfernung zusätzliche Bestätigung. Kein Passwort-Deploy nötig.",
+      "execute": "Ausführen",
+      "confirmMissing": "Vor dem Fortfahren das Passwort bestätigen.",
+      "confirmMismatch": "Neues Passwort und Bestätigung müssen exakt übereinstimmen.",
+      "updated": "Geändert",
+      "verified": "Verifiziert",
+      "planned": "Geplant",
+      "skipped": "Übersprungen",
+      "outcomes": {
+        "skipped-unchanged": "Übersprungen — unverändert",
+        "planned": "Geplant",
+        "updated": "Geändert"
+      },
+      "notices": {
+        "AUTH_PASSWORD_UNCHANGED": "Das neue Passwort entspricht dem verifizierten aktuellen Gerätepasswort. Eine Rotation ist nicht nötig.",
+        "AUTH_PASSWORD_CONFIG_MATCH": "Das neue Passwort entspricht dem allgemeinen Shelly-Admin-Config-Passwort. Das bedeutet nicht automatisch, dass das Gerät es bereits verwendet; eine nötige Änderung bleibt erlaubt.",
+        "AUTH_CURRENT_PASSWORD_UNKNOWN": "Das aktuelle Gerätepasswort konnte nicht verifiziert werden. Keine Aussage über Wiederverwendung; keine Rotation versucht."
+      },
+      "failed": "Fehlgeschlagen",
+      "actions": {
+        "auth-audit": "Authentifizierung prüfen",
+        "auth-set": "Passwort setzen",
+        "auth-set-default": "Standardpasswort setzen",
+        "auth-rotate": "Passwort rotieren",
+        "auth-remove": "Authentifizierung entfernen",
+        "auth-verify": "Authentifizierung verifizieren"
+      },
+      "explain": {
+        "auth-audit": "Schutzstatus der ausgewählten Geräte lesen. Keine Passwortänderung.",
+        "auth-set": "Das eingegebene Passwort nur für ausgewählte, bisher ungeschützte Geräte setzen. Bereits geschützte Geräte werden übersprungen; gemischte Auswahl wird geräteweise behandelt.",
+        "auth-set-default": "Gezielt EIN gemeinsames Standardpasswort an ausgewählte ungeschützte Geräte vergeben (auch bei Auswahl aller). Bereits geschützte Geräte werden übersprungen. Ein gemeinsames Passwort erhöht bei Kompromittierung das Risiko.",
+        "auth-rotate": "Bestehende Passwörter nur auf ausgewählten, bereits geschützten Geräten ersetzen. Ungeschützte Geräte werden übersprungen; aktuelle Zugangsdaten müssen funktionieren.",
+        "auth-remove": "Vorhandenen Schutz nur auf geschützten Geräten entfernen. Zusätzliche Bestätigung nötig.",
+        "auth-verify": "Zugriff und Durchsetzung der Authentifizierung nur lesend überprüfen. Keine Passwortänderung."
+      },
+      "useTab": "Geräte auswählen und diese Aktion im Reiter Sicherheit ausführen.",
+      "policyRequired": "Neues Passwort eingeben.",
+      "policyLength": "Kompatibilitätsrichtlinie: 8–128 Zeichen (Betreibergrenze, keine belegte Shelly-API-Grenze).",
+      "policyEncoding": "Kompatibilitätsrichtlinie: nur druckbares ASCII (Leerzeichen und Sonderzeichen erlaubt; Unicode/Steuerzeichen nur nach gerätespezifischen Tests).",
+      "policyWeak": "Dieses Passwort ist ein häufiges oder vorhersehbares Muster. Ein einzigartiges zufälliges Passwort wählen.",
+      "qualityPassphrase": "Lange Passphrase: Zeichengruppen sind optional; Zufälligkeit und Einmaligkeit prüfen.",
+      "qualityGood": "Gute Länge und Vielfalt; Einmaligkeit ist weiterhin wichtig.",
+      "qualityAdvice": "Tipp: einzigartige zufällige Passphrase, möglichst 16+ Zeichen. Groß-/Kleinbuchstaben, Ziffern und Sonderzeichen nach Möglichkeit mischen.",
+      "policyHelp": "Offiziell belegte Shelly-Gen1-/Gen2+-API-Mindest-/Höchstlänge und Zeichenregeln: nicht angegeben. Betreiber-Kompatibilitätsrichtlinie: 8–128 druckbare ASCII-Zeichen, einschließlich Leerzeichen und Interpunktion; keine Firmware-Garantie. Einzigartige zufällige Passwörter bevorzugen, 16+ Zeichen empfohlen. Jedes Modell/Firmware vor Flotteneinsatz testen.",
+      "startedAt": "Versuch gestartet",
+      "requested": "Sicherheitsaktion angenommen; Status prüfen.",
+      "rejected": "Sicherheitsaktion abgelehnt; Status prüfen.",
+      "failedRequest": "Sicherheitsanfrage fehlgeschlagen (Code: {code}). Deploy und Berechtigungen prüfen.",
+      "editorTlsRequired": "Node-RED-Editor über HTTPS aufrufen, bevor ein neues Gerätepasswort übertragen wird.",
+      "messageCredential": "Nur Nachrichten-API: gespeichertes Passwort",
+      "messageCredentialHelp": "Nur für per msg.action gestartete Geräte-Passwortaktionen. Hier konfigurieren und anschließend Node speichern und Flow deployen. Für „Sicherheit → Ausführen“ NICHT erforderlich; dort neues Passwort zweimal eingeben und ohne Deploy testen."
     }
   }
 }

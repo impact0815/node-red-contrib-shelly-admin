@@ -1,3 +1,26 @@
+# 1.0.8 unpublished release candidate (2026-12-12)
+
+Source: unpublished 1.0.8 release-ready bundle with credential synchronization and guarded HTTP-401 fallback corrections. User reported successful fleet rotation on an earlier field build; hardware acceptance of *this exact* bundle after the later UI fixes and restart/config-sync path remains an operator gate. MQTT administration is deferred to 1.0.9.
+
+The rest of this file below is **historical 1.0.7 verification**, not evidence that this 1.0.8 build passed those exact counts. Current 1.0.8 test counts, gates and checks must be taken from the local release validation and `RELEASE.md`.
+
+
+## 1.0.8 credential-sync and HTTP-401 fallback verification addendum (unpublished)
+
+- 2026-12-12, Linux Node.js v24.22.1 / npm 11.21.2: 386/386 Node.js tests passed, 0 failed/skipped; dependency-free lint passed. Experimental coverage: 83.04% lines, 72.29% branches, 82.33% functions.
+- `npm run release:build` passed the mandatory source + exact npm-pack + distribution archives/JSON + secrets/privacy scans (226 source, 154 packed, 606 distribution text files; 141 JSON files scanned; synthetic allowlist entries separately accounted for).
+- New tests cover default-profile inheritance, IP-to-stable-ID discovery, authenticated request/control use, verified-401 one-shot fallback on unchanged HTTPS endpoint, no retry on non-401/TLS/timeouts/403, per-device serialized credential saves, store failure, concurrent/partial device outcomes and encrypted credential record replay into a new resolver.
+- Local unit tests cannot attest the installed Node-RED engine's on-disk credential flush semantics or physical Shelly firmware support; real Node-RED save/restart and hardware access are outstanding blocking release checks. No remote git or npm publication was attempted.
+
+## Verification for this 1.0.8 candidate
+
+- On Linux / Node 24.22.1 / npm 11.21.2, `npm ci`, lint, **375/375** Node.js tests, and `npm run test:coverage` passed (82.95% lines, 72.20% branches, 82.22% functions overall).
+- `npm run release:build` passed source, exact npm-pack, ZIP/distribution, Secret/Privacy and SHA-256 manifest gates, generating **10** files (9 payloads plus manifest).
+- `npm publish --dry-run --access public --registry=https://registry.npmjs.org` completed with the prepublishOnly check and without publication. The unauthenticated-login warning is expected for the local dry run and does not validate npm owner permissions/OIDC credentials.
+- The Windows CI matrix and regression tests cover native npm resolver, Windows shim paths, archive path spacing and cross-platform ZIP output, but **native Windows and macOS runners were not executed in this workspace**; CI must pass on GitHub before release.
+- A prior real fleet password rotation succeeded per user report. There is **no verified hardware test of the entire latest candidate**, optional general-config credential sync after Node-RED restart, or rollback behavior; these remain manual gates.
+- The published GitHub tag, npm package version and remote repository state were not modified or validated by this local build.
+
 # Build and verification information
 
 Build date: 2026-12-11

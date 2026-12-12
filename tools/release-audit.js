@@ -244,12 +244,15 @@ function scanDist() {
     `impact0815-node-red-contrib-shelly-admin-${version}-release.zip`,
     `08-dashboard-safe-change-tls-${version}.json`,
     `09-category-management-${version}.json`,
+    `10-device-auth-audit-${version}.json`,
+    `11-security-message-api-${version}.json`,
     `RELEASE-NOTES-${version}.md`,
     `RELEASE-NOTES-${version}.de.md`,
     `SHA256SUMS-${version}.txt`
   ];
   for (const name of required) if (!fs.existsSync(path.join(dist, name))) add("dist", name, "missing-release-asset");
   if (findings.some((item) => item.includes("missing-release-asset"))) return;
+  verifyDistributionChecksums(dist, required);
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "shelly-release-dist-"));
   try {
     const npmDirectory = path.join(temp, "npm");
@@ -263,10 +266,32 @@ function scanDist() {
       const projectDirectory = path.join(destination, "node-red-contrib-shelly-admin");
       scanTree(fs.existsSync(projectDirectory) ? projectDirectory : destination, "dist");
     }
-    const flow = JSON.parse(fs.readFileSync(path.join(dist, required[3]), "utf8"));
-    if (!Array.isArray(flow) || !flow.length) add("dist", required[3], "dashboard-flow-empty");
-    inspectJsonSecrets(flow, "dist", required[3]);
+    for (const name of required.filter((item) => item.endsWith(".json"))) {
+      const flow = JSON.parse(fs.readFileSync(path.join(dist, name), "utf8"));
+      if (!Array.isArray(flow) || !flow.length) add("dist", name, "release-example-empty");
+      inspectJsonSecrets(flow, "dist", name);
+    }
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }
+}
+
+function verifyDistributionChecksums(dist, required) {
+  const checksumName = `SHA256SUMS-${version}.txt`;
+  const expected = required.filter((name) => name !== checksumName).sort();
+  const checksums = fs.readFileSync(path.join(dist, checksumName), "utf8").trim().split(/\r?\n/);
+  const seen = new Set();
+  for (const line of checksums) {
+    const match = /^([a-f0-9]{64})  ([^/\\]+)$/.exec(line);
+    if (!match) { add("dist", checksumName, "invalid-checksum-line"); continue; }
+    const [, digest, filename] = match;
+    if (seen.has(filename) || !expected.includes(filename)) {
+      add("dist", checksumName, "unexpected-or-duplicate-checksum-entry");
+      continue;
+    }
+    seen.add(filename);
+    const actual = crypto.createHash("sha256").update(fs.readFileSync(path.join(dist, filename))).digest("hex");
+    if (actual !== digest) add("dist", filename, "checksum-mismatch");
+  }
+  for (const filename of expected) if (!seen.has(filename)) add("dist", filename, "missing-checksum-entry");
 }

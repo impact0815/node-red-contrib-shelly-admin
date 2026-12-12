@@ -122,7 +122,8 @@
       "settings": "Settings",
       "status": "Current Status",
       "devices": "Device Overview",
-      "history": "History"
+      "history": "History",
+      "security": "Security"
     },
     "common": {
       "unavailable": "Not available"
@@ -240,6 +241,89 @@
       "noneAction": "None",
       "all": "Types: all",
       "count": "Types: {selected} of {total}"
+    },
+    "security": {
+      "copyStatus": "Copy status",
+      "statusCopied": "Status copied",
+      "copyUnavailable": "Copy unavailable: select the status text manually.",
+      "overview": "Authentication overview",
+      "refresh": "Refresh",
+      "selectionHelp": "Choose discovered devices by ID, or explicitly select all. Audit checks each device’s current protection state.",
+      "deviceSelection": "Security device selection",
+      "all": "All discovered devices",
+      "passwordManagement": "Password management",
+      "action": "Action",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm password",
+      "externalNodesWarning": "⚠ Warning: Other Shelly nodes or integrations outside Shelly Admin that access these devices must have their stored passwords updated promptly too. Repeated attempts using the old password may otherwise cause unexpected behavior, HTTP 429 (too many requests) errors and temporary unreachability. Shelly Admin does not automatically update credentials in other nodes.",
+      "passwordHelp": "Enter and confirm the new device password. Click Execute for a dry run immediately — NO save or deploy is needed. Review the result; for a real rotation, uncheck Dry run and explicitly confirm. The one-time password goes only through the permission-protected Node-RED admin endpoint, never messages, Debug or Dashboard. Both inputs are cleared after a live attempt or closing the editor. Use HTTPS for the Node-RED editor. Not MQTT.",
+      "execution": "Execution & verification",
+      "dryRun": "Dry run (no changes)",
+      "configPassword": "Also save new password in config",
+      "configPasswordHelp": "Optional for Rotate all devices only. Changes the general Shelly Admin config password only after every discovered device is rotated, verified and its credential securely stored. On partial failure, skip or dry run, the old config password is preserved. Device-specific profiles and IDs are unchanged.",
+      "configSyncStatus": "Config password sync",
+      "configSyncStates": {
+        "updated": "Saved",
+        "withheld": "Not saved (incomplete rotation)",
+        "dry-run": "Not saved (dry run)",
+        "failed": "Secure save failed",
+        "not-requested": "Not requested"
+      },
+      "http": "Allow HTTP on an isolated trusted LAN",
+      "httpHelp": "Only on an isolated trusted LAN; credentials are transmitted without TLS. Verified HTTPS is preferred.",
+      "httpFallback": "If HTTPS unavailable, fall back to HTTP",
+      "httpFallbackHelp": "Off by default. Try certificate-verified HTTPS first. Only connection failures permit HTTP on a trusted isolated LAN; never certificate or authentication failures. Passwords travel unencrypted over HTTP. Different from allowing an explicitly HTTP-configured device.",
+      "executionHelp": "1. Select one device. 2. Keep Dry run checked and click Execute: no changes. 3. Review results. 4. Uncheck Dry run, click Execute again and confirm for a live change. Removal requires extra confirmation. No password deploy needed.",
+      "execute": "Execute",
+      "confirmMissing": "Enter the password confirmation before continuing.",
+      "confirmMismatch": "New password and confirmation must match exactly.",
+      "updated": "Updated",
+      "verified": "Verified",
+      "planned": "Planned",
+      "skipped": "Skipped",
+      "outcomes": {
+        "skipped-unchanged": "Skipped — unchanged",
+        "planned": "Planned",
+        "updated": "Updated"
+      },
+      "notices": {
+        "AUTH_PASSWORD_UNCHANGED": "The new password matches the verified current device credential. No rotation was needed.",
+        "AUTH_PASSWORD_CONFIG_MATCH": "The new password matches the general Shelly Admin config password. This alone does not mean the device already uses it; a necessary change is still allowed.",
+        "AUTH_CURRENT_PASSWORD_UNKNOWN": "The current device password could not be verified. Password reuse is not asserted; no rotation was attempted."
+      },
+      "failed": "Failed",
+      "actions": {
+        "auth-audit": "Audit authentication",
+        "auth-set": "Set password",
+        "auth-set-default": "Set default password",
+        "auth-rotate": "Rotate password",
+        "auth-remove": "Remove authentication",
+        "auth-verify": "Verify authentication"
+      },
+      "explain": {
+        "auth-audit": "Read the protection status of selected devices. Does not change passwords.",
+        "auth-set": "Set the entered password on selected devices that are currently unprotected. Already-protected devices are skipped; mixed selections are handled per device.",
+        "auth-set-default": "Deliberately assign ONE shared default password to selected unprotected devices (including when selecting all). Already-protected devices are skipped. Sharing one password increases exposure if it is compromised.",
+        "auth-rotate": "Replace existing passwords only on selected protected devices. Unprotected devices are skipped; current credentials must work.",
+        "auth-remove": "Remove existing authentication only on protected devices. Extra confirmation required.",
+        "auth-verify": "Read-only verification of access and authentication enforcement. Does not change passwords."
+      },
+      "useTab": "Choose devices and run this action in the Security tab.",
+      "policyRequired": "Enter a new password.",
+      "policyLength": "Compatibility policy: use 8–128 characters (operator limit, not a documented Shelly API bound).",
+      "policyEncoding": "Compatibility policy: printable ASCII only (space and symbols are allowed; Unicode/control characters need device-specific tests).",
+      "policyWeak": "This password is a commonly used or predictable pattern. Choose a unique, random password.",
+      "qualityPassphrase": "Long passphrase: character classes are optional; ensure randomness and uniqueness.",
+      "qualityGood": "Good length and variety; uniqueness still matters.",
+      "qualityAdvice": "Tip: unique random passphrase, preferably 16+ characters. Mix upper/lowercase, digits and symbols when practical.",
+      "policyHelp": "Documented Shelly Gen1/Gen2+ API minimum/maximum and character limits: not specified. Operator compatibility policy: 8–128 printable ASCII characters, including spaces and punctuation; not a firmware guarantee. Unique random passwords preferred; 16+ characters recommended. Test each model/firmware before a fleet rollout.",
+      "startedAt": "Attempt started",
+      "requested": "Security action submitted; check status.",
+      "rejected": "Security action rejected; check status.",
+      "failedRequest": "Security request failed (code: {code}). Check deployment and permissions.",
+      "editorTlsRequired": "Use the Node-RED editor over HTTPS before sending a new device password.",
+      "messageCredential": "Message API only: saved password",
+      "messageCredentialHelp": "Only for device-password actions triggered by msg.action. Set here, then save the node and deploy the flow. NOT needed for Security → Execute: enter and confirm the new password there and test without deploying."
     }
   }
 }

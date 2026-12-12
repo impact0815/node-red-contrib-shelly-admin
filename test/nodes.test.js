@@ -141,13 +141,13 @@ test("configuration node preserves a 5000 ms firmware timeout in the runtime", a
 test("release version is consistent across package metadata and release notes", () => {
   const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
   const packageLock = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package-lock.json"), "utf8"));
-  assert.equal(packageJson.version, "1.0.7");
-  assert.equal(packageLock.version, "1.0.7");
-  assert.equal(packageLock.packages[""].version, "1.0.7");
+  assert.equal(packageJson.version, "1.0.8");
+  assert.equal(packageLock.version, "1.0.8");
+  assert.equal(packageLock.packages[""].version, "1.0.8");
   assert.ok(packageJson.files.includes("docs/"));
   assert.equal(packageJson.files.some((item) => item.startsWith("RELEASE-NOTES-")), false);
-  assert.match(fs.readFileSync(path.join(__dirname, "..", "docs", "releases", "RELEASE-NOTES-1.0.7.md"), "utf8"), /^# @impact0815\/node-red-contrib-shelly-admin 1\.0\.7/m);
-  assert.match(fs.readFileSync(path.join(__dirname, "..", "docs", "releases", "RELEASE-NOTES-1.0.7.de.md"), "utf8"), /^# @impact0815\/node-red-contrib-shelly-admin 1\.0\.7/m);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "docs", "releases", "RELEASE-NOTES-1.0.8.md"), "utf8"), /^# @impact0815\/node-red-contrib-shelly-admin 1\.0\.8/m);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "docs", "releases", "RELEASE-NOTES-1.0.8.de.md"), "utf8"), /^# @impact0815\/node-red-contrib-shelly-admin 1\.0\.8/m);
 });
 
 test("a throwing ready listener cannot reject initialization or escape as an uncaught exception", async () => {

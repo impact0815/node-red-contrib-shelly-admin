@@ -1,3 +1,5 @@
+- `10-device-auth-audit-1.0.8.json`: safe, read-only local device authentication audit example; passwords never in flow data. See `docs/DEVICE-AUTH-1.0.8.md`.
+
 # Importable examples
 
 **English (default)** · [Deutsch](README.de.md)

@@ -1,7 +1,7 @@
 {
   "name": "@impact0815/node-red-contrib-shelly-admin",
-  "version": "1.0.7",
-  "description": "Safety-first local Shelly Gen1-Gen4 fleet operations with managed categories, local display names, rooms, optional floors, guarded maintenance, encrypted backups, drift and optional HTTPS automation.",
+  "version": "1.0.8",
+  "description": "Safety-first Shelly Gen1-Gen4 local fleet operations including guarded device authentication audit and rotation; MQTT credentials deferred.",
   "keywords": [
     "node-red",
     "shelly",
@@ -17,7 +17,9 @@
     "device-categories",
     "device-display-names",
     "rooms",
-    "device-floors"
+    "device-floors",
+    "shelly-device-authentication",
+    "password-rotation"
   ],
   "license": "MIT",
   "author": "impact0815",
@@ -48,6 +50,7 @@
     "NOTICE.md",
     "BUILD-INFO.md",
     "RELEASE.md",
+    "RELEASE.de.md",
     "LICENSE",
     "docs/",
     "tools/easyrsa/",

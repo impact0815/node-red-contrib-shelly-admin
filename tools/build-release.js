@@ -41,7 +41,11 @@ function main() {
     fs.copyFileSync(path.join(root, "examples", "08-dashboard-safe-change-tls.json"), dashboardFlow);
     const categoryExample = path.join(dist, `09-category-management-${pkg.version}.json`);
     fs.copyFileSync(path.join(root, "examples", `09-category-management-${pkg.version}.json`), categoryExample);
-    const artifacts = [tarball, projectZip, releaseZip, dashboardFlow, categoryExample, releaseNotes, releaseNotesDe];
+    const authExample = path.join(dist, `10-device-auth-audit-${pkg.version}.json`);
+    fs.copyFileSync(path.join(root, "examples", `10-device-auth-audit-${pkg.version}.json`), authExample);
+    const messageExample = path.join(dist, `11-security-message-api-${pkg.version}.json`);
+    fs.copyFileSync(path.join(root, "examples", `11-security-message-api-${pkg.version}.json`), messageExample);
+    const artifacts = [tarball, projectZip, releaseZip, dashboardFlow, categoryExample, authExample, messageExample, releaseNotes, releaseNotesDe];
     const sums = artifacts.map((file) => `${sha256(file)}  ${path.basename(file)}`).join("\n") + "\n";
     fs.writeFileSync(path.join(dist, `SHA256SUMS-${pkg.version}.txt`), sums);
     console.log(`Created ${artifacts.length + 1} release files in ${dist}`);

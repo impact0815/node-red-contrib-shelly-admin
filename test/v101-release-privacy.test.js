@@ -25,6 +25,7 @@ test("environment-specific privacy values are externalized from tracked source",
   const gitignore = fs.readFileSync(path.join(root, ".gitignore"), "utf8");
   const audit = fs.readFileSync(path.join(root, "tools", "release-audit.js"), "utf8");
   assert.match(gitignore, /^\.release-audit\.local\.json$/m);
+  assert.match(gitignore, /^dist\/$/m);
   assert.match(audit, /SHELLY_RELEASE_AUDIT_FORBIDDEN_VALUES/);
   assert.match(audit, /known-environment-value/);
   assert.doesNotMatch(audit, /const forbiddenEnvironmentValues = \[/);
@@ -52,4 +53,14 @@ test("1.0.7 READMEs lead with aligned Shelly-user features before release intern
   for (const phrase of ["dauerhaftes Inventar", "Flottenzustand", "Flotten-Dashboard", "Firmware sicherer warten", "verschlüsselte native Backups", "Konfigurationsdrift", "geplante Neustarts", "Authentifizierte und gemischte Flotten", "eigene CA", "Lokal bleiben", "Sicherheit zuerst"]) {
     assert.match(german, new RegExp(phrase, "i"), `README.de.md feature spotlight is missing ${phrase}`);
   }
+});
+
+
+test("1.0.8 distribution builder includes security message flow and checksum verification", () => {
+  const build = fs.readFileSync(path.join(root, "tools/build-release.js"), "utf8");
+  const audit = fs.readFileSync(path.join(root, "tools/release-audit.js"), "utf8");
+  assert.match(build, /11-security-message-api-\$\{pkg\.version\}\.json/);
+  assert.match(audit, /11-security-message-api-\$\{version\}\.json/);
+  assert.match(audit, /verifyDistributionChecksums\(dist, required\)/);
+  assert.match(audit, /checksum-mismatch/);
 });

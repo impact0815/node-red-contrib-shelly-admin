@@ -247,3 +247,8 @@ Jede Warning-/Critical-Observation und jedes Temperatur-Event enthält:
 ```
 
 Befundkarten übernehmen die maschinenlesbaren und zweisprachigen Felder und ergänzen `summary`/`summaryDe`. Fehlt die Telemetrie, ist `uptimeSec` gleich `null` und der Text lautet `Uptime: not available` / `Uptime: nicht verfügbar`. Benachrichtigungsflows müssen weiterhin `notify === true` prüfen; `examples/05-notify-routing.json` zeigt `notificationText` mit Uptime.
+
+
+## 1.0.8 lokale Geräteauthentifizierung (unveröffentlicht)
+
+Siehe [Security-Tab und vollständiger Nachrichtenvertrag](DEVICE-AUTH-MESSAGE-API-1.0.8.de.md). Sechs `auth-*`-Aktionen, Geräteauswahl, Standard-Probelauf, doppelte Entfernung-Bestätigung sowie redigierte Ergebnisse/Fortschritte/Fehler am bestehenden Maintenance-Node. Keine MQTT-Änderungen.

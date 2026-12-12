@@ -1,3 +1,7 @@
+## Unpublished 1.0.8: local device authentication
+
+**First time using the “Security” / “Secret” tab?** Follow the [beginner-friendly, step-by-step Security tab guide (English, default)](docs/SECURITY-TAB-BEGINNER-1.0.8.md) or [German guide](docs/SECURITY-TAB-BEGINNER-1.0.8.de.md). It includes a safe one-device walkthrough, action descriptions, password confirmation, dry-run, HTTPS/HTTP risks, credential recovery, and troubleshooting. The Maintenance node supports `auth-audit`, `auth-set`, `auth-set-default`, `auth-rotate`, double-confirmed `auth-remove`, and read-only `auth-verify`. In the Security editor, a new password is entered and confirmed once for an HTTPS-only, authorized one-time operation; no save/deploy cycle is required. Message API actions instead use the separately saved/deployed encrypted Maintenance credential and never accept plaintext passwords in messages. Dry-run is the default. See also [device authentication and safety](docs/DEVICE-AUTH-1.0.8.md). MQTT is deferred to 1.0.9. Hardware acceptance is required before publication.
+
 # @impact0815/node-red-contrib-shelly-admin
 
 **English (default)** · [Deutsch](README.de.md)
@@ -77,7 +81,9 @@ Restart Node-RED after installation.
 
 ### 3. Make state persistent
 
-In `settings.js`, configure a file-backed Context store so inventory, history, maintenance results, and drift state survive a restart:
+This is a change to **Node-RED's own runtime configuration**, **not a Shelly Admin setting**. Edit the `settings.js` used by the Node-RED process: normally `~/.node-red/settings.js` for a standard user-directory installation (for example `/home/<user>/.node-red/settings.js`); Docker, add-ons and custom `--userDir` installations may use another path. Check the Node-RED startup log for the effective **Settings file** path before editing. Do not edit Shelly Admin package files or the Shelly Admin config node to define a Context store.
+
+In that Node-RED `settings.js` file, add or adapt the top-level `contextStorage` property **inside `module.exports = { ... }`** (merge with any existing configuration rather than defining it twice):
 
 ```js
 contextStorage: {
@@ -87,7 +93,7 @@ contextStorage: {
 }
 ```
 
-Restart Node-RED again, then select `file` in the Shelly Admin config node.
+Save `settings.js` and **restart the Node-RED runtime** (not merely Deploy flows) to load the modified `contextStorage` configuration. Then open the Shelly Admin config node, select the newly available **`file` persistent Context store**, and Deploy the flows. The name `file` must exactly match the named store in `settings.js`; only the data stored in that file-backed store survives Node-RED restarts. A previously memory-only store is not automatically migrated. The local filesystem store flushes periodically, so keep a regular backup and avoid hard power loss during writes.
 
 ### 4. Import the beginner flow
 
@@ -288,3 +294,7 @@ For an existing Dashboard, **export and disable** the old tab before importing t
 The optional per-category **Mark as critical** checkbox in the shared Shelly Admin config is independent of category names. Enable it to display the Crit shield and require two-step switching, including server-side enforcement. Migration keeps protection on the original stable `critical` ID even when renamed; a newly named “Critical” category is not automatically protected. Existing Dashboard installations must import the updated `08-dashboard-safe-change-tls.json` flow (replace, do not run a duplicate tab) to receive the flag. No devices are renamed or reconfigured by this change.
 
 The 1.0.7 category editor now has a single prominent selector, contextual policy heading, separate management actions and conditional device transfer. All persisted category fields keep their existing format; dashboard Critical is a per-category boolean.
+
+1.0.8 includes a separate **Security** tab with Authentication overview, Password management and Execution & verification, plus read-only `auth-verify`. The [message API](docs/DEVICE-AUTH-MESSAGE-API-1.0.8.md) supports the same six actions; live mutations cannot bypass server-side confirmation.
+
+For local device-auth password compatibility, the documented Shelly Gen1/Gen2+ API does not specify universal limits. Shelly Admin 1.0.8 applies a conservative operator-side policy and localized strength guidance; see [device-auth password policy](docs/DEVICE-AUTH-PASSWORD-POLICY-1.0.8.md).

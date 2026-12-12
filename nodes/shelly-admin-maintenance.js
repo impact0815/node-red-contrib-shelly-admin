@@ -4,6 +4,7 @@ const { normalizeAction, registerEditorActionRoute } = require("../lib/actions")
 const { finish, safeNodeCall, settleNodeCallback, translate } = require("../lib/node-red");
 const { resolveFirmwareCheckTimeoutMs } = require("../lib/runtime");
 const { publicError } = require("../lib/util");
+const { ACTIONS: DEVICE_AUTH_ACTIONS } = require("../lib/device-auth-service");
 
 module.exports = function registerShellyAdminMaintenance(RED) {
   registerEditorActionRoute(RED);
@@ -15,11 +16,13 @@ module.exports = function registerShellyAdminMaintenance(RED) {
     node.admin = RED.nodes.getNode(config.admin);
     node.running = false;
     node.activeProgress = null;
+    node.authRun = null;
+    node.authLastResult = null;
     node.interval = null;
     node.scheduledRebootListener = (event) => safeNodeCall(node, "send", [null, output({}, "shelly-admin/maintenance/scheduled-reboot", event), null]);
     if (node.admin && node.admin.runtime && typeof node.admin.runtime.on === "function") node.admin.runtime.on("scheduled-reboot-event", node.scheduledRebootListener);
 
-    async function execute(msg = {}, scheduled = false) {
+    async function execute(msg = {}, scheduled = false, oneTimePassword) {
       if (!node.admin || !node.admin.runtime) {
         const error = { code: "ERR_CONFIG", message: text("shelly-admin-maintenance.error.noConfig") };
         sendError(node, msg, error, text);
@@ -38,6 +41,59 @@ module.exports = function registerShellyAdminMaintenance(RED) {
         } });
         safeNodeCall(node, "send", [output(msg, "shelly-admin/maintenance/result", result), null, null]);
         return result;
+      }
+      // Auth actions are isolated from the existing maintenance flow and never
+      // echo message payloads (which may contain unrelated user secrets).
+      if (DEVICE_AUTH_ACTIONS.has(String(msg.action || config.action || ""))) {
+        if (scheduled) return { accepted: false };
+        if (node.running || (node.securityQueued && oneTimePassword === undefined)) {
+          const error = { code: "ERR_BUSY", message: "A maintenance operation is active." };
+          safeNodeCall(node, "send", [null, null, { topic: "shelly-admin/device-auth/errors", payload: { schema: "shelly-admin.errors/1", errors: [error] } }]);
+          return { accepted: false, error };
+        }
+        node.running = true;
+        const action = msg.action || config.action;
+        node.authLastResult = null;
+        node.authRun = { schema: "shelly-admin.device-auth-status/1", action, state: "running", startedAt: new Date().toISOString(), processed: 0, total: 0, last: null };
+        try {
+          // Never trust message passwords or payloads. Only the deployed
+          // Maintenance credential is permitted, regardless of entry point.
+          const forbiddenInlineFields = ["password", "credentials", "authPassword", "newPassword", "confirmPassword", "passwordConfirmation", "passwordConfirm"];
+          if (forbiddenInlineFields.some((key) => Object.prototype.hasOwnProperty.call(msg, key) ||
+              (msg.payload && typeof msg.payload === "object" && Object.prototype.hasOwnProperty.call(msg.payload, key)))) {
+            throw Object.assign(new Error("Inline secrets are forbidden"), { code: "ERR_AUTH_INLINE_SECRET" });
+          }
+          const result = await node.admin.runtime.manageDeviceAuth({
+            action,
+            selectors: msg.devices !== undefined ? msg.devices : String(config.deviceSelectors || "").split(/[\n,]+/).map((item) => item.trim()).filter(Boolean),
+            allowAll: msg.allowAll === true,
+            dryRun: msg.dryRun !== false,
+            confirm: msg.confirm === true,
+            confirmRemove: msg.confirmRemove === true,
+            confirmAllRemove: msg.confirmAllRemove,
+            allowHttp: msg.allowHttp === true,
+            fallbackToHttp: msg.fallbackToHttp === true,
+            updateConfigPassword: msg.updateConfigPassword === true,
+            password: oneTimePassword === undefined ? node.credentials && node.credentials.authPassword : oneTimePassword,
+            onProgress(progress) {
+              node.authRun = { ...node.authRun, state: "running", processed: progress.processed, total: progress.total, last: progress.last };
+              safeNodeCall(node, "status", { fill: "blue", shape: "dot", text: `Security ${progress.processed}/${progress.total}` });
+              safeNodeCall(node, "send", [null, { topic: "shelly-admin/device-auth/progress", payload: progress }, null]);
+            }
+          });
+          node.authLastResult = result;
+          node.authRun = { ...node.authRun, state: result.state, finishedAt: new Date().toISOString() };
+          safeNodeCall(node, "status", { fill: result.summary.failed ? "yellow" : "green", shape: "dot", text: `Security ${result.summary.processed}/${result.summary.selected}` });
+          safeNodeCall(node, "send", [{ topic: "shelly-admin/device-auth/result", payload: result }, null, null]);
+          return result;
+        } catch (error) {
+          // Error messages from devices must not leak auth material into debug.
+          const safe = { code: /^[A-Z0-9_]+$/.test(String(error && error.code || "")) ? error.code : "ERR_DEVICE_AUTH", message: "Device authentication request rejected or failed; check confirmation, credential storage and selection." };
+          node.authRun = { ...node.authRun, state: "rejected", finishedAt: new Date().toISOString(), error: safe };
+          safeNodeCall(node, "status", { fill: "red", shape: "ring", text: `Security: ${safe.code}` });
+          safeNodeCall(node, "send", [null, null, { topic: "shelly-admin/device-auth/errors", payload: { schema: "shelly-admin.errors/1", errors: [safe] } }]);
+          return { accepted: false, error: safe };
+        } finally { node.running = false; }
       }
       let requestedAction;
       try {
@@ -99,7 +155,7 @@ module.exports = function registerShellyAdminMaintenance(RED) {
           action,
            selectors: msg.allowAll === true && !Array.isArray(msg.devices) ? [] : msg.devices || config.deviceSelectors,
           deviceClass: msg.deviceClass || config.deviceClass || undefined,
-          allowAll: msg.allowAll === true || config.allowAll === true,
+          allowAll: Array.isArray(msg.devices) ? msg.allowAll === true : msg.allowAll === true || config.allowAll === true,
           dryRun: msg.dryRun !== undefined ? msg.dryRun : config.dryRun !== false,
           confirmed: scheduledAuto ? true : msg.confirm === true,
           requireConfirmation: !scheduledAuto,
@@ -184,10 +240,30 @@ module.exports = function registerShellyAdminMaintenance(RED) {
       }
     }
 
+    // The dedicated administrator route keeps the one-time candidate separate
+    // from messages and the saved Maintenance node credential.
+    node.handleEditorSecurityAction = (request = {}, oneTimePassword) => {
+      if (!DEVICE_AUTH_ACTIONS.has(String(request.action || ""))) {
+        throw Object.assign(new Error("Unsupported security action"), { code: "ERR_AUTH_ACTION" });
+      }
+      if (node.running || node.securityQueued) throw Object.assign(new Error("Security operation already active"), { code: "ERR_BUSY" });
+      if (["auth-set", "auth-set-default", "auth-rotate"].includes(request.action) && typeof oneTimePassword !== "string") {
+        throw Object.assign(new Error("New password is required"), { code: "ERR_AUTH_PASSWORD_REQUIRED" });
+      }
+      // A reference to the secret only survives in this asynchronous invocation.
+      // Never copy it into a Node-RED message, credential property or output.
+      node.securityQueued = true;
+      setImmediate(() => {
+        node.securityQueued = false;
+        settleNodeCallback(node, () => execute({ ...request, action: request.action, topic: "shelly-admin/editor-security" }, false, oneTimePassword));
+      });
+      return { accepted: true, action: request.action, state: "started" };
+    };
+
     node.handleEditorAction = (request = {}) => {
-      const action = normalizeAction("maintenance", request.action, "start");
+      const action = DEVICE_AUTH_ACTIONS.has(String(request.action || "")) ? request.action : normalizeAction("maintenance", request.action, "start");
       if (!["cancel", "status"].includes(action)) {
-        if (node.running) throw Object.assign(new Error(text("shelly-admin-maintenance.error.busy")), { code: "ERR_BUSY" });
+        if (node.running || node.securityQueued) throw Object.assign(new Error(text("shelly-admin-maintenance.error.busy")), { code: "ERR_BUSY" });
         setImmediate(() => settleNodeCallback(node, () => execute({ ...request, action, topic: "shelly-admin/editor-action" }, false)));
         return { accepted: true, action, state: "started" };
       }
@@ -199,8 +275,14 @@ module.exports = function registerShellyAdminMaintenance(RED) {
         return { schema: "shelly-admin.maintenance-view/1/status", timestamp: new Date().toISOString(), active: false, run: null, latestRun: null };
       }
       if (node.admin.runtime.ready) await node.admin.runtime.ready;
-      return node.admin.runtime.getMaintenanceStatus();
+      return { ...node.admin.runtime.getMaintenanceStatus(), authentication: node.handleEditorAuthStatus() };
     };
+
+    node.handleEditorAuthStatus = () => ({
+      schema: "shelly-admin.device-auth-status/1", timestamp: new Date().toISOString(),
+      active: Boolean(node.running && node.authRun && node.authRun.state === "running"),
+      run: node.authRun, latestResult: node.authLastResult
+    });
 
     node.handleEditorMaintenanceDevices = async () => {
       if (!node.admin || !node.admin.runtime || typeof node.admin.runtime.getMaintenanceDevices !== "function") {
@@ -241,7 +323,7 @@ module.exports = function registerShellyAdminMaintenance(RED) {
     });
   }
 
-  RED.nodes.registerType("shelly-admin-maintenance", ShellyAdminMaintenanceNode);
+  RED.nodes.registerType("shelly-admin-maintenance", ShellyAdminMaintenanceNode, { credentials: { authPassword: { type: "password" } } });
 };
 
 function setProgressStatus(node, progress, text) {

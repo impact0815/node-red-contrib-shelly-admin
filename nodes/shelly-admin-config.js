@@ -152,6 +152,7 @@ module.exports = function registerShellyAdminConfig(RED) {
       username: { type: "text" },
       password: { type: "password" },
       credentialProfiles: { type: "password" },
+      deviceAuthOverrides: { type: "password" },
       tlsCa: { type: "password" }
     }
   });

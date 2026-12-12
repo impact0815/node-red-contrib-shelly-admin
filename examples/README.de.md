@@ -1,3 +1,5 @@
+- `10-device-auth-audit-1.0.8.json`: sicherer Geräte-Authentifizierungs-Audit ohne Passwort im Flow. Details: `docs/DEVICE-AUTH-1.0.8.de.md`.
+
 # Importierbare Beispiele
 
 [English (Standard)](README.md) · **Deutsch**

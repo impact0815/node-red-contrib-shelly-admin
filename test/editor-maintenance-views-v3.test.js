@@ -140,14 +140,14 @@ test("maintenance Admin endpoints are read-protected, no-store and return only s
 test("maintenance editor tabs are clickable, load once, refresh manually and render filters and unavailable values", () => {
   const html = fs.readFileSync(path.join(root, "nodes", "shelly-admin-maintenance.html"), "utf8");
   const script = html.match(/<script type="text\/javascript">([\s\S]*?)<\/script>/)[1];
-  assert.doesNotMatch(script, /setInterval\s*\(|setTimeout\s*\(/);
+  assert.match(script, /shellySecurityTimer/);
   const ui = editorHarness(html);
   vm.runInNewContext(script, ui.context, { filename: "shelly-admin-maintenance-editor.js" });
   const definition = ui.definition();
   const node = { id: "maintenance-42" };
   definition.oneditprepare.call(node);
 
-  assert.deepEqual(ui.tabs().map((item) => item.attrs["data-shelly-maintenance-tab"]), ["settings", "status", "devices", "history"]);
+  assert.deepEqual(ui.tabs().map((item) => item.attrs["data-shelly-maintenance-tab"]), ["settings", "status", "devices", "history", "security"]);
   assert.equal(ui.element("node-input-maintenance-panel-settings").visible, true);
   assert.equal(ui.requests.length, 0);
 
@@ -214,8 +214,8 @@ test("maintenance editor tabs are clickable, load once, refresh manually and ren
 test("English and German maintenance catalogs name tabs, filters and unavailable values", () => {
   const en = JSON.parse(fs.readFileSync(path.join(root, "nodes", "locales", "en-US", "shelly-admin-maintenance.json"), "utf8"))["shelly-admin-maintenance"];
   const de = JSON.parse(fs.readFileSync(path.join(root, "nodes", "locales", "de", "shelly-admin-maintenance.json"), "utf8"))["shelly-admin-maintenance"];
-  assert.deepEqual(Object.values(en.tabs), ["Settings", "Current Status", "Device Overview", "History"]);
-  assert.deepEqual(Object.values(de.tabs), ["Einstellungen", "Aktueller Status", "Geräteübersicht", "Historie"]);
+  assert.deepEqual(Object.values(en.tabs), ["Settings", "Current Status", "Device Overview", "History", "Security"]);
+  assert.deepEqual(Object.values(de.tabs), ["Einstellungen", "Aktueller Status", "Geräteübersicht", "Historie", "Sicherheit"]);
   assert.deepEqual(Object.keys(en.filters), ["label", "all", "updateAvailable", "error", "offline", "updated", "skipped"]);
   assert.equal(en.common.unavailable, "Not available");
   assert.equal(de.common.unavailable, "Nicht verfügbar");

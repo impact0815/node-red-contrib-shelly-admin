@@ -11,7 +11,8 @@
       return translated && translated !== key ? translated : fallback;
     }
     function german() {
-      return Boolean(RED.settings && /^de(?:-|$)/i.test(RED.settings.lang || ""));
+      var language = RED.settings && (RED.settings.lang || RED.settings.language) || (typeof navigator !== "undefined" && navigator.language) || "en";
+      return /^de(?:[-_]|$)/i.test(language);
     }
     function label(node, key, english, deutsch) {
       return text(node, "shelly-admin-maintenance." + key, german() ? deutsch : english);
@@ -130,6 +131,31 @@
         var body = xhr.responseJSON || {};
         RED.notify(body.error && body.error.message || label(node, "notify.deploy", "Deploy the node before using editor controls.", "Node vor der Editor-Bedienung deployen."), "error");
       });
+    }
+    // Only this authenticated editor-admin endpoint accepts a one-time password.
+    // Never put it in a flow property, Node-RED message, browser storage or log.
+    function postSecurityAction(node, request, password) {
+      var body = Object.assign({}, request);
+      if (securityNeedsPassword(request.action)) body.password = password;
+      $.ajax({
+        url: "shelly-admin/nodes/" + encodeURIComponent(node.id) + "/security",
+        type: "POST", contentType: "application/json", cache: false,
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+        data: JSON.stringify(body)
+      }).done(function (result) {
+        RED.notify(result.accepted === false ? label(node, "security.rejected", "Security action rejected; check status.", "Sicherheitsaktion abgelehnt; Status prüfen.") : label(node, "security.requested", "Security action submitted; check status.", "Sicherheitsaktion gestartet; Status prüfen."), result.accepted === false ? "warning" : "success");
+      }).fail(function (xhr) {
+        var code = xhr.responseJSON && xhr.responseJSON.error && xhr.responseJSON.error.code;
+        RED.notify(label(node, "security.failedRequest", "Security request failed (code: {code}). Check the deployed node and your permissions.", "Sicherheitsanfrage fehlgeschlagen (Code: {code}). Deploy und Berechtigungen prüfen.").replace("{code}", /^[A-Z0-9_]+$/.test(code || "") ? code : "ERR_AUTH_REQUEST"), "error");
+      }).always(function () {
+        // Keep a dry-run candidate available for an explicitly confirmed live run,
+        // but clear it after any attempted live request (including HTTP failures).
+        if (!request.dryRun) clearSecurityPasswordInputs(node);
+      });
+    }
+    function clearSecurityPasswordInputs(node) {
+      $("#node-input-security-new-password, #node-input-security-password-confirm").val("");
+      $("#node-input-security-quality, #node-input-security-password-error").empty();
     }
     function requestClassAction(node, action) {
       var deviceClass = $("#node-input-deviceClass").val();
@@ -381,6 +407,7 @@
         });
     }
     function activateTab(node, name) {
+      if (node._shellySecurityTimer) { window.clearInterval(node._shellySecurityTimer); node._shellySecurityTimer = null; }
       node._shellyMaintenanceActiveTab = name;
       $(".shelly-maintenance-tab-button").each(function () {
         var active = $(this).attr("data-shelly-maintenance-tab") === name;
@@ -394,6 +421,189 @@
       if (name === "status" && !node._shellyMaintenanceLoadedTabs.status) { node._shellyMaintenanceLoadedTabs.status = true; loadStatus(node, false); }
       if (name === "devices" && !node._shellyMaintenanceLoadedTabs.devices) { node._shellyMaintenanceLoadedTabs.devices = true; loadDevices(node, false); }
       if (name === "history" && !node._shellyMaintenanceLoadedTabs.history) { node._shellyMaintenanceLoadedTabs.history = true; loadHistory(node, false); }
+      if (name === "security") {
+        updateSecurityAction(node);
+        loadSecurityDevices(node);
+        refreshSecurityStatus(node);
+        node._shellySecurityTimer = window.setInterval(function () { refreshSecurityStatus(node); }, 2000);
+      }
+    }
+    function loadSecurityDevices(node) {
+      var host = $("#node-input-security-devices").empty();
+      host.text(label(node, "security.loading", "Loading discovered devices…", "Erkannte Geräte werden geladen…"));
+      $.ajax({ url: "shelly-admin/nodes/" + encodeURIComponent(node.id) + "/maintenance/devices", type: "GET", dataType: "json", cache: false })
+        .done(function (view) {
+          host.empty();
+          var devices = Array.isArray(view.devices) ? view.devices : [];
+          node._shellySecurityDevices = devices;
+          if (!devices.length) host.text(label(node, "security.empty", "No devices discovered; use Discovery first.", "Keine Geräte erkannt; zuerst Discovery ausführen."));
+          devices.forEach(function (device) {
+            var id = String(device.id || "");
+            if (!id) return;
+            var row = $("<label>").addClass("shelly-security-device").appendTo(host);
+            $("<input>").attr({ type: "checkbox", "data-security-device": id }).prop("checked", false).appendTo(row);
+            $("<span>").text(" " + String(device.displayName || device.name || id) + " · " + id + " · " + String(device.ip || "")).appendTo(row);
+          });
+        })
+        .fail(function () { host.text(label(node, "security.loadError", "Device list unavailable; deploy and retry.", "Geräteliste nicht verfügbar; deployen und erneut versuchen.")); });
+    }
+    function refreshSecurityStatus(node) {
+      // Do not destroy a user's text selection during the two-second poll.
+      if (securityStatusTextSelected()) return;
+      $.ajax({ url: "shelly-admin/nodes/" + encodeURIComponent(node.id) + "/maintenance/status", type: "GET", dataType: "json", cache: false })
+        .done(function (view) {
+          if (securityStatusTextSelected()) return;
+          var status = view.authentication || {};
+          var result = status.latestResult;
+          var run = status.run;
+          var attempt = node._shellySecurityAttemptStartedAt;
+          // Ignore older poll responses while a newly clicked Execute is
+          // awaiting its own run. The previous run must not reappear.
+          if (attempt && (!run || !run.startedAt || Date.parse(run.startedAt) < Date.parse(attempt))) return;
+          if (attempt && run && Date.parse(run.startedAt) >= Date.parse(attempt)) node._shellySecurityAttemptStartedAt = null;
+          var summary = result && result.summary;
+          $("#node-input-security-overview").text(status.active ?
+            (german() ? "Ausführung läuft" : "Execution in progress") :
+            (german() ? "Bereit · letzte Aktion: " : "Ready · last action: ") + (run && label(node, "security.actions." + run.action, run.action, run.action) || "—"));
+          var progress = $("#node-input-security-progress").empty();
+          if (run && run.startedAt) $("<strong>").text(label(node, "security.startedAt", "Attempt started", "Versuch gestartet") + ": " + timestampText(node, run.startedAt)).appendTo(progress);
+          if (run) $("<div>").text([label(node, "security.actions." + run.action, run.action, run.action), run.state, (run.processed || 0) + "/" + (run.total || 0)].join(" · ")).appendTo(progress);
+          if (summary) $("<div>").text(label(node, "security.updated", "Updated", "Geändert") + ": " + summary.updated + " · " + label(node, "security.verified", "Verified", "Verifiziert") + ": " + (summary.verified || 0) + " · " + label(node, "security.planned", "Planned", "Geplant") + ": " + summary.planned + " · " + label(node, "security.skipped", "Skipped", "Übersprungen") + ": " + (summary.skipped || 0) + " · " + label(node, "security.failed", "Failed", "Fehlgeschlagen") + ": " + summary.failed).appendTo(progress);
+          if (result && result.configPasswordSync && result.configPasswordSync.requested) $("<div>").text(label(node, "security.configSyncStatus", "Config password sync", "Config-Passwortübernahme") + ": " + label(node, "security.configSyncStates." + result.configPasswordSync.state, result.configPasswordSync.state, result.configPasswordSync.state)).appendTo(progress);
+          if (result && Array.isArray(result.results)) result.results.forEach(function (row) {
+            var notices = Array.isArray(row.notices) ? row.notices.filter(function (code) { return ["AUTH_PASSWORD_UNCHANGED", "AUTH_PASSWORD_CONFIG_MATCH", "AUTH_CURRENT_PASSWORD_UNKNOWN"].indexOf(code) >= 0; }).map(function (code) { return label(node, "security.notices." + code, code, code); }) : [];
+            $("<div>").text([row.device && row.device.id, label(node, "security.outcomes." + row.outcome, row.outcome, row.outcome), row.before + " → " + row.after, row.transport && row.transport.toUpperCase() + (row.httpFallback ? " (HTTPS → HTTP fallback)" : ""), row.error && row.error.code, notices.join(" · ")].filter(Boolean).join(" · ")).appendTo(progress);
+          });
+          else if (run && run.last) $("<div>").text([run.last.device && run.last.device.id, run.last.outcome].join(" · ")).appendTo(progress);
+        })
+        .fail(function () { $("#node-input-security-overview").text(label(node, "security.unavailable", "Security status unavailable.", "Security-Status nicht verfügbar.")); });
+    }
+    function securityNeedsPassword(action) {
+      return ["auth-set", "auth-set-default", "auth-rotate"].indexOf(action) !== -1;
+    }
+    function securityStatusTextSelected() {
+      if (typeof window === "undefined" || typeof document === "undefined" || !window.getSelection) return false;
+      var selection = window.getSelection();
+      if (!selection || selection.isCollapsed || !selection.toString()) return false;
+      var progress = document.getElementById("node-input-security-progress");
+      var status = document.getElementById("node-input-maintenance-status");
+      return [progress, status].some(function (host) {
+        return host && (host.contains(selection.anchorNode) || host.contains(selection.focusNode));
+      });
+    }
+    function copyMaintenanceStatus(node, selector) {
+      var host = document.querySelector(selector);
+      if (!host) return;
+      var content = host.innerText || host.textContent || "";
+      if (!content.trim()) return;
+      function success() { RED.notify(label(node, "security.statusCopied", "Status copied", "Status kopiert"), "success"); }
+      function fallback() {
+        var input = document.createElement("textarea");
+        input.value = content; input.setAttribute("readonly", "");
+        input.style.position = "fixed"; input.style.left = "-10000px";
+        document.body.appendChild(input); input.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (_error) { /* browser denied clipboard */ }
+        document.body.removeChild(input);
+        if (ok) success();
+        else RED.notify(label(node, "security.copyUnavailable", "Copy unavailable: select the status text manually.", "Kopieren nicht verfügbar: Statustext manuell markieren."), "warning");
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(content).then(success, fallback);
+      else fallback();
+    }
+    function updateSecurityAction(node) {
+      var action = $("#node-input-security-action").val();
+      $("#node-input-security-password-fields").toggle(securityNeedsPassword(action));
+      var eligible = action === "auth-rotate" && $("#node-input-security-all").prop("checked");
+      $("#node-input-security-config-password-row").toggle(eligible);
+      if (!eligible) $("#node-input-security-config-password").prop("checked", false);
+      $("#node-input-security-action-help").text(label(node, "security.explain." + action,
+        "Select an authentication action.", "Authentifizierungsaktion auswählen."));
+      $("#node-input-security-password-error").empty();
+      updateSecurityQuality(node);
+    }
+    // This confirmation is intentionally transient. Never add it to defaults,
+    // credentials, an editor request, localStorage, a flow, or a log.
+    // Browser preflight mirrors the shared runtime policy. The runtime remains
+    // authoritative (e.g. for message commands and direct editor requests).
+    function securityPasswordCompatibility(password) {
+      if (typeof password !== "string" || !password.length) return "security.policyRequired";
+      if (!/^[\x20-\x7e]+$/.test(password)) return "security.policyEncoding";
+      if (password.length < 8 || password.length > 128) return "security.policyLength";
+      var simple = password.toLowerCase().replace(/[\s_\-.!@#$%^&*]+/g, "");
+      if (["password", "password1", "password123", "password1234", "admin123", "admin1234", "letmein", "letmein123", "changeme", "changeme123", "welcome123", "qwerty123", "qwertyuiop", "12345678", "123456789", "1234567890", "abcdefgh", "abcdefghij", "shelly123", "shellyadmin", "123456789a", "abc12345"].indexOf(simple) >= 0 ||
+        /^(.)\1{7,}$/.test(simple) || /^(?:1234|abcd|qwer|asdf|zxcv){2,}$/.test(simple) ||
+        /^(?:password|admin|shelly|welcome|letmein)(?:[0-9!@#$%^&*]+)?$/.test(simple)) return "security.policyWeak";
+      return null;
+    }
+    function updateSecurityQuality(node) {
+      var action = $("#node-input-security-action").val();
+      var host = $("#node-input-security-quality").empty();
+      if (!securityNeedsPassword(action)) return;
+      var password = $("#node-input-security-new-password").val();
+      if (!password) return;
+      var problem = securityPasswordCompatibility(password);
+      if (problem) { host.text(label(node, problem, "Password input is not compatible with this policy.", "Passworteingabe entspricht nicht den Vorgaben.")); return; }
+      var classes = [/[a-z]/.test(password), /[A-Z]/.test(password), /[0-9]/.test(password), /[^\da-zA-Z]/.test(password)].filter(Boolean).length;
+      host.text(password.length >= 20 ? label(node, "security.qualityPassphrase", "Long passphrase: character classes are optional.", "Lange Passphrase: Zeichengruppen sind optional.") :
+        (password.length >= 12 && classes >= 3 ? label(node, "security.qualityGood", "Good length and variety; uniqueness still matters.", "Gute Länge und Vielfalt; Einmaligkeit ist weiterhin wichtig.") :
+          label(node, "security.qualityAdvice", "Tip: use a unique random passphrase, preferably 16+ characters; mix letter cases, digits and symbols if practical.", "Tipp: einzigartige zufällige Passphrase, möglichst 16+ Zeichen; Groß-/Kleinbuchstaben, Ziffern und Sonderzeichen nach Möglichkeit mischen.")));
+    }
+    function validateSecurityPassword(node, action, source) {
+      if (!securityNeedsPassword(action)) return true;
+      var password = $("#node-input-security-new-password").val();
+      var confirmation = $("#node-input-security-password-confirm").val();
+      var error = !confirmation ? "security.confirmMissing" :
+        (!password || password !== confirmation ? "security.confirmMismatch" : null);
+      if (!error) {
+        var invalid = securityPasswordCompatibility(password);
+        if (invalid) error = invalid;
+      }
+      var message = error ? label(node, error,
+        "New password or confirmation does not meet the requirements.",
+        "Neues Passwort oder Bestätigung entspricht nicht den Anforderungen.") : "";
+      $("#node-input-security-password-error").text(message);
+      if (error) {
+        RED.notify(message, "error");
+        return false;
+      }
+      return true;
+    }
+    function securityAction(node) {
+      // Clear synchronously for *every* click, even a rejected confirmation
+      // or validation attempt. A poll for the old run must not restore it.
+      var startedAt = new Date().toISOString();
+      node._shellySecurityAttemptStartedAt = startedAt;
+      $("#node-input-security-progress").empty().text(label(node, "security.startedAt", "Attempt started", "Versuch gestartet") + ": " + timestampText(node, startedAt));
+      var action = $("#node-input-security-action").val();
+      var devices = $("#node-input-security-devices input:checked").map(function () { return $(this).attr("data-security-device"); }).get();
+      var allowAll = $("#node-input-security-all").prop("checked");
+      var dryRun = $("#node-input-security-dryRun").prop("checked");
+      var updateConfigPassword = action === "auth-rotate" && allowAll && $("#node-input-security-config-password").prop("checked");
+      if (!validateSecurityPassword(node, action)) return;
+      if (securityNeedsPassword(action) && typeof window !== "undefined" && window.location && window.location.protocol !== "https:") {
+        RED.notify(label(node, "security.editorTlsRequired", "Use the Node-RED editor over HTTPS before sending a new device password.", "Node-RED-Editor über HTTPS aufrufen, bevor ein neues Gerätepasswort übertragen wird."), "error");
+        return;
+      }
+      if (!devices.length && !allowAll) {
+        RED.notify(label(node, "security.select", "Select devices or explicitly select all.", "Geräte oder ausdrücklich alle auswählen."), "warning");
+        return;
+      }
+      var request = { action: action, devices: allowAll ? [] : devices, allowAll: allowAll, dryRun: dryRun, allowHttp: $("#node-input-security-http").prop("checked"), fallbackToHttp: $("#node-input-security-http-fallback").prop("checked"), updateConfigPassword: updateConfigPassword === true };
+      if (!dryRun && !["auth-audit", "auth-verify"].includes(action)) {
+        var confirmation = label(node, "security.confirm", "Change authentication on the selected devices? Access may be lost.", "Authentifizierung der ausgewählten Geräte ändern? Der Zugriff kann verloren gehen.");
+        if (securityNeedsPassword(action)) confirmation += "\n\n" + label(node, "security.externalNodesWarning",
+          "Warning: Other Shelly nodes or integrations outside Shelly Admin that access these devices must have their stored passwords updated promptly too. Otherwise repeated authentication attempts may cause unexpected behavior, HTTP 429 errors and temporary unreachability.",
+          "Warnung: Andere Shelly-Nodes oder Integrationen außerhalb von Shelly Admin, die auf diese Geräte zugreifen, müssen ihre gespeicherten Passwörter ebenfalls zeitnah aktualisieren. Andernfalls können wiederholte Anmeldeversuche unerwartetes Verhalten, HTTP 429 und zeitweise Unerreichbarkeit verursachen.");
+        if (!window.confirm(confirmation)) return;
+        request.confirm = true;
+        if (action === "auth-remove") {
+          if (!window.confirm(label(node, "security.remove", "Remove device authentication? This is a security downgrade.", "Geräteauthentifizierung entfernen? Das senkt die Sicherheit."))) return;
+          request.confirmRemove = true;
+          if (allowAll) request.confirmAllRemove = window.prompt("REMOVE AUTHENTICATION FROM ALL DEVICES") || "";
+        }
+      }
+      postSecurityAction(node, request, securityNeedsPassword(action) ? $("#node-input-security-new-password").val() : undefined);
     }
     function maintenanceCategories(configNode) {
       var defaults = [
@@ -427,6 +637,7 @@
         validationTimeoutSeconds: { value: 180, validate: RED.validators.number() }, conditionType: { value: "always" }, conditionValue: { value: "" },
         failFast: { value: false }, scheduleHours: { value: 0, validate: RED.validators.number() }, scheduleMode: { value: "notify" }, automaticUpdates: { value: false }
       },
+      credentials: { authPassword: { type: "password" } },
       inputs: 1,
       outputs: 3,
       icon: "font-awesome/fa-wrench",
@@ -443,10 +654,31 @@
         $("#node-input-maintenance-sort").val(sortStorage("shelly-admin:sort:maintenance-devices") || "name");
         $("#node-input-manual-start").on("click.shellyAdmin", function () {
           var action = $("#node-input-action").val();
+          if (/^auth-/.test(action)) {
+            activateTab(node, "security");
+            $("#node-input-security-action").val(action).trigger("change.shellyAdmin");
+            RED.notify(label(node, "security.useTab", "Choose devices and run this action in the Security tab.", "Geräte auswählen und diese Aktion im Reiter Sicherheit ausführen."), "warning");
+            return;
+          }
           var dryRun = $("#node-input-dryRun").prop("checked");
           var deviceClass = $("#node-input-deviceClass").val();
           var request = { action: action, dryRun: dryRun };
-          if (deviceClass) request.deviceClass = deviceClass;
+          if (deviceClass && !/^auth-/.test(action)) request.deviceClass = deviceClass;
+          if (/^auth-/.test(action)) {
+            request.devices = String($("#node-input-deviceSelectors").val() || "").split(/[,\n]+/).map(function (id) { return id.trim(); }).filter(Boolean);
+            request.allowAll = $("#node-input-allowAll").prop("checked") && request.devices.length === 0;
+            request.allowHttp = $("#node-input-authAllowHttp").prop("checked");
+            request.fallbackToHttp = $("#node-input-authHttpFallback").prop("checked");
+            if (!dryRun && action !== "auth-audit") {
+              if (!window.confirm(german() ? "Geräte-Authentifizierung wirklich ändern? Das Gerät kann unerreichbar werden." : "Really change device authentication? Devices can become unreachable.")) return;
+              request.confirm = true;
+              if (action === "auth-remove") {
+                if (!window.confirm(german() ? "Zweite Bestätigung: Authentifizierung wirklich entfernen?" : "Second confirmation: remove authentication?")) return;
+                request.confirmRemove = true;
+                if (request.allowAll) request.confirmAllRemove = window.prompt("Type REMOVE AUTHENTICATION FROM ALL DEVICES to confirm:") || "";
+              }
+            }
+          }
           if (!dryRun && (action === "update" || action === "reboot")) {
             if (!window.confirm(label(node, "confirm.destructive", "Run the selected maintenance action on the deployed node? This can cause outages.", "Ausgewählte Wartungsaktion auf der deployten Node ausführen? Dies kann Ausfälle verursachen."))) return;
             request.confirm = true;
@@ -460,6 +692,19 @@
         $("#node-input-refresh-maintenance-status").on("click.shellyAdmin", function () { node._shellyMaintenanceLoadedTabs.status = true; loadStatus(node, true); });
         $("#node-input-refresh-maintenance-devices").on("click.shellyAdmin", function () { node._shellyMaintenanceLoadedTabs.devices = true; loadDevices(node, true); });
         $("#node-input-refresh-maintenance-history").on("click.shellyAdmin", function () { node._shellyMaintenanceLoadedTabs.history = true; loadHistory(node, true); });
+        $("#node-input-security-refresh").on("click.shellyAdmin", function () { loadSecurityDevices(node); refreshSecurityStatus(node); });
+        $("#node-input-security-execute").on("click.shellyAdmin", function () { securityAction(node); });
+        $("#node-input-security-copy").on("click.shellyAdmin", function () { copyMaintenanceStatus(node, "#node-input-security-progress"); });
+        $("#node-input-maintenance-copy-status").on("click.shellyAdmin", function () { copyMaintenanceStatus(node, "#node-input-maintenance-status"); });
+        $("#node-input-security-action").on("change.shellyAdmin", function () { updateSecurityAction(node); });
+        $("#node-input-action").on("change.shellyAdmin", function () {
+          $("#node-input-settings-auth-description").text(label(node, "security.explain." + $(this).val(), "", ""));
+        });
+        $("#node-input-security-new-password, #node-input-security-password-confirm").on("input.shellyAdmin", function () {
+          $("#node-input-security-password-error").empty();
+          updateSecurityQuality(node);
+        });
+        $("#node-input-security-all").on("change.shellyAdmin", function () { $("#node-input-security-devices input").prop("disabled", $(this).prop("checked")); updateSecurityAction(node); });
         $("#node-input-maintenance-filter").on("change.shellyAdmin", function () {
           if (node._shellyMaintenanceDeviceData) renderDevices(node, node._shellyMaintenanceDeviceData, { filter: $(this).val(), sort: $("#node-input-maintenance-sort").val(), selected: node._shellyMaintenanceSelectedDeviceId });
         });
@@ -469,9 +714,13 @@
         });
         $(".shelly-maintenance-tab-button").on("click.shellyAdmin", function () { activateTab(node, $(this).attr("data-shelly-maintenance-tab")); });
         activateTab(node, "settings");
-      }
+        $("#node-input-action").trigger("change.shellyAdmin");
+        clearSecurityPasswordInputs(node);
+      },
+      oneditcancel: function () { if (this._shellySecurityTimer) window.clearInterval(this._shellySecurityTimer); clearSecurityPasswordInputs(this); },
+      oneditsave: function () { if (this._shellySecurityTimer) window.clearInterval(this._shellySecurityTimer); clearSecurityPasswordInputs(this); }
     });
-    if (typeof window !== "undefined") window.shellyAdminMaintenanceEditor = { activateTab: activateTab, renderStatus: renderStatus, renderDevices: renderDevices, renderHistory: renderHistory, deviceIdentity: deviceIdentity, sortDevices: sortDevices, sortStorage: sortStorage, filterDeviceTypes: filterDeviceTypes, loadTypeFilter: loadTypeFilter, saveTypeFilter: saveTypeFilter, renderDeviceDropdown: renderDeviceDropdown, renderTypeFilter: renderTypeFilter, requestClassAction: requestClassAction };
+    if (typeof window !== "undefined") window.shellyAdminMaintenanceEditor = { activateTab: activateTab, renderStatus: renderStatus, renderDevices: renderDevices, renderHistory: renderHistory, deviceIdentity: deviceIdentity, sortDevices: sortDevices, sortStorage: sortStorage, filterDeviceTypes: filterDeviceTypes, loadTypeFilter: loadTypeFilter, saveTypeFilter: saveTypeFilter, renderDeviceDropdown: renderDeviceDropdown, renderTypeFilter: renderTypeFilter, requestClassAction: requestClassAction, securityNeedsPassword: securityNeedsPassword, validateSecurityPassword: validateSecurityPassword, updateSecurityAction: updateSecurityAction, securityAction: securityAction, securityPasswordCompatibility: securityPasswordCompatibility, updateSecurityQuality: updateSecurityQuality };
   }());
 </script>
 
@@ -481,17 +730,22 @@
     <button type="button" id="node-input-maintenance-tab-status" class="red-ui-button shelly-maintenance-tab-button" data-shelly-maintenance-tab="status" role="tab" aria-controls="node-input-maintenance-panel-status" aria-selected="false"><span data-i18n="shelly-admin-maintenance.tabs.status"></span></button>
     <button type="button" id="node-input-maintenance-tab-devices" class="red-ui-button shelly-maintenance-tab-button" data-shelly-maintenance-tab="devices" role="tab" aria-controls="node-input-maintenance-panel-devices" aria-selected="false"><span data-i18n="shelly-admin-maintenance.tabs.devices"></span></button>
     <button type="button" id="node-input-maintenance-tab-history" class="red-ui-button shelly-maintenance-tab-button" data-shelly-maintenance-tab="history" role="tab" aria-controls="node-input-maintenance-panel-history" aria-selected="false"><span data-i18n="shelly-admin-maintenance.tabs.history"></span></button>
+    <button type="button" id="node-input-maintenance-tab-security" class="red-ui-button shelly-maintenance-tab-button" data-shelly-maintenance-tab="security" role="tab" aria-controls="node-input-maintenance-panel-security" aria-selected="false"><span data-i18n="shelly-admin-maintenance.tabs.security"></span></button>
   </div>
 
   <section id="node-input-maintenance-panel-settings" class="shelly-maintenance-tab-panel" data-shelly-maintenance-panel="settings" role="tabpanel" aria-hidden="false">
     <div class="form-row"><label for="node-input-name"><i class="fa fa-tag"></i> <span data-i18n="shelly-admin-maintenance.label.name"></span></label><input type="text" id="node-input-name"></div>
     <div class="form-row"><label for="node-input-admin"><i class="fa fa-cog"></i> <span data-i18n="shelly-admin-maintenance.label.admin"></span></label><input type="text" id="node-input-admin"></div>
-    <div class="form-row"><label for="node-input-action"><span data-i18n="shelly-admin-maintenance.label.action"></span></label><select id="node-input-action"><option value="check" data-i18n="shelly-admin-maintenance.option.check"></option><option value="update" data-i18n="shelly-admin-maintenance.option.update"></option><option value="reboot" data-i18n="shelly-admin-maintenance.option.reboot"></option></select></div>
+    <div class="form-row"><label for="node-input-action"><span data-i18n="shelly-admin-maintenance.label.action"></span></label><select id="node-input-action"><option value="check" data-i18n="shelly-admin-maintenance.option.check"></option><option value="update" data-i18n="shelly-admin-maintenance.option.update"></option><option value="reboot" data-i18n="shelly-admin-maintenance.option.reboot"></option><option value="auth-audit" data-i18n="shelly-admin-maintenance.security.actions.auth-audit"></option><option value="auth-set" data-i18n="shelly-admin-maintenance.security.actions.auth-set"></option><option value="auth-set-default" data-i18n="shelly-admin-maintenance.security.actions.auth-set-default"></option><option value="auth-rotate" data-i18n="shelly-admin-maintenance.security.actions.auth-rotate"></option><option value="auth-remove" data-i18n="shelly-admin-maintenance.security.actions.auth-remove"></option><option value="auth-verify" data-i18n="shelly-admin-maintenance.security.actions.auth-verify"></option></select></div>
+    <p id="node-input-settings-auth-description" class="shelly-security-hint" aria-live="polite"></p>
     <div class="form-row"><label for="node-input-deviceSelectors"><span data-i18n="shelly-admin-maintenance.label.deviceSelectors"></span></label><textarea id="node-input-deviceSelectors" rows="3" style="width:70%"></textarea></div>
     <div class="form-row"><label for="node-input-deviceClass"><span data-i18n="shelly-admin-maintenance.label.deviceClass"></span></label><select id="node-input-deviceClass"></select></div>
     <div class="form-row"><label><span data-i18n="shelly-admin-maintenance.label.classActions"></span></label><button type="button" id="node-input-class-check" class="red-ui-button"><span data-i18n="shelly-admin-maintenance.button.classCheck"></span></button> <button type="button" id="node-input-class-update" class="red-ui-button"><span data-i18n="shelly-admin-maintenance.button.classUpdate"></span></button> <button type="button" id="node-input-class-reboot" class="red-ui-button"><span data-i18n="shelly-admin-maintenance.button.classReboot"></span></button></div>
     <div class="form-row"><label for="node-input-allowAll"><span data-i18n="shelly-admin-maintenance.label.allowAll"></span></label><input type="checkbox" id="node-input-allowAll" style="width:auto"></div>
+    <div class="form-row"><label for="node-input-authAllowHttp" data-i18n="shelly-admin-maintenance.security.http"></label><input type="checkbox" id="node-input-authAllowHttp" style="width:auto"><div class="form-tips" data-i18n="shelly-admin-maintenance.security.httpHelp"></div></div>
+    <div class="form-row"><label for="node-input-authHttpFallback" data-i18n="shelly-admin-maintenance.security.httpFallback"></label><input type="checkbox" id="node-input-authHttpFallback" style="width:auto"><div class="form-tips" data-i18n="shelly-admin-maintenance.security.httpFallbackHelp"></div></div>
     <div class="form-row"><label for="node-input-dryRun"><span data-i18n="shelly-admin-maintenance.label.dryRun"></span></label><input type="checkbox" id="node-input-dryRun" style="width:auto"></div>
+    <div class="form-row"><label for="node-input-authPassword" data-i18n="shelly-admin-maintenance.security.messageCredential"></label><input type="password" id="node-input-authPassword" autocomplete="new-password" spellcheck="false"><div class="form-tips" data-i18n="shelly-admin-maintenance.security.messageCredentialHelp"></div></div>
     <div class="form-row"><label for="node-input-firmwarePolicy"><span data-i18n="shelly-admin-maintenance.label.firmwarePolicy"></span></label><select id="node-input-firmwarePolicy"><option value="stable" data-i18n="shelly-admin-maintenance.option.stableOnly"></option><option value="allow-beta" data-i18n="shelly-admin-maintenance.option.allowBeta"></option><option value="disabled" data-i18n="shelly-admin-maintenance.option.noAutomaticUpdates"></option></select></div>
     <div class="form-row"><label for="node-input-deviceTimeoutSeconds"><span data-i18n="shelly-admin-maintenance.label.deviceTimeoutSeconds"></span></label><input type="number" id="node-input-deviceTimeoutSeconds" min="1"></div>
     <div class="form-row"><label for="node-input-runTimeoutSeconds"><span data-i18n="shelly-admin-maintenance.label.runTimeoutSeconds"></span></label><input type="number" id="node-input-runTimeoutSeconds" min="1"></div>
@@ -511,7 +765,7 @@
   </section>
 
   <section id="node-input-maintenance-panel-status" class="shelly-maintenance-tab-panel" data-shelly-maintenance-panel="status" role="tabpanel" aria-hidden="true" style="display:none">
-    <div class="shelly-view-toolbar"><strong data-i18n="shelly-admin-maintenance.tabs.status"></strong><button type="button" id="node-input-refresh-maintenance-status" class="red-ui-button"><i class="fa fa-refresh"></i> <span data-i18n="shelly-admin-maintenance.button.refresh"></span></button></div>
+    <div class="shelly-view-toolbar"><strong data-i18n="shelly-admin-maintenance.tabs.status"></strong><span><button type="button" id="node-input-maintenance-copy-status" class="red-ui-button"><i class="fa fa-copy"></i> <span data-i18n="shelly-admin-maintenance.security.copyStatus"></span></button> <button type="button" id="node-input-refresh-maintenance-status" class="red-ui-button"><i class="fa fa-refresh"></i> <span data-i18n="shelly-admin-maintenance.button.refresh"></span></button></span></div>
     <div id="node-input-maintenance-status" class="shelly-admin-view" aria-live="polite"></div>
   </section>
 
@@ -529,10 +783,63 @@
     <div id="node-input-maintenance-history" class="shelly-admin-view" aria-live="polite"></div>
   </section>
 
+  <section id="node-input-maintenance-panel-security" class="shelly-maintenance-tab-panel shelly-security-panel" data-shelly-maintenance-panel="security" role="tabpanel" aria-hidden="true" style="display:none">
+    <h3 data-i18n="shelly-admin-maintenance.security.overview"></h3>
+    <p id="node-input-security-overview" aria-live="polite"></p>
+    <button type="button" id="node-input-security-refresh" class="red-ui-button"><i class="fa fa-refresh"></i> <span data-i18n="shelly-admin-maintenance.security.refresh"></span></button>
+    <p class="shelly-security-hint" data-i18n="shelly-admin-maintenance.security.selectionHelp"></p>
+    <div id="node-input-security-devices" class="shelly-admin-view" role="group" data-i18n="[aria-label]shelly-admin-maintenance.security.deviceSelection"></div>
+    <div class="form-row shelly-security-field"><label for="node-input-security-all" data-i18n="shelly-admin-maintenance.security.all"></label><input type="checkbox" id="node-input-security-all" style="width:auto"></div>
+    <h3 data-i18n="shelly-admin-maintenance.security.passwordManagement"></h3>
+    <div class="form-row shelly-security-field"><label for="node-input-security-action" data-i18n="shelly-admin-maintenance.security.action"></label>
+      <select id="node-input-security-action">
+        <option value="auth-audit" data-i18n="shelly-admin-maintenance.security.actions.auth-audit"></option>
+        <option value="auth-set" data-i18n="shelly-admin-maintenance.security.actions.auth-set"></option>
+        <option value="auth-set-default" data-i18n="shelly-admin-maintenance.security.actions.auth-set-default"></option>
+        <option value="auth-rotate" data-i18n="shelly-admin-maintenance.security.actions.auth-rotate"></option>
+        <option value="auth-remove" data-i18n="shelly-admin-maintenance.security.actions.auth-remove"></option>
+        <option value="auth-verify" data-i18n="shelly-admin-maintenance.security.actions.auth-verify"></option>
+      </select>
+    </div>
+    <p id="node-input-security-action-help" class="shelly-security-hint" aria-live="polite"></p>
+    <div id="node-input-security-password-fields">
+      <div class="form-row shelly-security-field"><label for="node-input-security-new-password" data-i18n="shelly-admin-maintenance.security.newPassword"></label><input type="password" id="node-input-security-new-password" autocomplete="new-password" spellcheck="false"></div>
+      <div class="form-row shelly-security-field"><label for="node-input-security-password-confirm" data-i18n="shelly-admin-maintenance.security.confirmPassword"></label><input type="password" id="node-input-security-password-confirm" autocomplete="new-password" spellcheck="false"></div>
+      <p id="node-input-security-password-error" class="shelly-security-error" role="alert" aria-live="assertive"></p>
+      <p id="node-input-security-quality" class="shelly-security-hint" aria-live="polite"></p>
+      <p class="shelly-security-hint" data-i18n="shelly-admin-maintenance.security.policyHelp"></p>
+      <p class="shelly-security-hint" data-i18n="shelly-admin-maintenance.security.passwordHelp"></p>
+      <p id="node-input-security-external-nodes-warning" class="shelly-security-external-warning" role="note" data-i18n="shelly-admin-maintenance.security.externalNodesWarning"></p>
+    </div>
+    <h3 data-i18n="shelly-admin-maintenance.security.execution"></h3>
+    <div class="form-row shelly-security-field"><label for="node-input-security-dryRun" data-i18n="shelly-admin-maintenance.security.dryRun"></label><input type="checkbox" id="node-input-security-dryRun" checked style="width:auto"></div>
+    <div class="form-row shelly-security-field" id="node-input-security-config-password-row" style="display:none"><label for="node-input-security-config-password" data-i18n="shelly-admin-maintenance.security.configPassword"></label><input type="checkbox" id="node-input-security-config-password" style="width:auto"><div class="form-tips" data-i18n="shelly-admin-maintenance.security.configPasswordHelp"></div></div>
+    <div class="form-row shelly-security-field"><label for="node-input-security-http" data-i18n="shelly-admin-maintenance.security.http"></label><input type="checkbox" id="node-input-security-http" style="width:auto"></div>
+    <div class="form-row shelly-security-field"><label for="node-input-security-http-fallback" data-i18n="shelly-admin-maintenance.security.httpFallback"></label><input type="checkbox" id="node-input-security-http-fallback" style="width:auto"></div>
+    <p class="shelly-security-hint" data-i18n="shelly-admin-maintenance.security.httpFallbackHelp"></p>
+    <p class="shelly-security-hint" data-i18n="shelly-admin-maintenance.security.executionHelp"></p>
+    <button type="button" id="node-input-security-execute" class="red-ui-button"><i class="fa fa-play"></i> <span data-i18n="shelly-admin-maintenance.security.execute"></span></button>
+    <button type="button" id="node-input-security-copy" class="red-ui-button"><i class="fa fa-copy"></i> <span data-i18n="shelly-admin-maintenance.security.copyStatus"></span></button>
+    <div id="node-input-security-progress" class="shelly-admin-view" aria-live="polite"></div>
+  </section>
+
   <style>
     .shelly-maintenance-tabs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:12px; border-bottom:1px solid var(--red-ui-form-input-border-color,#bbb); padding-bottom:6px; }
     .shelly-maintenance-tab-button.active { background:var(--red-ui-primary-background,#4b8); color:var(--red-ui-primary-text-color,#fff); font-weight:600; }
     .shelly-maintenance-tab-panel { min-height:220px; }
+    .shelly-security-panel { min-width:0; max-width:100%; overflow-x:hidden; box-sizing:border-box; }
+    .shelly-security-panel .shelly-security-field { display:grid;grid-template-columns:minmax(145px,35%) minmax(0,1fr);gap:8px;align-items:start;max-width:100%; }
+    .shelly-security-panel .shelly-security-field > label { width:auto;min-width:0;float:none;margin:0;white-space:normal;overflow-wrap:anywhere; }
+    .shelly-security-panel .shelly-security-field > input:not([type="checkbox"]), .shelly-security-panel .shelly-security-field > select { width:100%;max-width:100%;min-width:0;box-sizing:border-box; }
+    .shelly-security-panel .shelly-security-field > select { text-overflow:ellipsis; }
+    .shelly-security-panel .shelly-security-hint { max-width:100%; overflow-wrap:anywhere;line-height:1.4;margin:8px 0 14px;clear:both; }
+    .shelly-security-panel .shelly-security-external-warning { max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;line-height:1.45;padding:10px 12px;margin:10px 0 16px;border:1px solid #d39b25;border-left:4px solid #b7791f;border-radius:3px;background:#fff3cd;color:#533b0b; }
+    .shelly-security-panel #node-input-security-config-password-row > .form-tips { grid-column:1 / -1; width:100%; max-width:none; min-width:0; box-sizing:border-box; margin:4px 0 0; white-space:normal; overflow-wrap:anywhere; }
+    .shelly-security-panel .shelly-security-error {color:#b91c1c;overflow-wrap:anywhere;}
+    #node-input-security-progress > strong {display:block;font-weight:700;border-bottom:1px solid var(--red-ui-form-input-border-color,#ccc);padding:3px 0 7px;margin-bottom:6px;}
+    #node-input-security-progress, #node-input-maintenance-status, #node-input-security-progress *, #node-input-maintenance-status * { -webkit-user-select:text; user-select:text; cursor:text; }
+    .shelly-security-device { display:block; padding:4px 6px; cursor:pointer; overflow-wrap:anywhere; }
+    .shelly-security-device input { width:auto; vertical-align:middle; }
     .shelly-view-toolbar { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-bottom:8px; }
     .shelly-view-toolbar select { min-width:0; }.shelly-device-toolbar{justify-content:flex-start;flex-wrap:wrap}.shelly-device-toolbar .shelly-status-filter{width:auto;min-width:120px;max-width:185px}.shelly-sort-refresh{display:flex;gap:8px;align-items:center;margin-left:auto;white-space:nowrap}.shelly-device-toolbar .shelly-compact-select{width:auto;min-width:75px;max-width:110px}
     .shelly-admin-view { max-height:330px; overflow-y:auto; overflow-x:hidden; border:1px solid var(--red-ui-form-input-border-color,#ccc); padding:10px; border-radius:3px; background:var(--red-ui-secondary-background,#fff); min-width:0; }

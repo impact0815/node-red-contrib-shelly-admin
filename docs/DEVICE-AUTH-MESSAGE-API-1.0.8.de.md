@@ -1,0 +1,50 @@
+# Security-Tab & Message-API — 1.0.8 (unveröffentlicht)
+
+Der neue Reiter **Security** der vorhandenen, deployten Shelly Admin Maintenance-Node enthält **Authentication overview** (erkannte Geräte über stabile IDs auswählen, Status), **Password management** (Audit Authentication, Set Password, Set Default Password, Rotate Password, Remove Authentication, Verify Authentication und verschlüsseltes Credential-Feld) sowie **Execution & verification** (standardmäßig Dry Run, HTTP-Freigabe, Gerätefortschritt und Prüfergebnisse). Für die Security-Oberfläche einmaliges Zielpasswort zweimal eingeben und ohne Deploy im Probelauf prüfen; für **Nachrichtenbefehle** dagegen das separate Maintenance-Credential zuvor speichern/deployen. UI und Node-RED-Nachrichten verwenden denselben Runtime-/Bestätigungspfad; Nachrichten können die Prüfungen nicht umgehen.
+
+## Eingaben (direkt am `msg`, nicht im `msg.payload`)
+
+```json
+{"action":"auth-audit","devices":["shelly-test-01"],"dryRun":true}
+```
+
+- `action`: `auth-audit` liest den Schutzstatus, `auth-verify` prüft zusätzlich tatsächlichen Zugriff und bei aktivem Schutz Ablehnung anonymen Zugriffs (beide Aktionen nur lesend). `auth-set` und `auth-set-default` setzen das in der Node hinterlegte Passwort nur auf ungeschützten Geräten; `auth-rotate` nur auf geschützten Geräten; `auth-remove` entfernt vorhandene Authentifizierung.
+- `devices`: Array aus exakten erkannten Geräte-IDs/IPs (ohne Duplikate, je höchstens 256 Zeichen). Leer nur mit ausdrücklich `allowAll:true`; unbekannte oder doppelte Auswahl wird vollständig abgewiesen.
+- `dryRun`: standardmäßig `true` (außer bei genau `false`); nur Statusprüfungen und Planungsresultate, **keine Schreibbefehle**.
+- Live-Änderung: `dryRun:false` **und** `confirm:true`. Entfernen zusätzlich `confirmRemove:true`; beim Entfernen auf allen Geräten exakt `confirmAllRemove:"REMOVE AUTHENTICATION FROM ALL DEVICES"`. Die Serverprüfung ist auch für Nachrichten verpflichtend.
+- `allowHttp:true` ist die ausdrückliche Freigabe eines absichtlich als HTTP konfigurierten Geräts im isolierten vertrauenswürdigen Netz. Geprüftes HTTPS bevorzugen.
+- `fallbackToHttp:true` aktiviert den **separaten** Schalter „Wenn kein HTTPS verfügbar, dann Fallback auf HTTP“ für Auto-/HTTPS-Geräte ohne zuvor verifizierten HTTPS-Endpunkt. HTTPS wird zuerst mit Zertifikatsprüfung probiert. Nur Verbindungsfehler führen zu HTTP; Zertifikats-, HTTP-Status-, Login-, Identitäts- und API-Fehler nie. Der gewählte Transport bleibt für den ganzen Vorgang fest gebunden. HTTP überträgt Zugangsdaten unverschlüsselt. Ohne den Schalter bleiben Auto-Geräte ohne vorher verifiziertes HTTPS gesperrt. `allowHttp` und `fallbackToHttp` sind unabhängig und standardmäßig aus.
+- **Keine Passwörter in Nachrichten**: `msg.password`, `msg.credentials` sowie entsprechende Felder im `msg.payload` werden abgewiesen. Neues Passwort (8–128 druckbare Zeichen) ausschließlich aus dem verschlüsselt gespeicherten `authPassword`-Feld der deployten Maintenance-Node; vorherige Zugangsdaten aus der bestehenden Config. MQTT bleibt ausdrücklich 1.0.9 vorbehalten.
+
+Einzelner Canary nach Credential-Speicherung und Deployment:
+
+```json
+{"action":"auth-rotate","devices":["shelly-test-01"],"dryRun":false,"confirm":true,"allowHttp":false}
+```
+
+**Neu: optional „Neues Passwort auch in Config übernehmen“** (`updateConfigPassword:true`, standardmäßig `false`): nur für `action:"auth-rotate"` mit `allowAll:true` und `devices:[]` (alle erkannten Geräte) zulässig. Beispiel: `{"action":"auth-rotate","devices":[],"allowAll":true,"dryRun":false,"confirm":true,"updateConfigPassword":true}`. Die Message-API nimmt weiterhin keine Passwörter entgegen: es gilt nur das zuvor deployte verschlüsselte Maintenance-Credential **bei Nachrichtenaufrufen**; die Security-Oberfläche nimmt ein einmaliges Passwort über einen getrennten geschützten Admin-Endpunkt entgegen. Erst nachdem **jedes** erkannte Gerät rotiert, der neue Zugriff bestätigt, die Ablehnung des alten Passworts geprüft und sein Credential-Override gesichert ist, wird das allgemeine Config-Passwort gespeichert. Bei Fehler, übersprungenem Gerät oder Teilerfolg bleibt das bisherige allgemeine Config-Passwort unverändert; bereits erfolgreich aktualisierte Geräte behalten ihre eigenen Overrides. Geräteprofile, Zuweisungen und IDs werden nicht geändert. Nicht erkannte Geräte werden nicht geprüft. Ein Probelauf speichert nichts. Die Antwort enthält `configPasswordSync` mit `requested` und `state` (`updated`, `withheld`, `dry-run`, `failed`, `not-requested`); bei fehlgeschlagenem Config-Speichern wird `completed-with-issues` mit dem redigierten Code `ERR_AUTH_CONFIG_SAVE` gemeldet.
+
+Bei einem Gerät ohne erreichbaren HTTPS-Endpunkt in einem isolierten vertrauenswürdigen LAN `"fallbackToHttp":true` ergänzen. Die Antwort enthält bei erfolgreicher Transportwahl `transport:"http"|"https"` und `httpFallback:true|false`; die Zugangsdaten bleiben verborgen.
+
+Gerichtetes Entfernen: `{"action":"auth-remove","devices":["shelly-test-01"],"dryRun":false,"confirm":true,"confirmRemove":true}`. Für alle Geräte zusätzlich `"devices":[],"allowAll":true,"confirmAllRemove":"REMOVE AUTHENTICATION FROM ALL DEVICES"`. Keine Secrets in Inject-/Debug-Nodes, Dashboard, Logs oder Screenshots aufnehmen.
+
+## Ausgaben über die drei bestehenden Maintenance-Ausgänge
+
+- **Ausgang 1**: `topic:"shelly-admin/device-auth/result"`, `payload.schema:"shelly-admin.device-auth/1"`. `payload` enthält `action`, `dryRun`, `timestamp`, `state`, `summary` (`selected`, `processed`, `updated`, `audited`, `verified`, `planned`, `skipped`, `failed`) und `results` je Gerät (öffentliche `id`, `ip`, `name`, `generation`; `outcome`, `before`, `after`, `verified`, `credentialSaved`, ggf. redigierter Fehlercode). Zustände `enabled|disabled|unknown`.
+- **Ausgang 2**: `topic:"shelly-admin/device-auth/progress"`, `payload.schema:"shelly-admin.device-auth-progress/1"` mit `action`, `processed`, `total`, `last`. Gerätweiser Fortschritt auch im Security-Tab.
+- **Ausgang 3**: `topic:"shelly-admin/device-auth/errors"`, `payload.schema:"shelly-admin.errors/1"` mit redigierten Fehlern `{code,message}` bei abgewiesenen Nachrichten oder Laufproblemen. Einzelfehler sind zusätzlich im Ergebnis vermerkt, andere Geräte werden weiter bearbeitet.
+
+Mögliche Ergebnisse: `audited`, `verified`, `planned`, `updated`, `skipped-*` (insbesondere `skipped-unchanged` für verifiziert unveränderte Passwörter, auch live), `error`, `verified-credential-save-failed`. Es werden keine Passwörter, Hashes, HTTP-Challenges, Rohantworten, ursprünglich empfangene `msg.payload` oder Zugangsdaten ausgegeben. Neue Authentifizierung wird durch Status, wirklichen Zugriff und Ablehnung unautorisierter (bei Rotation auch alter) Zugangsdaten geprüft, **bevor** neue Credentials im vorhandenen verschlüsselten Config-Node-Speicher aktualisiert werden. Fehler beim Speichern ergeben niemals einen Erfolgsstatus. Vor Veröffentlichung bleiben reale Gen1–Gen4-Canary-Tests, Wiederherstellung und Credential-Neustartprüfung Pflicht; bislang keine Live-Hardwarefreigabe.
+
+## Passwortbestätigung in der UI und Nachrichten-API
+
+Im Reiter Sicherheit müssen **Neues Passwort** und **Passwort bestätigen** für auth-set, auth-set-default und auth-rotate exakt und nicht leer übereinstimmen, auch beim Probelauf, bevor überhaupt eine Anfrage oder ein Bestätigungsdialog startet. Beide Eingaben sind maskiert. Die Bestätigung wird weder gespeichert noch an die Laufzeit gesendet. Die Message-API erlaubt bewusst **keine** Passwort-/Bestätigungseingaben: Sie nutzt ausschließlich das zuvor deployte verschlüsselte Maintenance-Credential und dieselben serverseitigen Auswahl-, Transport- und Schreibprüfungen. Inline-Passwort- oder Bestätigungsfelder werden abgewiesen. Audit, Verify und Remove verlangen keine neue Passwortbestätigung. Vor Nachrichtenaktionen das Credential speichern und die Node deployen.
+
+Auch bei Probeläufen erzwingt die gemeinsame Laufzeit dieselbe [Passwort-Kompatibilitäts- und Qualitätsrichtlinie](DEVICE-AUTH-PASSWORD-POLICY-1.0.8.de.md) für Setzen/Standardpasswort/Rotation; keine Passwörter per Nachricht. Abgelehnte Muster/Längen/Kodierungen liefern nur redigierte Fehlercodes.
+
+**Vergleichsergebnisse:** `skipped-unchanged` bezeichnet bei Probelauf und Live-Rotation eine nachweislich gültige, mit dem jeweils verwendeten neuen Passwort identische Geräte-Credential-Konfiguration; weder Schreiben noch Speichern erfolgt. `notices:["AUTH_PASSWORD_UNCHANGED"]` erläutert den Skip. `notices:["AUTH_PASSWORD_CONFIG_MATCH"]` warnt ohne Sperre bei Gleichheit mit dem allgemeinen Config-Passwort trotz abweichendem Geräteprofil. Ist das alte Credential unbekannt oder wird abgelehnt, folgen `ERR_AUTH_CURRENT_CREDENTIAL` und `notices:["AUTH_CURRENT_PASSWORD_UNKNOWN"]` statt unbelegter Wiederverwendung. `ERR_AUTH_PASSWORD_REUSED` wird für verifiziert unveränderte Credentials nicht mehr verwendet. Das einmalig eingegebene Passwort der Security-Oberfläche wird nur an den über HTTPS geschützten Node-RED-Admin-Endpunkt geschickt; vorheriges Speichern oder Deployen ist nicht nötig. Die Nachrichten-API verwendet hingegen nur das deployte Maintenance-Credential. Die Config-Übernahme mit `updateConfigPassword:true` bleibt bei jedem Skip, auch unverändertem Passwort, gesperrt.
+
+
+**Hinweis zur Security-Oberfläche:** Neues Passwort und Bestätigung einmalig im Security-Reiter eingeben. Für **Probelauf** und **Ausführen** muss das Passwort nicht gespeichert oder deployt werden. Es wird ausschließlich an den berechtigungsgeschützten Admin-Endpunkt über HTTPS übertragen und nach echter Ausführung oder beim Schließen gelöscht. Nachrichtenbefehle akzeptieren dagegen niemals Passwörter in `msg` oder `payload`; sie verwenden das separat gespeicherte, deployte Maintenance-Credential.
+
+**Nachrichten-Credential konfigurieren:** Maintenance → **Einstellungen** → **„Nur Nachrichten-API: gespeichertes Passwort“**. Danach Node speichern und deployen. Dies ist unabhängig von den beiden Passwortfeldern in **Sicherheit**, die sofortige Probeläufe ohne Deploy erlauben.

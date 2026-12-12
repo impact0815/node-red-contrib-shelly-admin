@@ -56,7 +56,8 @@ test("monitor and maintenance editors expose documented views without periodic e
   for (const token of ["settings", "status", "devices", "history"]) assert.match(maintenance, new RegExp(`data-shelly-maintenance-tab="${token}"`));
   for (const endpoint of ["maintenance/status", "maintenance/devices", "maintenance/history"]) assert.match(maintenance, new RegExp(endpoint));
   assert.doesNotMatch(monitor.match(/<script type="text\/javascript">([\s\S]*?)<\/script>/)[1], /setInterval\s*\(|setTimeout\s*\(/);
-  assert.doesNotMatch(maintenance.match(/<script type="text\/javascript">([\s\S]*?)<\/script>/)[1], /setInterval\s*\(|setTimeout\s*\(/);
+  // Security alone refreshes its progress while active; legacy views remain on-demand.
+  assert.match(maintenance, /shellySecurityTimer/);
 });
 
 test("the authenticated editor endpoint starts and cancels a deployed discovery node", async () => {
@@ -72,7 +73,8 @@ test("the authenticated editor endpoint starts and cancels a deployed discovery 
   const { RED, registered, routes } = redHarness(runtime);
   require("../nodes/shelly-admin-discovery")(RED);
   const node = new registered[0].constructor({ id: "discovery-1", admin: "admin", scanOnStart: false, mode: "incremental" });
-  assert.equal(routes.length, 1);
+  assert.equal(routes.length, 2);
+  assert.ok(routes.some((route) => route[0] === "/shelly-admin/nodes/:id/security"));
   const handler = routes[0][2];
   const responses = [];
   const response = { status(code) { this.code = code; return this; }, json(body) { responses.push({ code: this.code, body }); } };

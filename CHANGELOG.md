@@ -1,3 +1,22 @@
+### Unpublished 1.0.8 security release candidate
+
+- Added English-first and German beginner Security-tab walkthroughs, linked from both READMEs, device-auth documentation and bilingual release notes; existing safety warnings retained.
+- Bound dashboard request device credentials to verified inventory addresses, rejecting conflicting identities and keeping caller-provided device identity from overriding stored inventory generation.
+- Removed private named credential identifiers from public credential summaries and HTTP connection metadata.
+- Restricted dashboard output to safe correlation and result fields; redacted arbitrary input fields, untrusted remote error bodies, and internal error details.
+- Added regression tests for cross-address credential misuse, metadata privacy, identity conflicts, and response sanitization. No GitHub/npm publication yet; device-family canary validation remains outstanding.
+
+## 1.0.8 (unpublished)
+
+- Corrected 1.0.8 runtime credential synchronization: IP-based discovery now resolves stable device overrides; default password updates refresh inherited (not explicit) profile passwords; a genuine 401 on a differing device credential permits only one same-endpoint, same-TLS general credential retry, followed by serialized per-device secure persistence after verified access. Includes failure/partial/restart fixture regressions; no hardware acceptance or publication.
+
+- Verified credential-specific password comparison before changes: dry-run and live rotations skip an unchanged, verified device password safely; equality with the general config password alone warns without blocking an otherwise necessary rotation. Unknown/currently unverifiable credentials are never labeled reused. Both localized Security UI and message/progress API expose only status codes, not secrets or hashes.
+
+- Added default-off, DE/EN localized „Neues Passwort auch in Config übernehmen“ / “Also save new password in config” for Rotate all discovered devices, with secret-free `updateConfigPassword` message API. The existing device rotation algorithm remains unchanged after a successful user-reported fleet test; general config password is committed only after all devices rotate, verify and save their per-device encrypted overrides. Partial outcomes preserve the old general config password, profiles and IDs. Added full/partial/failure/dry-run/UI/API regression tests and redacted config sync status; no publication or new hardware sync acceptance claimed.
+- Local Shelly authentication audit/set/default/rotate/remove, verification and secure credential-store updates.
+- Fail-closed transport checks, dry-run default, explicit confirmation and per-device partial results.
+- MQTT credential management deferred to 1.0.9. Hardware acceptance pending.
+
 # Changelog
 
 ## 1.0.7

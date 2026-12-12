@@ -1,3 +1,7 @@
+## Unveröffentlicht 1.0.8: Geräte-Authentifizierung
+
+**Zum ersten Mal im Reiter „Security“ / „Secret“?** Die [Schritt-für-Schritt-Anleitung für Einsteiger (Deutsch)](docs/SECURITY-TAB-BEGINNER-1.0.8.de.md) und die [englische Standardanleitung](docs/SECURITY-TAB-BEGINNER-1.0.8.md) erklären einen sicheren Einzelgerätetest, Aktionen, Passwortbestätigung, Dry Run, HTTPS/HTTP-Risiken, Wiederherstellung und Fehlerbehebung. Die Maintenance-Node unterstützt `auth-audit`, `auth-set`, `auth-set-default`, `auth-rotate`, doppelt bestätigtes `auth-remove` und das nur lesende `auth-verify`. Im Security-Editor wird das neue Passwort einmalig eingegeben und bestätigt, ohne Speichern/Deployen; die Übermittlung erfolgt ausschließlich über den berechtigungsgeschützten HTTPS-Admin-Endpunkt. Die Message-API nutzt dagegen das separat gespeicherte/deployte verschlüsselte Maintenance-Credential und akzeptiert keine Klartextpasswörter in Nachrichten. Dry Run ist Standard. Siehe auch [Sicherheitshinweise](docs/DEVICE-AUTH-1.0.8.de.md). MQTT ist auf 1.0.9 verschoben. Vor Veröffentlichung echte Geräte prüfen.
+
 # @impact0815/node-red-contrib-shelly-admin
 
 [English (Standard)](README.md) · **Deutsch**
@@ -77,7 +81,9 @@ Danach Node-RED neu starten.
 
 ### 3. Zustand dauerhaft speichern
 
-In `settings.js` einen dateibasierten Context-Store konfigurieren, damit Inventar, Historie, Wartungsergebnisse und Drift-Zustand einen Neustart überleben:
+Hierzu wird die **allgemeine Node-RED-Laufzeitkonfiguration** geändert, **keine Shelly-Admin-Einstellung**. Die Datei `settings.js` der laufenden Node-RED-Instanz bearbeiten: bei einer Standardinstallation üblicherweise `~/.node-red/settings.js` (z. B. `/home/<benutzer>/.node-red/settings.js`). Bei Docker, Add-ons oder individuellem `--userDir` kann sie an anderer Stelle liegen. Den tatsächlich verwendeten Pfad im Node-RED-Startprotokoll unter **Settings file** nachsehen. Nicht die Shelly-Admin-Paketdateien oder die Shelly-Admin-Config-Node bearbeiten, um einen Context-Store anzulegen.
+
+In dieser Node-RED-Datei `settings.js` innerhalb von **`module.exports = { ... }`** die übergeordnete Eigenschaft `contextStorage` ergänzen bzw. eine vorhandene Konfiguration anpassen (nicht doppelt eintragen):
 
 ```js
 contextStorage: {
@@ -87,7 +93,7 @@ contextStorage: {
 }
 ```
 
-Node-RED erneut starten und anschließend in der Shelly-Admin-Config-Node `file` auswählen.
+`settings.js` speichern und die **Node-RED-Laufzeit neu starten** (ein Flow-Deploy allein reicht nicht), damit Node-RED die geänderte `contextStorage`-Konfiguration lädt. Anschließend in der Shelly-Admin-Config-Node den verfügbaren **persistenten Context-Store `file`** wählen und die Flows deployen. Der Name `file` muss genau dem Store-Namen in `settings.js` entsprechen; nur im dateibasierten Store gespeicherte Daten überleben einen Node-RED-Neustart. Bisher nur im Arbeitsspeicher gehaltene Daten werden nicht automatisch übernommen. Der Dateispeicher schreibt in Intervallen; regelmäßige Backups und Schutz vor Stromausfall sind sinnvoll.
 
 ### 4. Anfänger-Flow importieren
 
@@ -288,3 +294,7 @@ Vor einem Import den bisherigen Dashboard-Tab **exportieren und deaktivieren**; 
 Die Checkbox **Als kritisch markieren** in der gemeinsamen Shelly Admin Config-Node ist unabhängig vom Kategorienamen. Sie zeigt das Crit-Schutzschild und fordert beim Schalten eine zweite Bestätigung – auch serverseitig. Beim Upgrade behält die ursprüngliche ID `critical` den Schutz, selbst wenn die Kategorie umbenannt wurde. Eine neu angelegte Kategorie namens „Critical“ ist nicht automatisch geschützt. Im vorhandenen Dashboard den aktualisierten Flow `08-dashboard-safe-change-tls.json` kontrolliert ersetzen, nicht parallel importiert aktivieren. Die Shelly-Hardware wird dabei nicht umbenannt oder verändert.
 
 Der 1.0.7-Kategorieneditor enthält eine zentrale Auswahl, kategorienbezogene Policy-Überschrift, getrennte Verwaltungsfunktionen und eine nur bei Bedarf sichtbare Geräteübertragung. Das bestehende Datenformat bleibt erhalten; Critical ist ein boolesches Flag je Kategorie.
+
+1.0.8 ergänzt den eigenen **Security**-Reiter mit Authentication overview, Password management und Execution & verification sowie die lesende Aktion `auth-verify`. Die [Nachrichten-API](docs/DEVICE-AUTH-MESSAGE-API-1.0.8.de.md) unterstützt dieselben sechs Aktionen; Bestätigungen sind serverseitig obligatorisch.
+
+Für die lokale Geräteauthentifizierung sind in der geprüften offiziellen Shelly-Gen1-/Gen2+-API keine allgemein gültigen Passwortgrenzen belegt. Shelly Admin 1.0.8 verwendet daher eine konservative Betreiber-Kompatibilitätsrichtlinie mit lokalisierten Qualitätshinweisen; siehe [Passwortregeln](docs/DEVICE-AUTH-PASSWORD-POLICY-1.0.8.de.md).

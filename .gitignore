@@ -12,4 +12,5 @@ npm-debug.log*
 __pycache__/
 *.pyc
 
+# Release archives are generated locally, not committed
 dist/
