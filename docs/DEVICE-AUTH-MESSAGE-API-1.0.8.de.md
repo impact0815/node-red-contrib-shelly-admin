@@ -1,4 +1,4 @@
-# Security-Tab & Message-API — 1.0.8 (unveröffentlicht)
+# Security-Tab & Message-API — 1.0.8
 
 Der neue Reiter **Security** der vorhandenen, deployten Shelly Admin Maintenance-Node enthält **Authentication overview** (erkannte Geräte über stabile IDs auswählen, Status), **Password management** (Audit Authentication, Set Password, Set Default Password, Rotate Password, Remove Authentication, Verify Authentication und verschlüsseltes Credential-Feld) sowie **Execution & verification** (standardmäßig Dry Run, HTTP-Freigabe, Gerätefortschritt und Prüfergebnisse). Für die Security-Oberfläche einmaliges Zielpasswort zweimal eingeben und ohne Deploy im Probelauf prüfen; für **Nachrichtenbefehle** dagegen das separate Maintenance-Credential zuvor speichern/deployen. UI und Node-RED-Nachrichten verwenden denselben Runtime-/Bestätigungspfad; Nachrichten können die Prüfungen nicht umgehen.
 
@@ -14,7 +14,7 @@ Der neue Reiter **Security** der vorhandenen, deployten Shelly Admin Maintenance
 - Live-Änderung: `dryRun:false` **und** `confirm:true`. Entfernen zusätzlich `confirmRemove:true`; beim Entfernen auf allen Geräten exakt `confirmAllRemove:"REMOVE AUTHENTICATION FROM ALL DEVICES"`. Die Serverprüfung ist auch für Nachrichten verpflichtend.
 - `allowHttp:true` ist die ausdrückliche Freigabe eines absichtlich als HTTP konfigurierten Geräts im isolierten vertrauenswürdigen Netz. Geprüftes HTTPS bevorzugen.
 - `fallbackToHttp:true` aktiviert den **separaten** Schalter „Wenn kein HTTPS verfügbar, dann Fallback auf HTTP“ für Auto-/HTTPS-Geräte ohne zuvor verifizierten HTTPS-Endpunkt. HTTPS wird zuerst mit Zertifikatsprüfung probiert. Nur Verbindungsfehler führen zu HTTP; Zertifikats-, HTTP-Status-, Login-, Identitäts- und API-Fehler nie. Der gewählte Transport bleibt für den ganzen Vorgang fest gebunden. HTTP überträgt Zugangsdaten unverschlüsselt. Ohne den Schalter bleiben Auto-Geräte ohne vorher verifiziertes HTTPS gesperrt. `allowHttp` und `fallbackToHttp` sind unabhängig und standardmäßig aus.
-- **Keine Passwörter in Nachrichten**: `msg.password`, `msg.credentials` sowie entsprechende Felder im `msg.payload` werden abgewiesen. Neues Passwort (8–128 druckbare Zeichen) ausschließlich aus dem verschlüsselt gespeicherten `authPassword`-Feld der deployten Maintenance-Node; vorherige Zugangsdaten aus der bestehenden Config. MQTT bleibt ausdrücklich 1.0.9 vorbehalten.
+- **Keine Passwörter in Nachrichten**: `msg.password`, `msg.credentials` sowie entsprechende Felder im `msg.payload` werden abgewiesen. Neues Passwort (8–128 druckbare Zeichen) ausschließlich aus dem verschlüsselt gespeicherten `authPassword`-Feld der deployten Maintenance-Node; vorherige Zugangsdaten aus der bestehenden Config. MQTT wurde ursprünglich für 1.0.9 vorgesehen, bleibt aber auch im reinen Dokumentations-Patch 1.0.9 unverändert und für ein späteres Feature-Release offen.
 
 Einzelner Canary nach Credential-Speicherung und Deployment:
 

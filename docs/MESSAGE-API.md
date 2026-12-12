@@ -336,6 +336,6 @@ Every Warning/Critical observation and temperature event includes:
 Finding cards copy the same machine-readable and bilingual fields and append uptime to `summary`/`summaryDe`. If telemetry is missing, `uptimeSec` is `null` and the human value is `Uptime: not available` / `Uptime: nicht verfügbar`. Notification flows should still require `notify === true`; `examples/05-notify-routing.json` demonstrates `notificationText` with uptime.
 
 
-## 1.0.8 local device authentication (unpublished)
+## 1.0.8 local device authentication (released in 1.0.8)
 
 See [Security tab and complete input/output contract](DEVICE-AUTH-MESSAGE-API-1.0.8.md). Six `auth-*` actions, explicit device selection, default dry run, double-confirmed removal and secret-free results/progress/errors use the existing Maintenance node. No MQTT writes.

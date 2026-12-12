@@ -22,7 +22,7 @@ test("beginner documentation is bilingual, linked from readmes and release notes
     for (const term of ["Dry", "HTTPS", "HTTP", "401", "429", "configPasswordSync", "skipped-unchanged", "verified-credential-save-failed", "fallbackToHttp", "allowHttp", "16", "8", "128", "1.0.9"]) {
       assert.ok(content.includes(term), `${file} missing ${term}`);
     }
-    assert.match(content, /(?:unpublished|unveröffentlicht)/i);
+    assert.doesNotMatch(content, /(?:unpublished|unveröffentlicht)/i);
     assert.match(content, /(?:restart|neu starten)/i);
     assert.match(content, /(?:other Shelly|andere Shelly)/i);
     assert.match(content, /(?:recover|wiederherstellen|Wiederherstellung)/i);

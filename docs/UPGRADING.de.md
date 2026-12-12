@@ -1,4 +1,4 @@
-# Upgrade auf 1.0.7
+# Upgrade auf 1.0.9 (Dokumentations-/Release-Gate-Patch)
 
 ## Vor dem Upgrade
 
@@ -9,18 +9,18 @@
 
 ## Installation
 
-Veröffentlichtes Paket (erst nach einer späteren Freigabe; noch NICHT verfügbar):
+npm-Paket (nach Veröffentlichung von 1.0.9):
 
 ```bash
 cd ~/.node-red
-npm install --omit=dev --no-audit --no-fund @impact0815/node-red-contrib-shelly-admin@1.0.7
+npm install --omit=dev --no-audit --no-fund @impact0815/node-red-contrib-shelly-admin@1.0.9
 ```
 
 Mitgeliefertes TGZ:
 
 ```bash
 cd ~/.node-red
-npm install --omit=dev --no-audit --no-fund /pfad/zu/impact0815-node-red-contrib-shelly-admin-1.0.7.tgz
+npm install --omit=dev --no-audit --no-fund /pfad/zu/impact0815-node-red-contrib-shelly-admin-1.0.9.tgz
 ```
 
 Node-RED neu starten. Vorhandene `shelly-admin-config` und gespeicherte Zugangsdaten beibehalten; Node-IDs und Verknüpfungen nicht neu erstellen.
@@ -58,13 +58,13 @@ Allein für die Kategorienverwaltung muss ein bereits importiertes 1.0.6-Dashboa
 Node-RED stoppen, gesichertes Benutzerverzeichnis oder `/data`-Volume wiederherstellen, bei Bedarf die vorherige Paketversion installieren und den vorherigen Flow-Export zurückspielen. Beim Rollback Kategorie-IDs nicht manuell bearbeiten.
 
 
-## Optionale Etagen und aktualisiertes Dashboard (unveröffentlichte 1.0.7)
+## Optionale Etagen und aktualisiertes Dashboard (eingeführt in 1.0.7)
 
 Der Editor **Geräteeinstellungen** speichert `floor` innerhalb der vorhandenen, nach stabiler Geräte-ID geschlüsselten `deviceSettings` – zusätzlich zu `displayName` und `room`. Die drei Angaben sind reine lokale Anzeigedaten und werden niemals auf dem Shelly geändert. Die Etage ist optional (maximal 80 Zeichen). Das frei beschreibbare Auswahlfeld schlägt `KG`, `EG`, `OG`, `DG`, `Sonstige` und bereits verwendete eigene Werte vor. Eine separate Etagenverwaltung gibt es nicht. Gleichnamige Räume auf verschiedenen Etagen sind möglich. Ohne Etage wird *Nicht zugeordnet* angezeigt. Ältere Konfigurationen ohne `floor` bekommen eine leere Etage; vorhandene Räume, Kategorien, Namen, IDs, Zugangsdaten und IPs bleiben erhalten. Das Löschen einer Etage entfernt nur die Etagenzuordnung, nicht den Raum oder Gerätenamen.
 
 Der vollständige importierbare FlowFuse-Dashboard-2-Flow `08-dashboard-safe-change-tls-1.0.7.json` verwendet `displayName`, `room`, `floor`, `categoryName` sowie den unveränderten Gerätewert `name`. TLS, Safe-Change, Firmware, Backups/Restore-Planung, Leistungswerte, Health und Findings mit bestehenden Schutzmechanismen bleiben erhalten. Die Suche berücksichtigt Anzeigename, Geräteoriginalname, Etage, Raum, Modell, Kategorie und IP. Unabhängige Filter stehen für Etage, Raum, Kategorie und Status bereit; Sortierung nach Anzeigename, Etage, Raum, Gerätekategorie, Status oder numerischer IP; Gruppierung nach Etage oder nach Etage+Raum (zwei Bäder auf verschiedenen Etagen bleiben getrennt). Typ-, Generation-, Firmware- und weitere vorhandene Bedienelemente bleiben. Ohne Zuordnung kann ebenfalls gefiltert werden. Die Geräteauswahl in Config, Monitor und Maintenance zeigt bei Belegung `Etage: ...`, danach `Raum: ...`; die tatsächliche Auswahl verwendet weiter die unveränderte ID.
 
-Vor einem Import den bisherigen Dashboard-Tab **exportieren und deaktivieren**; alte und neue Kopie nicht gleichzeitig betreiben. In der importierten Node `Shelly HTTP (authenticated)` die vorhandene Shelly-Admin-Konfiguration auswählen; der Flow enthält keine Zugangsdaten. Deployen, einen lesenden Inventarscan ausführen und die Zuordnungen prüfen. Node-RED und FlowFuse Dashboard müssen bereits installiert sein; das Beispiel deklariert `@flowfuse/node-red-dashboard` in `global-config`. Im Releasepaket liegen ein installierbares npm-TGZ und Quell-/Release-ZIPs. Version 1.0.7 bleibt **unveröffentlicht**. Vor einer Veröffentlichung `npm run release:build` mit verpflichtender Secret-/Privacy-Prüfung von Quelle, npm-Pack-Inhalt und Distributionsarchiven durchführen.
+Vor einem Import den bisherigen Dashboard-Tab **exportieren und deaktivieren**; alte und neue Kopie nicht gleichzeitig betreiben. In der importierten Node `Shelly HTTP (authenticated)` die vorhandene Shelly-Admin-Konfiguration auswählen; der Flow enthält keine Zugangsdaten. Deployen, einen lesenden Inventarscan ausführen und die Zuordnungen prüfen. Node-RED und FlowFuse Dashboard müssen bereits installiert sein; das Beispiel deklariert `@flowfuse/node-red-dashboard` in `global-config`. Im Releasepaket liegen ein installierbares npm-TGZ und Quell-/Release-ZIPs. Bereits veröffentlichte npm-Versionen nicht überschreiben. Für jedes neue Release `npm run release:build` mit Status-, Secret-/Privacy-Prüfung für Quelle, npm-Paket und Distributionsarchive ausführen.
 
 ## 1.0.7 category dashboard flag / Kritisches Dashboard-Flag
 

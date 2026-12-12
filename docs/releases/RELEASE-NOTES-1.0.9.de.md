@@ -1,0 +1,11 @@
+# @impact0815/node-red-contrib-shelly-admin 1.0.9 — Dokumentations- und Release-Gate-Patch
+
+Dieses Patch-Release korrigiert veraltete Statusangaben zu der bereits auf npm veröffentlichten Version 1.0.8 in README (DE/EN), Veröffentlichungs- und Upgrade-Anleitungen, Sicherheits-/Geräteauthentifizierungsdokumentation, Changelog und Build-Informationen. Ein verpflichtendes automatisches Gate prüft Paket- und Lockfileversion, aktuelle Release Notes und Dokumentation, installierbares npm-Archiv, Quell-/Release-ZIPs sowie SHA-256-Prüfsummen. Bestehende Secret-/Privacy-Prüfungen und npm Trusted Publishing bleiben erhalten.
+
+**Keine Änderung der Laufzeitfunktionen**, Passwortrotation, Node-RED-Nodes, IDs oder Konfigurationsschemata. Die Geräteauthentifizierung stammt aus 1.0.8; siehe die [Release Notes 1.0.8](RELEASE-NOTES-1.0.8.de.md), [Sicherheitsanleitung](../DEVICE-AUTH-1.0.8.de.md) und die [Einsteigeranleitung](../SECURITY-TAB-BEGINNER-1.0.8.de.md).
+
+**Praxiserfahrung:** Der Betreiber hat die erfolgreiche Rotation seiner Shelly-Flotte sowie Credential-Persistenz über Node-RED-Neustarts bestätigt. Das belegt nicht die vollständige Unterstützung aller Gen1–Gen4-Firmwarestände oder eine gesonderte Abnahme der neueren optionalen Config-Synchronisierung bzw. des Credential-Fallbacks. Vor einem Rollout auf neuen Firmwareständen mit einem wiederherstellbaren Einzelgerät testen; Backups und Wiederherstellungsweg vorhalten. Zugangsdaten in anderen Shelly-Nodes nach Passwortwechsel aktualisieren. Alte Credentials können zu HTTP 429 und Unerreichbarkeit beitragen, ohne dass dies für jeden Einzelfall bewiesen ist. HTTP-Ausnahmen nur bewusst im isolierten vertrauenswürdigen LAN einsetzen; Zugangsdaten sind sonst unverschlüsselt. Dry-Run, Prüfung, zusätzliche Entfernungssicherung und TLS-Regeln bleiben unverändert.
+
+**Keine MQTT-Funktionen in 1.0.9.** Die ursprünglich für diese Nummer geplante Aufgabe bleibt in `docs/TODO-1.0.9-MQTT.md` als offenes Thema dokumentiert und wird für ein späteres Feature-Release neu eingeplant.
+
+Prüfung: `npm run release:build`; Veröffentlichung ausschließlich über neuen Tag `v1.0.9` und npm Trusted Publishing/OIDC mit Provenance. Weder bestehende 1.0.8-Tags noch veröffentlichte npm-Versionen überschreiben. Das Erstellen dieser Dateien veröffentlicht nichts.

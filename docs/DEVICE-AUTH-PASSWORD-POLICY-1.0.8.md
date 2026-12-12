@@ -1,4 +1,4 @@
-# Local device-authentication password policy — 1.0.8 (UNPUBLISHED)
+# Local device-authentication password policy — 1.0.8
 
 ## What official Shelly documentation actually establishes
 
@@ -19,4 +19,4 @@ The 1.0.8 **operator compatibility policy** permits 8–128 printable ASCII char
 - A candidate identical to the verified currently configured device credential is safely skipped as `skipped-unchanged` in both dry-run and live mode, without any write or password-reuse error. The general config password is compared separately: equality gives a warning but never blocks a change needed by a device-specific profile. If the current credential cannot be verified, the operation stops for that device with `ERR_AUTH_CURRENT_CREDENTIAL` / `AUTH_CURRENT_PASSWORD_UNKNOWN`; no reuse is claimed. Legacy `ERR_AUTH_PASSWORD_REUSED` is not issued for an unchanged, verified credential. If old passwords are held in other integrations, reuse cannot be checked globally. The service also verifies that old credentials fail after an actual rotation; do not record passwords in examples, logs, messages or Dashboard.
 - The Security editor shows localized input compatibility errors and non-secret quality advice. For Set Password, Set Default Password and Rotate Password, **New password** and **Confirm password** must match before any request or dry run. Only the encrypted deployed Maintenance credential reaches the shared runtime. Direct messages cannot supply a password or confirmation; the same server-side compatibility and reuse guard runs for both editor and message actions, including dry runs. Results contain error codes, not password values. Audit/Verify/Remove require no new-password confirmation.
 
-Before publication verify each relevant Gen1–Gen4 model/firmware for minimum/maximum accepted length, spaces/symbols, non-ASCII encoding if needed, write/readback, forced re-authentication, and recovery after reboot. None of these hardware acceptances is claimed by this build.
+For any new target deployment, verify each relevant Gen1–Gen4 model/firmware for minimum/maximum accepted length, spaces/symbols, non-ASCII encoding if needed, write/readback, forced re-authentication, and recovery after reboot. Broad hardware-family acceptance is not claimed; prior fleet rotation was confirmed by an operator.

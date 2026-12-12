@@ -1,4 +1,6 @@
-## Unpublished 1.0.8: local device authentication
+## Version 1.0.9: documentation and release-gate maintenance
+
+This patch retains the local device authentication and password-rotation functionality released in 1.0.8. It fixes English/German documentation and adds mandatory release-status, version and archive checks. MQTT credential administration remains unimplemented; see `docs/TODO-1.0.9-MQTT.md` for the original deferred work item (rescheduling required).
 
 **First time using the “Security” / “Secret” tab?** Follow the [beginner-friendly, step-by-step Security tab guide (English, default)](docs/SECURITY-TAB-BEGINNER-1.0.8.md) or [German guide](docs/SECURITY-TAB-BEGINNER-1.0.8.de.md). It includes a safe one-device walkthrough, action descriptions, password confirmation, dry-run, HTTPS/HTTP risks, credential recovery, and troubleshooting. The Maintenance node supports `auth-audit`, `auth-set`, `auth-set-default`, `auth-rotate`, double-confirmed `auth-remove`, and read-only `auth-verify`. In the Security editor, a new password is entered and confirmed once for an HTTPS-only, authorized one-time operation; no save/deploy cycle is required. Message API actions instead use the separately saved/deployed encrypted Maintenance credential and never accept plaintext passwords in messages. Dry-run is the default. See also [device authentication and safety](docs/DEVICE-AUTH-1.0.8.md). MQTT is deferred to 1.0.9. Hardware acceptance is required before publication.
 
@@ -67,14 +69,14 @@ Published package:
 
 ```bash
 cd ~/.node-red
-npm install @impact0815/node-red-contrib-shelly-admin@1.0.7
+npm install @impact0815/node-red-contrib-shelly-admin@1.0.9
 ```
 
 Supplied release archive:
 
 ```bash
 cd ~/.node-red
-npm install /path/to/impact0815-node-red-contrib-shelly-admin-1.0.7.tgz
+npm install /path/to/impact0815-node-red-contrib-shelly-admin-1.0.9.tgz
 ```
 
 Restart Node-RED after installation.
@@ -281,13 +283,13 @@ npm run release:build
 ```
 
 
-## Optional floors and the updated Dashboard (unpublished 1.0.7)
+## Optional floors and the updated Dashboard (introduced in 1.0.7)
 
 The **Categories & Devices** editor now stores `floor` in the existing per-device `deviceSettings` map, alongside `displayName` and `room`. All three values are presentation-only and keyed by the unchanged Shelly ID; none is pushed to the Shelly device. Floor is optional, max. 80 characters. The input is an editable datalist with initial suggestions `KG`, `EG`, `OG`, `DG`, `Sonstige` and all previously used custom floors. No floor taxonomy or building administrator is required. A room name can occur on more than one floor. An empty floor means *Not assigned*. Legacy 1.0.6/earlier or 1.0.7 configs without a `floor` load with an empty floor, keeping original room, category, name, IP, credentials and device ID. Clearing a floor removes the floor assignment on the next inventory refresh, not the room or name.
 
 The complete importable FlowFuse Dashboard 2 example, `08-dashboard-safe-change-tls-1.0.7.json`, consumes `displayName`, `room`, `floor`, `categoryName` and unchanged `name`. It retains the previous TLS, safe-change, firmware, backup/restore planning, power, health and Findings components and guards. You can search the local name, original name, floor, room, model, category or IP; use independent floor/room/category/status filters; sort by name, floor, room, device category, status or numeric IP; and group cards by floor or by floor-qualified room (two bathrooms on separate floors remain distinct). The existing hardware-type, generation, firmware, power and other controls remain. Unassigned floors/rooms are shown as such and are filterable. The Node-RED Config, Monitor and Maintenance selectors show `Floor: ...`/`Etage: ...` only when set, followed by the room, while selection remains based on the stable ID.
 
-For an existing Dashboard, **export and disable** the old tab before importing the replacement; avoid parallel copies. On the imported `Shelly HTTP (authenticated)` request node, choose your existing Shelly Admin configuration; credentials are not embedded in the example. Deploy then run a read-only inventory refresh and check that the assigned floor and room are visible. Node-RED and FlowFuse Dashboard must already be installed; `@flowfuse/node-red-dashboard` is declared in the flow's `global-config`. The full release set includes a ready-to-install npm TGZ and source/release ZIPs; it is deliberately **not published** to npm or GitHub. Before publication, run `npm run release:build` (including the mandatory source, npm-pack and distribution secret/privacy audit).
+For an existing Dashboard, **export and disable** the old tab before importing the replacement; avoid parallel copies. On the imported `Shelly HTTP (authenticated)` request node, choose your existing Shelly Admin configuration; credentials are not embedded in the example. Deploy then run a read-only inventory refresh and check that the assigned floor and room are visible. Node-RED and FlowFuse Dashboard must already be installed; `@flowfuse/node-red-dashboard` is declared in the flow's `global-config`. The full release set includes a ready-to-install npm TGZ and source/release ZIPs; previous packages are available from npm. For future releases run `npm run release:build`, including the status, source, pack and distribution privacy gates.
 
 ## 1.0.7 Dashboard Critical safeguard
 

@@ -1,4 +1,4 @@
-# Device authentication — 1.0.8 (unpublished)
+# Device authentication — 1.0.8
 
 **New to the Maintenance → Security (“Secret”) tab?** Start with the [English step-by-step beginner guide](SECURITY-TAB-BEGINNER-1.0.8.md) or [German edition](SECURITY-TAB-BEGINNER-1.0.8.de.md). The safety and API reference below remains authoritative for advanced use.
 
@@ -51,7 +51,7 @@ For devices without a usable HTTPS listener and with auto/HTTPS configured, enab
 
 ### Limitations and acceptance gate
 
-No live Gen1/Gen2/Gen3/Gen4 hardware tests were available to this build. API behavior varies by device firmware, notably Gen1 form POST handling, `Shelly.SetAuth` support, removal semantics and authentication propagation delay; failures are fail-closed and must be checked on a canary. The release cannot be published before real-device validation of every intended model/firmware, recovery after interruption, credential save across Node-RED restart and TLS/HTTP policy. `npm run release:build` is the mandatory source/npm-pack/distribution secret and privacy gate, with full regression tests. The assets are drafts, **not published**. The Gen1/Gen2/Gen4 HTTPS dry-run/live tests use synthetic devices and a local TLS canary, not real hardware.
+An operator confirmed successful real-fleet password rotation and credential persistence across Node-RED restarts, but this does not cover every Gen1–Gen4 firmware or newer optional paths. API behavior varies by device firmware, notably Gen1 form POST handling, `Shelly.SetAuth` support, removal semantics and authentication propagation delay; failures are fail-closed and must be checked on a canary. Before a new device-family rollout, validate the intended firmware, interruption recovery, Node-RED credential persistence after restart and TLS/HTTP policy on a recoverable canary. `npm run release:build` is the mandatory source/npm-pack/distribution secret and privacy gate, with full regression tests. The device-authentication feature was published in 1.0.8; this document is also shipped with the 1.0.9 maintenance patch. The Gen1/Gen2/Gen4 HTTPS dry-run/live tests use synthetic devices and a local TLS canary, not real hardware.
 
 Official API references:
 - https://shelly-api-docs.shelly.cloud/gen1/
@@ -72,10 +72,10 @@ The Security tab arranges controls in width-constrained responsive rows; long la
 
 Password length, character/encoding compatibility and quality recommendations are documented in [Password policy (EN)](DEVICE-AUTH-PASSWORD-POLICY-1.0.8.md). Official API references do not establish universal Gen1/Gen2+/model/firmware password limits; the 8–128 printable-ASCII guard is an **operator compatibility policy**, not a claimed vendor limit.
 
-## Runtime credentials and guarded HTTP 401 recovery (unpublished)
+## Runtime credentials and guarded HTTP 401 recovery
 
 Discovery, monitoring, maintenance, and request/control nodes share the same runtime resolver. Discovery IPs are linked to verified inventory device IDs so `deviceAuthOverrides` continue to take precedence over named profiles and the general config. Named profiles that omit a password inherit subsequent securely saved changes to the general config password; explicit profile secrets remain unchanged.
 
 Only an actual **HTTP 401** from a request using a *different* device/profile password triggers exactly **one** retry with the general config username/password on the **same URL, method, port, transport and TLS settings**. A second 401 fails. 403, timeouts, TLS/certificate errors and other failures never trigger this credential retry; there is no added HTTPS-to-HTTP downgrade. Device-auth audits, rotations and verification probes explicitly disable fallback; explicit verification credentials (`authOverride`) bypass fallback as well. On successful authenticated retry, a device-ID-scoped encrypted credential override is saved before reporting success. The named profile and all other devices remain intact. A storage failure does not change runtime credentials and is reported with a redacted error; no speculative successful credential sync is claimed. The connection metadata provides `credentialSource: general-config-fallback` and `credentialSync: saved` without profile names, secrets or hashes.
 
-The automated restart fixture reconstructs the resolver from the recorded Node-RED credentials. Full real Node-RED on-disk durability and physical device authentication after a process restart require an operator acceptance check; do not publish before that check.
+The automated restart fixture reconstructs the resolver from the recorded Node-RED credentials. An operator confirmed password persistence across Node-RED restarts in their environment; the new HTTP-401 fallback and optional config-sync paths still require separate on-device verification before additional deployments.

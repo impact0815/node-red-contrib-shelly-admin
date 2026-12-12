@@ -1,4 +1,6 @@
-# Deferred to 1.0.9 — MQTT credentials (not part of 1.0.8)
+# MQTT credential backlog — originally scheduled for 1.0.9
+
+**Scheduling update (2026-12-12):** 1.0.9 is exclusively a documentation and release-gate patch for the already-published 1.0.8. This MQTT backlog remains open and must be scheduled for a later feature release; no MQTT functionality is added in 1.0.9.
 
 - Audit current MQTT client configuration without exposing passwords.
 - Configure/rotate the Shelly MQTT username and password; preserve host, port, TLS, topic prefix and other broker settings.
@@ -7,4 +9,4 @@
 - Never autonomously create, rotate or delete CCU-Jack/Mosquitto broker accounts. Document an operator-controlled broker migration procedure.
 - Add Gen1–Gen4 coverage, examples, bilingual docs and separate tests for broker connection verification.
 
-No MQTT credential rotation, broker writes, MQTT password fields or MQTT mutation actions are implemented in 1.0.8.
+MQTT credential rotation, broker writes, password fields and mutation actions are not implemented in 1.0.8 or 1.0.9.

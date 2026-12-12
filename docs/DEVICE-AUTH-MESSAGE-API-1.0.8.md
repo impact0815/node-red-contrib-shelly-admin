@@ -1,4 +1,4 @@
-# Security tab & Maintenance message API — 1.0.8 (unpublished)
+# Security tab & Maintenance message API — 1.0.8
 
 The **Security** tab in the existing deployed Shelly Admin Maintenance node has three sections: **Authentication overview** (discovered stable-ID selection and live status), **Password management** (Audit Authentication, Set Password, Set Default Password, Rotate Password, Remove Authentication, Verify Authentication and encrypted credential input), and **Execution & verification** (default-on Dry Run, explicit HTTP consent, progress and per-device outcome). The Security editor uses a one-time password without save/deploy; message commands require the separately saved and deployed Maintenance credential. The editor uses a permission-protected, same-origin Node-RED admin endpoint for the one-time secret; the regular action and Node-RED message APIs remain secret-free. The Node-RED message input calls **the same** runtime and confirmation gate; there is no privileged message bypass.
 

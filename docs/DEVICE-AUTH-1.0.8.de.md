@@ -1,4 +1,4 @@
-# Geräte-Authentifizierung — 1.0.8 (unveröffentlicht)
+# Geräte-Authentifizierung — 1.0.8
 
 **Neu im Maintenance-Reiter „Security“ („Secret“)?** Zuerst die [deutsche Schritt-für-Schritt-Anleitung für Einsteiger](SECURITY-TAB-BEGINNER-1.0.8.de.md) oder die [englische Standardversion](SECURITY-TAB-BEGINNER-1.0.8.md) lesen. Die folgenden Sicherheitsregeln und der Nachrichtenvertrag bleiben erhalten.
 
@@ -31,7 +31,7 @@ Nach Eingabe des Passworts im Credential-Feld der Node und Test an einem einzeln
 
 Für ein Gerät ohne erreichbaren HTTPS-Endpunkt in einem isolierten vertrauenswürdigen LAN im Security-Reiter den separaten Fallback-Schalter aktivieren oder `"fallbackToHttp":true` senden. Die Rückgabe zeigt `transport:"http"` und `httpFallback:true`, wenn der Fallback benutzt wurde; Credentials werden dabei nicht ausgegeben. Die genaue Firmware-Abgrenzung muss mit echter Hardware bestätigt werden.
 
-Vor Veröffentlichung müssen die jeweilige Shelly-Firmware (besonders Gen1 POST `/settings/login`, Gen2+ `Shelly.SetAuth`, Deaktivierung), TLS/HTTP und der Credential-Neustart mit echten Testgeräten validiert werden. Dieser Build ist **unveröffentlicht** und nicht auf echter Hardware verifiziert. Verbindlich vor Release: `npm run release:build` inklusive Quellcode-/npm-Pack-/ZIP-/Secret-/Privacy-Prüfung.
+Vor dem Einsatz auf weiteren Geräten müssen die jeweilige Shelly-Firmware (besonders Gen1 POST `/settings/login`, Gen2+ `Shelly.SetAuth`, Deaktivierung), TLS/HTTP und der Credential-Neustart mit echten Testgeräten validiert werden. Die Funktion wurde in 1.0.8 veröffentlicht und nicht auf echter Hardware verifiziert. Verbindlich vor Release: `npm run release:build` inklusive Quellcode-/npm-Pack-/ZIP-/Secret-/Privacy-Prüfung.
 
 Offizielle API-Dokumentation: https://shelly-api-docs.shelly.cloud/gen1/ und https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/
 
@@ -51,10 +51,10 @@ Die Security-Oberfläche nutzt begrenzte responsive Breiten; lange Labels und Hi
 
 Länge, Zeichen/Kodierung und Qualitätsregeln erläutert die [Passwortrichtlinie (DE)](DEVICE-AUTH-PASSWORD-POLICY-1.0.8.de.md). Offizielle API-Quellen belegen keine allgemeinen Gen1-/Gen2+-/Modell-/Firmwaregrenzen. Die Begrenzung auf 8–128 druckbare ASCII-Zeichen ist eine **Betreiber-Kompatibilitätsrichtlinie**, keine behauptete Shelly-Grenze.
 
-## Laufzeit-Credentials und abgesicherter HTTP-401-Fallback (unveröffentlicht)
+## Laufzeit-Credentials und abgesicherter HTTP-401-Fallback
 
 Discovery, Monitoring, Maintenance und Request-/Steuerungs-Nodes nutzen denselben Credential-Resolver. Ermittelte IP-Adressen werden anhand des bekannten Inventars wieder stabilen Geräte-IDs zugeordnet, damit gespeicherte `deviceAuthOverrides` auch nach erneuter Discovery greifen. Benannte Profile ohne explizites Passwort übernehmen ein sicher gespeichertes neues allgemeines Config-Passwort, ausdrücklich konfigurierte Profil-Passwörter bleiben unverändert.
 
 Nur nach einem echten **HTTP 401** mit abweichendem Geräte-/Profilpasswort wird **einmal** das allgemeine Config-Credential probiert: identische URL, Methode, Port, Transport- und TLS-Einstellungen. Bei erneutem 401 wird abgebrochen; 403, Timeout, TLS-/Zertifikatsfehler und alle anderen Fehler lösen keinen Credential-Fallback aus. Keine zusätzliche HTTPS-zu-HTTP-Herabstufung. Auth-Audits, Rotationen und Verifikationsproben deaktivieren den Credential-Fallback ausdrücklich; explizite Prüf-Credentials (`authOverride`) nutzen ihn ebenfalls nicht. Nach erfolgreicher Authentifizierung wird nur für das betroffene Gerät ein verschlüsselt gespeicherter Override angelegt; gemeinsame Profile und andere Geräte werden nicht überschrieben. Scheitert die Speicherung, bleibt die Laufzeitauflösung unverändert; der Fehler wird ohne Secrets gemeldet. Verbindungsmetadaten enthalten nur `credentialSource: general-config-fallback` und `credentialSync: saved`.
 
-Automatisierte Neustarttests rekonstruieren die Auflösung aus gespeicherten Credentials. Die reale dauerhafte Speicherung durch die installierte Node-RED-Version und der Gerätezugriff nach Prozessneustart müssen vor Veröffentlichung auf Hardware bestätigt werden.
+Automatisierte Neustarttests rekonstruieren die Auflösung aus gespeicherten Credentials. Die reale dauerhafte Speicherung durch die installierte Node-RED-Version und der Gerätezugriff nach Prozessneustart müssen vor produktivem Einsatz auf weiteren Gerätefamilien auf Hardware bestätigt werden.

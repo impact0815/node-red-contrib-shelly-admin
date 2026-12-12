@@ -1,4 +1,4 @@
-# Upgrading to 1.0.7
+# Upgrading to 1.0.9 (documentation/release-gate patch)
 
 ## Before the upgrade
 
@@ -9,18 +9,18 @@
 
 ## Install
 
-Published package (only after a later release; NOT available yet):
+Published npm package (once 1.0.9 is released):
 
 ```bash
 cd ~/.node-red
-npm install --omit=dev --no-audit --no-fund @impact0815/node-red-contrib-shelly-admin@1.0.7
+npm install --omit=dev --no-audit --no-fund @impact0815/node-red-contrib-shelly-admin@1.0.9
 ```
 
 Supplied TGZ:
 
 ```bash
 cd ~/.node-red
-npm install --omit=dev --no-audit --no-fund /path/to/impact0815-node-red-contrib-shelly-admin-1.0.7.tgz
+npm install --omit=dev --no-audit --no-fund /path/to/impact0815-node-red-contrib-shelly-admin-1.0.9.tgz
 ```
 
 Restart Node-RED. Keep the existing `shelly-admin-config` node and stored credentials; do not recreate node IDs or links.
@@ -58,13 +58,13 @@ Category management alone does not require replacing an already imported 1.0.6 D
 Stop Node-RED, restore the saved user directory or `/data` volume, reinstall the previous package if needed, and restore the previous flow export. Do not hand-edit category IDs during rollback.
 
 
-## Optional floors and the updated Dashboard (unpublished 1.0.7)
+## Optional floors and the updated Dashboard (introduced in 1.0.7)
 
 The **Categories & Devices** editor now stores `floor` in the existing per-device `deviceSettings` map, alongside `displayName` and `room`. All three values are presentation-only and keyed by the unchanged Shelly ID; none is pushed to the Shelly device. Floor is optional, max. 80 characters. The input is an editable datalist with initial suggestions `KG`, `EG`, `OG`, `DG`, `Sonstige` and all previously used custom floors. No floor taxonomy or building administrator is required. A room name can occur on more than one floor. An empty floor means *Not assigned*. Legacy 1.0.6/earlier or 1.0.7 configs without a `floor` load with an empty floor, keeping original room, category, name, IP, credentials and device ID. Clearing a floor removes the floor assignment on the next inventory refresh, not the room or name.
 
 The complete importable FlowFuse Dashboard 2 example, `08-dashboard-safe-change-tls-1.0.7.json`, consumes `displayName`, `room`, `floor`, `categoryName` and unchanged `name`. It retains the previous TLS, safe-change, firmware, backup/restore planning, power, health and Findings components and guards. You can search the local name, original name, floor, room, model, category or IP; use independent floor/room/category/status filters; sort by name, floor, room, device category, status or numeric IP; and group cards by floor or by floor-qualified room (two bathrooms on separate floors remain distinct). The existing hardware-type, generation, firmware, power and other controls remain. Unassigned floors/rooms are shown as such and are filterable. The Node-RED Config, Monitor and Maintenance selectors show `Floor: ...`/`Etage: ...` only when set, followed by the room, while selection remains based on the stable ID.
 
-For an existing Dashboard, **export and disable** the old tab before importing the replacement; avoid parallel copies. On the imported `Shelly HTTP (authenticated)` request node, choose your existing Shelly Admin configuration; credentials are not embedded in the example. Deploy then run a read-only inventory refresh and check that the assigned floor and room are visible. Node-RED and FlowFuse Dashboard must already be installed; `@flowfuse/node-red-dashboard` is declared in the flow's `global-config`. The full release set includes a ready-to-install npm TGZ and source/release ZIPs; it is deliberately **not published** to npm or GitHub. Before publication, run `npm run release:build` (including the mandatory source, npm-pack and distribution secret/privacy audit).
+For an existing Dashboard, **export and disable** the old tab before importing the replacement; avoid parallel copies. On the imported `Shelly HTTP (authenticated)` request node, choose your existing Shelly Admin configuration; credentials are not embedded in the example. Deploy then run a read-only inventory refresh and check that the assigned floor and room are visible. Node-RED and FlowFuse Dashboard must already be installed; `@flowfuse/node-red-dashboard` is declared in the flow's `global-config`. The full release set includes a ready-to-install npm TGZ and source/release ZIPs; previous packages are available from npm. For future releases run `npm run release:build`, including the status, source, pack and distribution privacy gates.
 
 ## 1.0.7 category dashboard flag / Kritisches Dashboard-Flag
 

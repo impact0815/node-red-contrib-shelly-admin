@@ -1,21 +1,29 @@
-### Unpublished 1.0.8 security release candidate
+## 1.0.9 — documentation and release integrity patch (2026-12-12)
+
+- Corrected release status across English/German README, device-authentication guides, upgrading docs and 1.0.8 release notes. Operator-confirmed fleet rotation and restart persistence are distinguished from unverified firmware-wide and optional-path coverage.
+- Mandatory release-status/version/archive gate checks package and lockfile, READMEs, release notes, BUILD-INFO, CHANGELOG, npm pack, source/release ZIPs and checksums. Secret/privacy audits remain unchanged.
+- No changes to Node-RED runtime, security controls or device-authentication behavior. MQTT management is not included; the originally planned 1.0.9 MQTT backlog remains open for rescheduling.
+
+## 1.0.8 — released
+
+### 1.0.8 security hardening
 
 - Added English-first and German beginner Security-tab walkthroughs, linked from both READMEs, device-auth documentation and bilingual release notes; existing safety warnings retained.
 - Bound dashboard request device credentials to verified inventory addresses, rejecting conflicting identities and keeping caller-provided device identity from overriding stored inventory generation.
 - Removed private named credential identifiers from public credential summaries and HTTP connection metadata.
 - Restricted dashboard output to safe correlation and result fields; redacted arbitrary input fields, untrusted remote error bodies, and internal error details.
-- Added regression tests for cross-address credential misuse, metadata privacy, identity conflicts, and response sanitization. No GitHub/npm publication yet; device-family canary validation remains outstanding.
+- Added regression tests for cross-address credential misuse, metadata privacy, identity conflicts, and response sanitization. Published as 1.0.8; device-family canary validation remains necessary for additional firmware.
 
-## 1.0.8 (unpublished)
+### 1.0.8 device authentication
 
-- Corrected 1.0.8 runtime credential synchronization: IP-based discovery now resolves stable device overrides; default password updates refresh inherited (not explicit) profile passwords; a genuine 401 on a differing device credential permits only one same-endpoint, same-TLS general credential retry, followed by serialized per-device secure persistence after verified access. Includes failure/partial/restart fixture regressions; no hardware acceptance or publication.
+- Corrected 1.0.8 runtime credential synchronization: IP-based discovery now resolves stable device overrides; default password updates refresh inherited (not explicit) profile passwords; a genuine 401 on a differing device credential permits only one same-endpoint, same-TLS general credential retry, followed by serialized per-device secure persistence after verified access. Includes failure/partial/restart fixture regressions; no universal firmware-family hardware acceptance.
 
 - Verified credential-specific password comparison before changes: dry-run and live rotations skip an unchanged, verified device password safely; equality with the general config password alone warns without blocking an otherwise necessary rotation. Unknown/currently unverifiable credentials are never labeled reused. Both localized Security UI and message/progress API expose only status codes, not secrets or hashes.
 
-- Added default-off, DE/EN localized „Neues Passwort auch in Config übernehmen“ / “Also save new password in config” for Rotate all discovered devices, with secret-free `updateConfigPassword` message API. The existing device rotation algorithm remains unchanged after a successful user-reported fleet test; general config password is committed only after all devices rotate, verify and save their per-device encrypted overrides. Partial outcomes preserve the old general config password, profiles and IDs. Added full/partial/failure/dry-run/UI/API regression tests and redacted config sync status; no publication or new hardware sync acceptance claimed.
+- Added default-off, DE/EN localized „Neues Passwort auch in Config übernehmen“ / “Also save new password in config” for Rotate all discovered devices, with secret-free `updateConfigPassword` message API. The existing device rotation algorithm remains unchanged after a successful user-reported fleet test; general config password is committed only after all devices rotate, verify and save their per-device encrypted overrides. Partial outcomes preserve the old general config password, profiles and IDs. Added full/partial/failure/dry-run/UI/API regression tests and redacted config sync status; no new hardware sync acceptance claimed.
 - Local Shelly authentication audit/set/default/rotate/remove, verification and secure credential-store updates.
 - Fail-closed transport checks, dry-run default, explicit confirmation and per-device partial results.
-- MQTT credential management deferred to 1.0.9. Hardware acceptance pending.
+- MQTT credential management was originally deferred to 1.0.9; that version is now a documentation/release-gate patch and MQTT work remains on the backlog. Operator-confirmed fleet rotation and restart persistence do not establish complete firmware-family or optional-path acceptance.
 
 # Changelog
 
@@ -31,7 +39,7 @@
 - Updated both Dashboard examples to prefer local display names, display/search rooms and category names, and group cards by room without changing device-selection IDs or switching/maintenance behavior.
 - Added optional room labels after device names in the Config, Monitor and Maintenance selection dropdowns, including selected-value and tooltip text. Sort priority and stable device-ID selection are unchanged; missing rooms do not add an empty label.
 - Added a commented read-only category example, bilingual category/identity/room and upgrade guidance, bilingual release notes, and regression coverage for migration, copy/delete semantics, reassignment, stable IDs, limits, local metadata, Dashboard propagation, editor controls, and package contents.
-- Fixed the pre-release category editor so the `Order / delete` selector is the live category list rather than the reassignment-target list. Add, rename, move, and delete operations now refresh that selector immediately; occupied-category reassignment remains a separate, clearly labelled control.
+- Fixed the 1.0.7 category editor so the `Order / delete` selector is the live category list rather than the reassignment-target list. Add, rename, move, and delete operations now refresh that selector immediately; occupied-category reassignment remains a separate, clearly labelled control.
 - Retained the mandatory source, exact npm-pack, and distribution secret/privacy release gate.
 
 ## 1.0.6
@@ -407,11 +415,11 @@ All notable changes to this project are documented here. The format follows [Kee
 [0.1.1]: https://github.com/impact0815/node-red-contrib-shelly-admin/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/impact0815/node-red-contrib-shelly-admin/releases/tag/v0.1.0
 
-### Unpublished 1.0.7 floor metadata and Dashboard update
+### 1.0.7 historical floor metadata and Dashboard update
 Local optional floor is stored alongside existing display name and room under the stable ID, without changing Shelly names or categories. The full FlowFuse example gains floor/room/category/status filters, sorting and grouping while retaining TLS, backups, maintenance, power and Findings. Verify regression tests, install from TGZ and run the mandatory release privacy audit before any publication. No publication has been performed.
 
-## Unpublished 1.0.7: category-scoped Dashboard Crit
+## 1.0.7 historical: category-scoped Dashboard Crit
 
-Added a persistent, independently configurable `dashboardCritical` boolean per category, backwards-compatible migration from stable category IDs, settings-copy behavior, and matching Dashboard UI/server-side switching protection. Updated both dashboard examples, bilingual docs and regressions. Not published.
+Added a persistent, independently configurable `dashboardCritical` boolean per category, backwards-compatible migration from stable category IDs, settings-copy behavior, and matching Dashboard UI/server-side switching protection. Updated both dashboard examples, bilingual docs and regressions. Historical development note (release later completed).
 
 The 1.0.7 category editor now has a single prominent selector, contextual policy heading, separate management actions and conditional device transfer. All persisted category fields keep their existing format; dashboard Critical is a per-category boolean.

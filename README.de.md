@@ -1,4 +1,6 @@
-## Unveröffentlicht 1.0.8: Geräte-Authentifizierung
+## Version 1.0.9: Dokumentations- und Release-Gate-Korrektur
+
+Dieses Patch-Release übernimmt die in 1.0.8 veröffentlichte Geräte-Authentifizierung und Passwortrotation unverändert. Es berichtigt die englische/deutsche Dokumentation und ergänzt verpflichtende Prüfungen von Release-Status, Version und Archiven. MQTT-Zugangsdatenverwaltung ist weiterhin nicht implementiert; `docs/TODO-1.0.9-MQTT.md` dokumentiert die ursprünglich verschobene Aufgabe (neu einzuplanen).
 
 **Zum ersten Mal im Reiter „Security“ / „Secret“?** Die [Schritt-für-Schritt-Anleitung für Einsteiger (Deutsch)](docs/SECURITY-TAB-BEGINNER-1.0.8.de.md) und die [englische Standardanleitung](docs/SECURITY-TAB-BEGINNER-1.0.8.md) erklären einen sicheren Einzelgerätetest, Aktionen, Passwortbestätigung, Dry Run, HTTPS/HTTP-Risiken, Wiederherstellung und Fehlerbehebung. Die Maintenance-Node unterstützt `auth-audit`, `auth-set`, `auth-set-default`, `auth-rotate`, doppelt bestätigtes `auth-remove` und das nur lesende `auth-verify`. Im Security-Editor wird das neue Passwort einmalig eingegeben und bestätigt, ohne Speichern/Deployen; die Übermittlung erfolgt ausschließlich über den berechtigungsgeschützten HTTPS-Admin-Endpunkt. Die Message-API nutzt dagegen das separat gespeicherte/deployte verschlüsselte Maintenance-Credential und akzeptiert keine Klartextpasswörter in Nachrichten. Dry Run ist Standard. Siehe auch [Sicherheitshinweise](docs/DEVICE-AUTH-1.0.8.de.md). MQTT ist auf 1.0.9 verschoben. Vor Veröffentlichung echte Geräte prüfen.
 
@@ -67,14 +69,14 @@ Veröffentlichtes Paket:
 
 ```bash
 cd ~/.node-red
-npm install @impact0815/node-red-contrib-shelly-admin@1.0.7
+npm install @impact0815/node-red-contrib-shelly-admin@1.0.9
 ```
 
 Mitgeliefertes Release-Archiv:
 
 ```bash
 cd ~/.node-red
-npm install /pfad/zu/impact0815-node-red-contrib-shelly-admin-1.0.7.tgz
+npm install /pfad/zu/impact0815-node-red-contrib-shelly-admin-1.0.9.tgz
 ```
 
 Danach Node-RED neu starten.
@@ -281,13 +283,13 @@ npm run release:build
 ```
 
 
-## Optionale Etagen und aktualisiertes Dashboard (unveröffentlichte 1.0.7)
+## Optionale Etagen und aktualisiertes Dashboard (eingeführt in 1.0.7)
 
 Der Editor **Kategorien & Geräte** speichert `floor` innerhalb der vorhandenen, nach stabiler Geräte-ID geschlüsselten `deviceSettings` – zusätzlich zu `displayName` und `room`. Die drei Angaben sind reine lokale Anzeigedaten und werden niemals auf dem Shelly geändert. Die Etage ist optional (maximal 80 Zeichen). Das frei beschreibbare Auswahlfeld schlägt `KG`, `EG`, `OG`, `DG`, `Sonstige` und bereits verwendete eigene Werte vor. Eine separate Etagenverwaltung gibt es nicht. Gleichnamige Räume auf verschiedenen Etagen sind möglich. Ohne Etage wird *Nicht zugeordnet* angezeigt. Ältere Konfigurationen ohne `floor` bekommen eine leere Etage; vorhandene Räume, Kategorien, Namen, IDs, Zugangsdaten und IPs bleiben erhalten. Das Löschen einer Etage entfernt nur die Etagenzuordnung, nicht den Raum oder Gerätenamen.
 
 Der vollständige importierbare FlowFuse-Dashboard-2-Flow `08-dashboard-safe-change-tls-1.0.7.json` verwendet `displayName`, `room`, `floor`, `categoryName` sowie den unveränderten Gerätewert `name`. TLS, Safe-Change, Firmware, Backups/Restore-Planung, Leistungswerte, Health und Findings mit bestehenden Schutzmechanismen bleiben erhalten. Die Suche berücksichtigt Anzeigename, Geräteoriginalname, Etage, Raum, Modell, Kategorie und IP. Unabhängige Filter stehen für Etage, Raum, Kategorie und Status bereit; Sortierung nach Anzeigename, Etage, Raum, Gerätekategorie, Status oder numerischer IP; Gruppierung nach Etage oder nach Etage+Raum (zwei Bäder auf verschiedenen Etagen bleiben getrennt). Typ-, Generation-, Firmware- und weitere vorhandene Bedienelemente bleiben. Ohne Zuordnung kann ebenfalls gefiltert werden. Die Geräteauswahl in Config, Monitor und Maintenance zeigt bei Belegung `Etage: ...`, danach `Raum: ...`; die tatsächliche Auswahl verwendet weiter die unveränderte ID.
 
-Vor einem Import den bisherigen Dashboard-Tab **exportieren und deaktivieren**; alte und neue Kopie nicht gleichzeitig betreiben. In der importierten Node `Shelly HTTP (authenticated)` die vorhandene Shelly-Admin-Konfiguration auswählen; der Flow enthält keine Zugangsdaten. Deployen, einen lesenden Inventarscan ausführen und die Zuordnungen prüfen. Node-RED und FlowFuse Dashboard müssen bereits installiert sein; das Beispiel deklariert `@flowfuse/node-red-dashboard` in `global-config`. Im Releasepaket liegen ein installierbares npm-TGZ und Quell-/Release-ZIPs. Version 1.0.7 bleibt **unveröffentlicht**. Vor einer Veröffentlichung `npm run release:build` mit verpflichtender Secret-/Privacy-Prüfung von Quelle, npm-Pack-Inhalt und Distributionsarchiven durchführen.
+Vor einem Import den bisherigen Dashboard-Tab **exportieren und deaktivieren**; alte und neue Kopie nicht gleichzeitig betreiben. In der importierten Node `Shelly HTTP (authenticated)` die vorhandene Shelly-Admin-Konfiguration auswählen; der Flow enthält keine Zugangsdaten. Deployen, einen lesenden Inventarscan ausführen und die Zuordnungen prüfen. Node-RED und FlowFuse Dashboard müssen bereits installiert sein; das Beispiel deklariert `@flowfuse/node-red-dashboard` in `global-config`. Im Releasepaket liegen ein installierbares npm-TGZ und Quell-/Release-ZIPs. Bereits veröffentlichte npm-Versionen nicht überschreiben. Für jedes neue Release `npm run release:build` mit Status-, Secret-/Privacy-Prüfung für Quelle, npm-Paket und Distributionsarchive ausführen.
 
 ## 1.0.7: Kritischer Schalterschutz je Kategorie
 
