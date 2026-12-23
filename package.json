@@ -1,7 +1,7 @@
 {
   "name": "@impact0815/node-red-contrib-shelly-admin",
-  "version": "1.0.9",
-  "description": "Safety-first Shelly Gen1-Gen4 local fleet operations including guarded device authentication audit and rotation; MQTT credentials deferred.",
+  "version": "1.1.0",
+  "description": "Safety-first local Shelly Gen1–Gen4 fleet administration for Node-RED: discovery, monitoring, guarded maintenance, device authentication and MQTT configuration management with trusted brokers.",
   "keywords": [
     "node-red",
     "shelly",
@@ -19,7 +19,9 @@
     "rooms",
     "device-floors",
     "shelly-device-authentication",
-    "password-rotation"
+    "password-rotation",
+    "mqtt-configuration",
+    "mqtt-fleet-standardization"
   ],
   "license": "MIT",
   "author": "impact0815",
@@ -62,8 +64,9 @@
     "lint": "node tools/lint.js",
     "check": "npm run lint && npm test && node tools/release-status-gate.js --source --pack && node tools/release-audit.js --source --pack",
     "release:audit": "node tools/release-status-gate.js --source --pack && node tools/release-audit.js --source --pack",
-    "release:build": "npm run check && node tools/build-release.js && node tools/release-audit.js --all",
-    "prepublishOnly": "npm run check"
+    "release:build": "npm run check && node tools/build-release.js && node tools/release-audit.js --all && node tools/release-status-gate.js --all",
+    "prepublishOnly": "npm run check",
+    "release:download": "node tools/name-development-archive.js"
   },
   "devDependencies": {},
   "node-red": {

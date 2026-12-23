@@ -8,6 +8,7 @@
  */
 
 const { ShellyAdminRuntime } = require("../lib/runtime");
+const { registerBackupRoutes } = require("../lib/backup-http-admin");
 const { DEFAULT_DEVICE_CATEGORIES, normalizeDeviceCategories } = require("../lib/device-settings");
 const { listContextStores } = require("../lib/persistence");
 const { safeNodeCall, settleNodeCallback, translate } = require("../lib/node-red");
@@ -18,6 +19,7 @@ const registeredHttpAdmins = new WeakSet();
 const CONFIG_DEFAULTS = Object.freeze({
   firmwareCheckTimeoutMs: 2500,
   showBetaFirmwareNotices: false,
+  firmwareNotificationFrequency: "daily",
   monitoringEnabled: true,
   pollIntervalSeconds: 60,
   offlineDetectionEnabled: true,
@@ -32,6 +34,9 @@ const CONFIG_DEFAULTS = Object.freeze({
   detailLevel: "normal",
   deviceClassSettings: "{}",
   deviceSettings: "{}",
+  mqttGlobal: "{}",
+  mqttOverrides: "{}",
+  mqttTrustedBrokers: "[]",
   deviceCategories: JSON.stringify({ schema: "shelly-admin.device-categories/1", categories: DEFAULT_DEVICE_CATEGORIES }),
   scheduledRebootEnabled: false,
   scheduledRebootIntervalDays: 7,
@@ -140,6 +145,15 @@ module.exports = function registerShellyAdminConfig(RED) {
       return node.runtime.getDeviceSettingsSnapshot();
     };
 
+    node.handleEditorMqtt = async (body) => {
+      if (!node.runtime) throw Object.assign(new Error("Runtime unavailable"), { code: "ERR_NODE_NOT_DEPLOYED" });
+      await node.runtime.ready;
+      if (body.action === "preview") return node.runtime.mqttManagement.preview(body.ids);
+      if (body.action === "read") return node.runtime.mqttManagement.preview(body.ids, { readOnly: true });
+      if (body.action === "apply") return node.runtime.mqttManagement.apply(body);
+      throw Object.assign(new Error("Unsupported action"), { code: "ERR_MQTT_ACTION" });
+    };
+
     node.on("close", (_removed, done) => settleNodeCallback(node, async () => {
       if (node.scheduledRebootStartTimer) clearTimeout(node.scheduledRebootStartTimer);
       if (node.scheduledRebootTimer) clearInterval(node.scheduledRebootTimer);
@@ -196,6 +210,7 @@ module.exports.migrateConfig = migrateConfig;
 function registerContextStoreRoute(RED) {
   if (!RED || !RED.httpAdmin || typeof RED.httpAdmin.get !== "function" || registeredHttpAdmins.has(RED.httpAdmin)) return;
   registeredHttpAdmins.add(RED.httpAdmin);
+  registerBackupRoutes(RED);
   const permission = RED.auth && typeof RED.auth.needsPermission === "function"
     ? RED.auth.needsPermission("shelly-admin.read")
     : (_request, response) => {
@@ -230,4 +245,38 @@ function registerContextStoreRoute(RED) {
       response.status(400).json({ error: publicError(error, { operation: "editor-device-settings" }) });
     }
   });
+  if (typeof RED.httpAdmin.post === "function") {
+    const authorized = (kind) => RED.auth && typeof RED.auth.needsPermission === "function"
+      ? RED.auth.needsPermission(`shelly-admin.${kind}`)
+      : (_request, response) => response.status(403).json({ error: { code: "ERR_PERMISSION_MIDDLEWARE_UNAVAILABLE" } });
+    const guard = (kind) => async (request, response) => {
+      response.set && response.set("Cache-Control", "no-store");
+      const body = request.body;
+      const headers = request.headers || {};
+      const fail = (status, code) => response.status(status).json({ error: { code } });
+      if (!body || typeof body !== "object" || Array.isArray(body) || body.action !== kind ||
+        !Array.isArray(body.ids) || Object.keys(body).some((key) => !["action", "ids", "fingerprint", "confirm", "confirmReboot", "confirmBrokerChange"].includes(key))) return fail(400, "ERR_MQTT_REQUEST");
+      // Same-origin XMLHttpRequest required for all editor calls, including preview.
+      const origin = headers.origin || headers.referer;
+      if (headers["x-requested-with"] !== "XMLHttpRequest" ||
+          headers["sec-fetch-site"] && !["same-origin", "none"].includes(headers["sec-fetch-site"]) ||
+          origin && !sameOrigin(origin, request.secure ? "https" : "http", headers.host)) return fail(403, "ERR_MQTT_ORIGIN");
+      if (kind === "apply" && (body.confirm !== true || typeof body.fingerprint !== "string" || body.fingerprint.length !== 64)) return fail(400, "ERR_MQTT_CONFIRM");
+      try {
+        const node = RED.nodes.getNode(request.params.id);
+        if (!node || typeof node.handleEditorMqtt !== "function") return fail(404, "ERR_NODE_NOT_DEPLOYED");
+        return response.status(200).json(await node.handleEditorMqtt(body));
+      } catch (error) {
+        return fail(error.code === "ERR_BUSY" ? 409 : 400, /^[A-Z0-9_]+$/.test(error.code || "") ? error.code : "ERR_MQTT_ACTION");
+      }
+    };
+    RED.httpAdmin.post("/shelly-admin/config/:id/mqtt/preview", authorized("read"), guard("preview"));
+    RED.httpAdmin.post("/shelly-admin/config/:id/mqtt/read", authorized("read"), guard("read"));
+    RED.httpAdmin.post("/shelly-admin/config/:id/mqtt/apply", authorized("write"), guard("apply"));
+  }
+}
+
+function sameOrigin(origin, protocol, host) {
+  try { const url = new URL(origin); return !!host && url.host.toLowerCase() === host.toLowerCase() && url.protocol === `${protocol}:`; }
+  catch { return false; }
 }

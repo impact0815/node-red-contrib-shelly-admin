@@ -26,10 +26,13 @@ Importpfad: **Menü → Importieren → JSON-Datei auswählen → Importieren**.
 | `03-complete-operations-en.json` | der vollständige englische Betriebsflow gewünscht ist | Einige Pfade können; echte Pfade sind gesperrt |
 | `04-kompletter-betrieb-de.json` | der gleichwertige deutsche Betriebsflow gewünscht ist | Einige Pfade können; echte Pfade sind gesperrt |
 | `05-notify-routing.json` | nur Observations mit `notify === true` weitergeleitet werden sollen | Nein |
-| `06-fleet-dashboard-flowfuse.json` | das eigenständige Flotten-Dashboard mit der 1.0.7-Alert-Cache-Korrektur benötigt wird | Schalt-/Wartungsaktionen können Geräte ändern |
+| `06-fleet-dashboard-flowfuse.json` | das **einfache** eigenständige Flotten-Dashboard genügt (ohne Backup- & Konfigurationszentrale, ohne TLS-Verwaltung, ohne Quittier-Schaltflächen – dafür 08 verwenden) | Schalt-/Wartungsaktionen können Geräte ändern |
 | `07-safe-change-pipeline.json` | Backup, Restore-Vorschau, Snapshots und Drift benötigt werden | Backup kann rebooten; Restore bleibt Vorschau |
-| `08-dashboard-safe-change-tls.json` | das vollständige 1.0.7-Dashboard mit authentifizierten Kanalabfragen, detaillierter TLS-Diagnose, Safe Change, optionaler Zertifikatsvorbereitung/-deployment und korrigierten Alert-Lebenszyklen gewünscht ist | Ja, aber Schalten, Ausstellung und reale Pfade verlangen ausdrückliche Schranken |
+| `08-dashboard-safe-change-tls.json` | das vollständige Dashboard (ab 1.1.0 mit Übersicht **Gespeicherte Sicherungen**) mit authentifizierten Kanalabfragen, detaillierter TLS-Diagnose, Safe Change, optionaler Zertifikatsvorbereitung/-deployment und korrigierten Alert-Lebenszyklen gewünscht ist | Ja, aber Schalten, Ausstellung und reale Pfade verlangen ausdrückliche Schranken |
 | `09-category-management-1.0.7.json` | ein kommentiertes, nur lesendes Beispiel für das 1.0.7-Kategorienmodell und die reine Einstellungskopie gewünscht ist | Nein |
+| `10-device-auth-audit-1.1.0.json` | eine lesende Prüfung der Geräteauthentifizierung und die abgesicherten Security-Aktionen per Nachricht gewünscht sind | Nur `auth-audit`/`auth-verify` sind lesend; Änderungen brauchen Bestätigung |
+| `11-security-message-api-1.1.0.json` | die geheimnisfreie Nachrichten-API für Security-Aktionen benötigt wird | Standardmäßig Dry Run; echte Aktionen brauchen Bestätigung |
+| `12-mqtt-standardization-1.1.0.json` | die kommentierte MQTT-Verwaltung als Anleitung gewünscht ist (deaktiviert, nur Dokumentation) | Nein – MQTT wird im Konfigurationsknoten bedient; siehe [MQTT-Anleitung](../docs/MQTT-1.1.0.de.md) |
 
 Das 1.0.7-Dashboard ersetzt die generische HTTP-Request-Node durch **Shelly HTTP (authentifiziert)**. Bei genau einer deployten `shelly-admin-config` wird diese automatisch verwendet; bei mehreren Konfigurationen vor dem Deployen in der Request-Node die gewünschte Config auswählen.
 
@@ -90,6 +93,16 @@ npm install @flowfuse/node-red-dashboard
 
 Node-RED vor dem Dashboard-Import neu starten.
 
+### Umstieg von Beispiel 06
+
+Beispiel 06 und 08 verwenden dieselben Node-Namen, Link-Nodes und Flow-Context-Schlüssel (`shellyDash`); 08 enthält den vollständigen Funktionsumfang von 06. Bereits gesammelte Gerätedaten bleiben beim Umstieg erhalten.
+
+1. Den aktuellen Dashboard-Tab als Sicherung exportieren (**Exportieren → Aktueller Flow**).
+2. Eigene Ergänzungen im Tab notieren (zusätzliche Nodes oder geänderte Functions); **Ersetzen** überschreibt Beispiel-Nodes, selbst hinzugefügte Nodes bleiben erhalten.
+3. `08-dashboard-safe-change-tls.json` importieren. Meldet Node-RED vorhandene Nodes, nur bei übereinstimmenden Node-IDs **Ersetzen** wählen; andernfalls den alten 06-Tab vorher löschen, damit nie zwei Dashboards parallel laufen.
+4. Die Link-Nodes wie unten beschrieben verbinden, einschließlich `Befehl an Monitor` (Quittierungen) und `Befehl an Maintenance` (Sicherungsübersicht), und deployen.
+5. Prüfen, dass die Karte **Backup- & Konfigurationszentrale** erscheint und *Gespeicherte Sicherungen* geladen wird.
+
 ### `08-dashboard-safe-change-tls.json` importieren und verbinden
 
 Das Beispiel enthält Dashboard-Seiten und benannte Link-Nodes. Vorhandene Shelly-Admin-Ausgänge so verbinden:
@@ -111,6 +124,20 @@ Dashboard-Befehlsausgänge mit den passenden deployten Nodes verbinden:
 - `Befehl an Maintenance` → Maintenance-Eingang.
 
 Die vorhandene gemeinsame Config-Node nicht ersetzen. ID und alle `admin`-Referenzen erhalten.
+
+**Bestehendes Dashboard aktualisieren:** Neue Datei importieren und bei vorhandenen Nodes **Ersetzen** wählen. Node-IDs und Link-Namen bleiben zwischen den Versionen gleich, daher bleiben die Link-Verbindungen oben erhalten – nur neu hinzugekommene Link-Nodes müssten verbunden werden (in 1.1.0 keine).
+
+**Automatische TLS-Prüfung (1.1.0):** Inject *TLS-Status prüfen (Start + täglich 03:30)* startet den nur lesenden TLS-Check 2 Minuten nach dem Start und täglich um 03:30. Läuft gerade eine andere Wartung, wird er abgewiesen und beim nächsten Termin nachgeholt.
+
+Screenshots aller Karten: [Dashboard-Beispiel 08 – Rundgang](../docs/DASHBOARD-1.1.0.de.md).
+
+### Übersicht „Gespeicherte Sicherungen“ (ab 1.1.0)
+
+Die Karte zeigt, welche Geräte eine aktuelle, veraltete oder noch keine Sicherung haben, und listet die Sicherungen des gewählten Geräts – auch aus Dateien übernommene. Sie nutzt die nur lesende Maintenance-Aktion `backup-list` und braucht **keine Freischaltung**.
+
+- Geladen wird beim Start (Inject *Sicherungsübersicht laden (Start + alle 15 min)*), alle 15 Minuten, direkt nach einem echten Backup und über **Aktualisieren**.
+- Bleibt die Karte bei „Noch keine Übersicht geladen“, ist `Befehl an Maintenance` nicht mit einer Maintenance-Node ab 1.1.0 verbunden.
+- Herunterladen, Schlüssel-Export und Übernahme von Sicherungsdateien sind bewusst **nicht** im Dashboard, sondern im Node-RED-Editor (Shelly-Admin-Konfiguration → Reiter **Sicherungen**), weil dort die Node-RED-Anmeldung schützt. Anleitung: [Sicherungen außer Haus](../docs/BACKUP-OFFLINE-1.1.0.de.md).
 
 ### Bedeutung der HTTPS-Labels
 

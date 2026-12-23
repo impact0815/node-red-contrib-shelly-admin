@@ -1,3 +1,18 @@
+# Build and release information — 1.1.0
+
+Version: 1.1.0 (minor release). Build date: 2026-12-22. Status: release.
+
+Scope: MQTT administration for Gen1 (allowlisted models) and Gen2–Gen4 with trusted brokers and guarded, confirmed writes; Maintenance/configuration Security tabs; off-site backups (editor **Backups** tab: download, passphrase-protected recovery-key export, check and confirmed import; read-only maintenance action `backup-list`); monitoring corrections (findings retention, run-start due stamps, idle-run persistence, scheduler safety) and per-run settings caching; Dashboard example 08 with **Stored backups** overview, plain step labels and translated run labels; release gate for links, version suffixes and status wording; fleet firmware summary with configurable notification frequency; maintenance-lock release fix (phantom active run after `ERR_BUSY`) and dashboard busy/blocked notices; firmware/reboot progress card with locked controls and cancel in Dashboard example 08.
+
+Automated validation of this build (Linux, Node.js v24.22.1 / npm 11.21.2):
+
+- Lint passed.
+- Node.js tests: 522 passed, 0 failed, 0 skipped.
+- Release status gate (source, npm pack, distribution) and secret/privacy audit (source, npm pack, distribution) passed with no unallowlisted findings.
+- Release assets in `dist/` with `SHA256SUMS-1.1.0.txt`.
+
+Not covered by automated tests: real Shelly devices and brokers, the Node-RED editor and Dashboard 2 in a real browser, Windows/macOS CI, and restoring a backup onto a device (not implemented; restore remains a preview). See the manual validation list in [RELEASE.md](RELEASE.md).
+
 # Build and release information — 1.0.9 (2026-12-12)
 
 Version: 1.0.9

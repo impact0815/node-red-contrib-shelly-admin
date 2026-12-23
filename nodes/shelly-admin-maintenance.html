@@ -650,35 +650,24 @@
         node._shellyMaintenanceDeviceData = null;
         node._shellyMaintenanceSelectedDeviceId = null;
         populateMaintenanceCategories(node);
+        node._shellyLegacyAuthAction = /^auth-/.test(node.action || "") ? node.action : null;
+        if (node._shellyLegacyAuthAction) {
+          // Keep the persisted action for msg.action-less Message API calls until
+          // the user explicitly selects a maintenance action in Settings.
+          $("#node-input-action").val("check");
+          $("#node-input-security-action").val(node._shellyLegacyAuthAction);
+        }
+        $("#node-input-action").on("change.shellyAdminLegacy", function () {
+          node._shellyLegacyAuthAction = null;
+        });
         $("#node-input-admin").on("change.shellyAdminCategories", function () { populateMaintenanceCategories(node); });
         $("#node-input-maintenance-sort").val(sortStorage("shelly-admin:sort:maintenance-devices") || "name");
         $("#node-input-manual-start").on("click.shellyAdmin", function () {
           var action = $("#node-input-action").val();
-          if (/^auth-/.test(action)) {
-            activateTab(node, "security");
-            $("#node-input-security-action").val(action).trigger("change.shellyAdmin");
-            RED.notify(label(node, "security.useTab", "Choose devices and run this action in the Security tab.", "Geräte auswählen und diese Aktion im Reiter Sicherheit ausführen."), "warning");
-            return;
-          }
           var dryRun = $("#node-input-dryRun").prop("checked");
           var deviceClass = $("#node-input-deviceClass").val();
           var request = { action: action, dryRun: dryRun };
-          if (deviceClass && !/^auth-/.test(action)) request.deviceClass = deviceClass;
-          if (/^auth-/.test(action)) {
-            request.devices = String($("#node-input-deviceSelectors").val() || "").split(/[,\n]+/).map(function (id) { return id.trim(); }).filter(Boolean);
-            request.allowAll = $("#node-input-allowAll").prop("checked") && request.devices.length === 0;
-            request.allowHttp = $("#node-input-authAllowHttp").prop("checked");
-            request.fallbackToHttp = $("#node-input-authHttpFallback").prop("checked");
-            if (!dryRun && action !== "auth-audit") {
-              if (!window.confirm(german() ? "Geräte-Authentifizierung wirklich ändern? Das Gerät kann unerreichbar werden." : "Really change device authentication? Devices can become unreachable.")) return;
-              request.confirm = true;
-              if (action === "auth-remove") {
-                if (!window.confirm(german() ? "Zweite Bestätigung: Authentifizierung wirklich entfernen?" : "Second confirmation: remove authentication?")) return;
-                request.confirmRemove = true;
-                if (request.allowAll) request.confirmAllRemove = window.prompt("Type REMOVE AUTHENTICATION FROM ALL DEVICES to confirm:") || "";
-              }
-            }
-          }
+          if (deviceClass) request.deviceClass = deviceClass;
           if (!dryRun && (action === "update" || action === "reboot")) {
             if (!window.confirm(label(node, "confirm.destructive", "Run the selected maintenance action on the deployed node? This can cause outages.", "Ausgewählte Wartungsaktion auf der deployten Node ausführen? Dies kann Ausfälle verursachen."))) return;
             request.confirm = true;
@@ -697,9 +686,6 @@
         $("#node-input-security-copy").on("click.shellyAdmin", function () { copyMaintenanceStatus(node, "#node-input-security-progress"); });
         $("#node-input-maintenance-copy-status").on("click.shellyAdmin", function () { copyMaintenanceStatus(node, "#node-input-maintenance-status"); });
         $("#node-input-security-action").on("change.shellyAdmin", function () { updateSecurityAction(node); });
-        $("#node-input-action").on("change.shellyAdmin", function () {
-          $("#node-input-settings-auth-description").text(label(node, "security.explain." + $(this).val(), "", ""));
-        });
         $("#node-input-security-new-password, #node-input-security-password-confirm").on("input.shellyAdmin", function () {
           $("#node-input-security-password-error").empty();
           updateSecurityQuality(node);
@@ -714,11 +700,18 @@
         });
         $(".shelly-maintenance-tab-button").on("click.shellyAdmin", function () { activateTab(node, $(this).attr("data-shelly-maintenance-tab")); });
         activateTab(node, "settings");
-        $("#node-input-action").trigger("change.shellyAdmin");
         clearSecurityPasswordInputs(node);
       },
       oneditcancel: function () { if (this._shellySecurityTimer) window.clearInterval(this._shellySecurityTimer); clearSecurityPasswordInputs(this); },
-      oneditsave: function () { if (this._shellySecurityTimer) window.clearInterval(this._shellySecurityTimer); clearSecurityPasswordInputs(this); }
+      oneditsave: function () {
+        if (this._shellyLegacyAuthAction) {
+          // Node-RED serializes the form input after oneditsave. Preserve legacy
+          // configured auth actions for msg.action-less flows without exposing
+          // auth choices in the normal Settings menu.
+          $("#node-input-action").append($("<option>").val(this._shellyLegacyAuthAction).prop("hidden", true)).val(this._shellyLegacyAuthAction);
+          this.action = this._shellyLegacyAuthAction;
+        }
+        if (this._shellySecurityTimer) window.clearInterval(this._shellySecurityTimer); clearSecurityPasswordInputs(this); }
     });
     if (typeof window !== "undefined") window.shellyAdminMaintenanceEditor = { activateTab: activateTab, renderStatus: renderStatus, renderDevices: renderDevices, renderHistory: renderHistory, deviceIdentity: deviceIdentity, sortDevices: sortDevices, sortStorage: sortStorage, filterDeviceTypes: filterDeviceTypes, loadTypeFilter: loadTypeFilter, saveTypeFilter: saveTypeFilter, renderDeviceDropdown: renderDeviceDropdown, renderTypeFilter: renderTypeFilter, requestClassAction: requestClassAction, securityNeedsPassword: securityNeedsPassword, validateSecurityPassword: validateSecurityPassword, updateSecurityAction: updateSecurityAction, securityAction: securityAction, securityPasswordCompatibility: securityPasswordCompatibility, updateSecurityQuality: updateSecurityQuality };
   }());
@@ -736,16 +729,10 @@
   <section id="node-input-maintenance-panel-settings" class="shelly-maintenance-tab-panel" data-shelly-maintenance-panel="settings" role="tabpanel" aria-hidden="false">
     <div class="form-row"><label for="node-input-name"><i class="fa fa-tag"></i> <span data-i18n="shelly-admin-maintenance.label.name"></span></label><input type="text" id="node-input-name"></div>
     <div class="form-row"><label for="node-input-admin"><i class="fa fa-cog"></i> <span data-i18n="shelly-admin-maintenance.label.admin"></span></label><input type="text" id="node-input-admin"></div>
-    <div class="form-row"><label for="node-input-action"><span data-i18n="shelly-admin-maintenance.label.action"></span></label><select id="node-input-action"><option value="check" data-i18n="shelly-admin-maintenance.option.check"></option><option value="update" data-i18n="shelly-admin-maintenance.option.update"></option><option value="reboot" data-i18n="shelly-admin-maintenance.option.reboot"></option><option value="auth-audit" data-i18n="shelly-admin-maintenance.security.actions.auth-audit"></option><option value="auth-set" data-i18n="shelly-admin-maintenance.security.actions.auth-set"></option><option value="auth-set-default" data-i18n="shelly-admin-maintenance.security.actions.auth-set-default"></option><option value="auth-rotate" data-i18n="shelly-admin-maintenance.security.actions.auth-rotate"></option><option value="auth-remove" data-i18n="shelly-admin-maintenance.security.actions.auth-remove"></option><option value="auth-verify" data-i18n="shelly-admin-maintenance.security.actions.auth-verify"></option></select></div>
-    <p id="node-input-settings-auth-description" class="shelly-security-hint" aria-live="polite"></p>
+    <div class="form-row"><label for="node-input-action"><span data-i18n="shelly-admin-maintenance.label.action"></span></label><select id="node-input-action"><option value="check" data-i18n="shelly-admin-maintenance.option.check"></option><option value="update" data-i18n="shelly-admin-maintenance.option.update"></option><option value="reboot" data-i18n="shelly-admin-maintenance.option.reboot"></option></select></div>
     <div class="form-row"><label for="node-input-deviceSelectors"><span data-i18n="shelly-admin-maintenance.label.deviceSelectors"></span></label><textarea id="node-input-deviceSelectors" rows="3" style="width:70%"></textarea></div>
     <div class="form-row"><label for="node-input-deviceClass"><span data-i18n="shelly-admin-maintenance.label.deviceClass"></span></label><select id="node-input-deviceClass"></select></div>
     <div class="form-row"><label><span data-i18n="shelly-admin-maintenance.label.classActions"></span></label><button type="button" id="node-input-class-check" class="red-ui-button"><span data-i18n="shelly-admin-maintenance.button.classCheck"></span></button> <button type="button" id="node-input-class-update" class="red-ui-button"><span data-i18n="shelly-admin-maintenance.button.classUpdate"></span></button> <button type="button" id="node-input-class-reboot" class="red-ui-button"><span data-i18n="shelly-admin-maintenance.button.classReboot"></span></button></div>
-    <div class="form-row"><label for="node-input-allowAll"><span data-i18n="shelly-admin-maintenance.label.allowAll"></span></label><input type="checkbox" id="node-input-allowAll" style="width:auto"></div>
-    <div class="form-row"><label for="node-input-authAllowHttp" data-i18n="shelly-admin-maintenance.security.http"></label><input type="checkbox" id="node-input-authAllowHttp" style="width:auto"><div class="form-tips" data-i18n="shelly-admin-maintenance.security.httpHelp"></div></div>
-    <div class="form-row"><label for="node-input-authHttpFallback" data-i18n="shelly-admin-maintenance.security.httpFallback"></label><input type="checkbox" id="node-input-authHttpFallback" style="width:auto"><div class="form-tips" data-i18n="shelly-admin-maintenance.security.httpFallbackHelp"></div></div>
-    <div class="form-row"><label for="node-input-dryRun"><span data-i18n="shelly-admin-maintenance.label.dryRun"></span></label><input type="checkbox" id="node-input-dryRun" style="width:auto"></div>
-    <div class="form-row"><label for="node-input-authPassword" data-i18n="shelly-admin-maintenance.security.messageCredential"></label><input type="password" id="node-input-authPassword" autocomplete="new-password" spellcheck="false"><div class="form-tips" data-i18n="shelly-admin-maintenance.security.messageCredentialHelp"></div></div>
     <div class="form-row"><label for="node-input-firmwarePolicy"><span data-i18n="shelly-admin-maintenance.label.firmwarePolicy"></span></label><select id="node-input-firmwarePolicy"><option value="stable" data-i18n="shelly-admin-maintenance.option.stableOnly"></option><option value="allow-beta" data-i18n="shelly-admin-maintenance.option.allowBeta"></option><option value="disabled" data-i18n="shelly-admin-maintenance.option.noAutomaticUpdates"></option></select></div>
     <div class="form-row"><label for="node-input-deviceTimeoutSeconds"><span data-i18n="shelly-admin-maintenance.label.deviceTimeoutSeconds"></span></label><input type="number" id="node-input-deviceTimeoutSeconds" min="1"></div>
     <div class="form-row"><label for="node-input-runTimeoutSeconds"><span data-i18n="shelly-admin-maintenance.label.runTimeoutSeconds"></span></label><input type="number" id="node-input-runTimeoutSeconds" min="1"></div>
@@ -754,7 +741,6 @@
     <div class="form-row"><label for="node-input-validationTimeoutSeconds"><span data-i18n="shelly-admin-maintenance.label.validationTimeoutSeconds"></span></label><input type="number" id="node-input-validationTimeoutSeconds" min="10"></div>
     <div class="form-row"><label for="node-input-conditionType"><span data-i18n="shelly-admin-maintenance.label.conditionType"></span></label><select id="node-input-conditionType"><option value="always" data-i18n="shelly-admin-maintenance.option.always"></option><option value="restartRequired" data-i18n="shelly-admin-maintenance.option.restartRequired"></option><option value="uptimeAboveSec" data-i18n="shelly-admin-maintenance.option.uptimeAbove"></option><option value="ramFreeBelowPct" data-i18n="shelly-admin-maintenance.option.ramBelow"></option><option value="firmwareAvailable" data-i18n="shelly-admin-maintenance.option.firmwareAvailable"></option></select></div>
     <div class="form-row"><label for="node-input-conditionValue"><span data-i18n="shelly-admin-maintenance.label.conditionValue"></span></label><input type="number" id="node-input-conditionValue"></div>
-    <div class="form-row"><label for="node-input-failFast"><span data-i18n="shelly-admin-maintenance.label.failFast"></span></label><input type="checkbox" id="node-input-failFast" style="width:auto"></div>
     <hr>
     <div class="form-row"><label for="node-input-scheduleHours"><span data-i18n="shelly-admin-maintenance.label.scheduleHours"></span></label><input type="number" id="node-input-scheduleHours" min="0" step="0.25"></div>
     <div class="form-row"><label for="node-input-scheduleMode"><span data-i18n="shelly-admin-maintenance.label.scheduleMode"></span></label><select id="node-input-scheduleMode"><option value="notify" data-i18n="shelly-admin-maintenance.option.notify"></option><option value="auto" data-i18n="shelly-admin-maintenance.option.auto"></option></select></div>
@@ -811,6 +797,14 @@
       <p class="shelly-security-hint" data-i18n="shelly-admin-maintenance.security.passwordHelp"></p>
       <p id="node-input-security-external-nodes-warning" class="shelly-security-external-warning" role="note" data-i18n="shelly-admin-maintenance.security.externalNodesWarning"></p>
     </div>
+    <h3 data-i18n="shelly-admin-maintenance.security.messageCredentialHeading"></h3>
+    <div class="form-row"><label for="node-input-authPassword" data-i18n="shelly-admin-maintenance.security.messageCredential"></label><input type="password" id="node-input-authPassword" autocomplete="new-password" spellcheck="false"><div class="form-tips" data-i18n="shelly-admin-maintenance.security.messageCredentialHelp"></div></div>
+    <p class="shelly-security-hint" data-i18n="shelly-admin-maintenance.security.messageCredentialSeparation"></p>
+    <h3 data-i18n="shelly-admin-maintenance.security.savedSafeguards"></h3>
+    <p class="shelly-security-hint" data-i18n="shelly-admin-maintenance.security.savedSafeguardsHelp"></p>
+    <div class="form-row shelly-security-field"><label for="node-input-failFast"><span data-i18n="shelly-admin-maintenance.label.failFast"></span></label><input type="checkbox" id="node-input-failFast" style="width:auto"></div>
+    <div class="form-row shelly-security-field"><label for="node-input-allowAll"><span data-i18n="shelly-admin-maintenance.label.allowAll"></span></label><input type="checkbox" id="node-input-allowAll" style="width:auto"></div>
+    <div class="form-row shelly-security-field"><label for="node-input-dryRun"><span data-i18n="shelly-admin-maintenance.label.dryRun"></span></label><input type="checkbox" id="node-input-dryRun" style="width:auto"></div>
     <h3 data-i18n="shelly-admin-maintenance.security.execution"></h3>
     <div class="form-row shelly-security-field"><label for="node-input-security-dryRun" data-i18n="shelly-admin-maintenance.security.dryRun"></label><input type="checkbox" id="node-input-security-dryRun" checked style="width:auto"></div>
     <div class="form-row shelly-security-field" id="node-input-security-config-password-row" style="display:none"><label for="node-input-security-config-password" data-i18n="shelly-admin-maintenance.security.configPassword"></label><input type="checkbox" id="node-input-security-config-password" style="width:auto"><div class="form-tips" data-i18n="shelly-admin-maintenance.security.configPasswordHelp"></div></div>
@@ -864,7 +858,7 @@
 
 <script type="text/html" data-help-name="shelly-admin-maintenance">
   <p>Checks firmware or performs guarded, sequential firmware updates and reboots. Dry-run is the default. Non-dry-run actions triggered by input require <code>msg.confirm === true</code>.</p>
-  <p>The edit dialog contains four real views: <strong>Settings</strong>, <strong>Current Status</strong>, <strong>Device Overview</strong> and <strong>History</strong>. The read-only views use <code>shelly-admin.read</code>-protected Admin endpoints and never expose credentials. Each view loads once when first opened in the current dialog and then only through its visible Refresh button; there is no periodic editor refresh. Manual refresh preserves the selected filter, selected device and scroll position where possible.</p>
+  <p>The edit dialog contains five real views: <strong>Settings</strong>, <strong>Current Status</strong>, <strong>Device Overview</strong> and <strong>History</strong> and <strong>Security</strong>. The read-only views use <code>shelly-admin.read</code>-protected Admin endpoints and never expose credentials. Each view loads once when first opened in the current dialog and then only through its visible Refresh button; there is no periodic editor refresh. Manual refresh preserves the selected filter, selected device and scroll position where possible.</p>
   <p>Device Overview includes the effective device class, active override keys and note/label. It shows current uptime, uptime before the last reboot, reboot time/classification, effective reboot interval/mode/window with origin, and the next planned reboot. The scheduler resolves and uses each reboot value as device override → class → general.</p>
   <p><strong>Device Overview</strong> shows device name/model, ID, IP address, generation, reachability, current firmware, Stable/Beta availability under the selected policy, update eligibility, last firmware check, last update result, last successful and failed update attempts, errors/timeouts, post-update recovery and active/completed maintenance runs. Missing values are shown as <em>Not available</em>. Filters cover update available, error, offline, successfully updated and skipped.</p>
   <p><code>msg.action</code>: <code>start</code> (configured action), <code>check</code>, <code>update</code>, <code>reboot</code>, <code>cancel</code>, or <code>status</code>. Start and Cancel in the editor use the same deployed-node API. Real update/reboot requires explicit confirmation in the editor or <code>msg.confirm === true</code>.</p>

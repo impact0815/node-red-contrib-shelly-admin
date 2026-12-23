@@ -1,0 +1,383 @@
+[
+  {
+    "id": "tab-auth-api-108",
+    "type": "tab",
+    "label": "Shelly Security message API (dry-run)",
+    "disabled": false,
+    "info": "Six actions, safe examples, no secrets. Six injects share one deployed Maintenance node. / Sechs Aktionen, Probelauf, keine Passwörter."
+  },
+  {
+    "id": "comment-guide-api-108",
+    "type": "comment",
+    "z": "tab-auth-api-108",
+    "name": "EN/DE: Connect test device / Testgerät verbinden",
+    "info": "EN: Assign the Maintenance node to an EXISTING Shelly Admin config after importing. Discover test devices first; set real device ID in each inject. Dry-run only; no mutation. The Security UI supports the same actions. DE: Maintenance mit bestehender Config verbinden; Gerät zuvor erkennen und ID ersetzen. Nur Probelauf. Das Security-UI unterstützt dieselben Aktionen.",
+    "x": 335,
+    "y": 40
+  },
+  {
+    "id": "comment-auth-audit-108",
+    "type": "comment",
+    "z": "tab-auth-api-108",
+    "name": "auth-audit / readonly",
+    "info": "EN: Read-only or simulated by default. Select a real discovered device ID and configure credentials ONLY in the deployed Maintenance node. For live actions explicitly set dryRun:false plus confirm:true; remove also requires confirmRemove:true, and all-device removal requires an exact phrase. DE: Nur lesen bzw. simulieren. Echtes Gerät auswählen; Credential ausschließlich in der Node. Freigaben auch über Nachrichten erforderlich.",
+    "x": 190,
+    "y": 60
+  },
+  {
+    "id": "inject-auth-audit-108",
+    "type": "inject",
+    "z": "tab-auth-api-108",
+    "name": "auth-audit (safe)",
+    "props": [
+      {
+        "p": "payload",
+        "v": "{\"action\":\"auth-audit\",\"devices\":[\"shelly-test-01\"],\"dryRun\":true}",
+        "vt": "json"
+      }
+    ],
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 205,
+    "y": -20,
+    "wires": [
+      [
+        "extract-auth-audit-108"
+      ]
+    ]
+  },
+  {
+    "id": "extract-auth-audit-108",
+    "type": "function",
+    "z": "tab-auth-api-108",
+    "name": "Validated top-level action (no secrets)",
+    "func": "// EN: Node-RED Maintenance accepts top-level msg.action, never msg.payload.\n// DE: Maintenance erwartet msg.action direkt, keine Kennwörter in Nachrichten.\nconst command = msg.payload;\nif (!command || !Array.isArray(command.devices)) return null;\nreturn { action: command.action, devices: command.devices, dryRun: true };",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 515,
+    "y": -20,
+    "wires": [
+      [
+        "link-call-auth-108"
+      ]
+    ]
+  },
+  {
+    "id": "comment-auth-set-108",
+    "type": "comment",
+    "z": "tab-auth-api-108",
+    "name": "auth-set / dry-run",
+    "info": "EN: Read-only or simulated by default. Select a real discovered device ID and configure credentials ONLY in the deployed Maintenance node. For live actions explicitly set dryRun:false plus confirm:true; remove also requires confirmRemove:true, and all-device removal requires an exact phrase. DE: Nur lesen bzw. simulieren. Echtes Gerät auswählen; Credential ausschließlich in der Node. Freigaben auch über Nachrichten erforderlich.",
+    "x": 190,
+    "y": 420
+  },
+  {
+    "id": "inject-auth-set-108",
+    "type": "inject",
+    "z": "tab-auth-api-108",
+    "name": "auth-set (safe)",
+    "props": [
+      {
+        "p": "payload",
+        "v": "{\"action\":\"auth-set\",\"devices\":[\"shelly-test-01\"],\"dryRun\":true}",
+        "vt": "json"
+      }
+    ],
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 205,
+    "y": 220,
+    "wires": [
+      [
+        "extract-auth-set-108"
+      ]
+    ]
+  },
+  {
+    "id": "extract-auth-set-108",
+    "type": "function",
+    "z": "tab-auth-api-108",
+    "name": "Validated top-level action (no secrets)",
+    "func": "// EN: Node-RED Maintenance accepts top-level msg.action, never msg.payload.\n// DE: Maintenance erwartet msg.action direkt, keine Kennwörter in Nachrichten.\nconst command = msg.payload;\nif (!command || !Array.isArray(command.devices)) return null;\nreturn { action: command.action, devices: command.devices, dryRun: true };",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 515,
+    "y": 100,
+    "wires": [
+      [
+        "link-call-auth-108"
+      ]
+    ]
+  },
+  {
+    "id": "comment-auth-set-default-108",
+    "type": "comment",
+    "z": "tab-auth-api-108",
+    "name": "auth-set-default / dry-run",
+    "info": "EN: Read-only or simulated by default. Select a real discovered device ID and configure credentials ONLY in the deployed Maintenance node. For live actions explicitly set dryRun:false plus confirm:true; remove also requires confirmRemove:true, and all-device removal requires an exact phrase. DE: Nur lesen bzw. simulieren. Echtes Gerät auswählen; Credential ausschließlich in der Node. Freigaben auch über Nachrichten erforderlich.",
+    "x": 190,
+    "y": 780
+  },
+  {
+    "id": "inject-auth-set-default-108",
+    "type": "inject",
+    "z": "tab-auth-api-108",
+    "name": "auth-set-default (safe)",
+    "props": [
+      {
+        "p": "payload",
+        "v": "{\"action\":\"auth-set-default\",\"devices\":[\"shelly-test-01\"],\"dryRun\":true}",
+        "vt": "json"
+      }
+    ],
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 205,
+    "y": 340,
+    "wires": [
+      [
+        "extract-auth-set-default-108"
+      ]
+    ]
+  },
+  {
+    "id": "extract-auth-set-default-108",
+    "type": "function",
+    "z": "tab-auth-api-108",
+    "name": "Validated top-level action (no secrets)",
+    "func": "// EN: Node-RED Maintenance accepts top-level msg.action, never msg.payload.\n// DE: Maintenance erwartet msg.action direkt, keine Kennwörter in Nachrichten.\nconst command = msg.payload;\nif (!command || !Array.isArray(command.devices)) return null;\nreturn { action: command.action, devices: command.devices, dryRun: true };",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 515,
+    "y": 220,
+    "wires": [
+      [
+        "link-call-auth-108"
+      ]
+    ]
+  },
+  {
+    "id": "comment-auth-rotate-108",
+    "type": "comment",
+    "z": "tab-auth-api-108",
+    "name": "auth-rotate / dry-run",
+    "info": "EN: Read-only or simulated by default. Select a real discovered device ID and configure credentials ONLY in the deployed Maintenance node. For live actions explicitly set dryRun:false plus confirm:true; remove also requires confirmRemove:true, and all-device removal requires an exact phrase. DE: Nur lesen bzw. simulieren. Echtes Gerät auswählen; Credential ausschließlich in der Node. Freigaben auch über Nachrichten erforderlich.",
+    "x": 190,
+    "y": 1140
+  },
+  {
+    "id": "inject-auth-rotate-108",
+    "type": "inject",
+    "z": "tab-auth-api-108",
+    "name": "auth-rotate (safe)",
+    "props": [
+      {
+        "p": "payload",
+        "v": "{\"action\":\"auth-rotate\",\"devices\":[\"shelly-test-01\"],\"dryRun\":true}",
+        "vt": "json"
+      }
+    ],
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 205,
+    "y": 580,
+    "wires": [
+      [
+        "extract-auth-rotate-108"
+      ]
+    ]
+  },
+  {
+    "id": "extract-auth-rotate-108",
+    "type": "function",
+    "z": "tab-auth-api-108",
+    "name": "Validated top-level action (no secrets)",
+    "func": "// EN: Node-RED Maintenance accepts top-level msg.action, never msg.payload.\n// DE: Maintenance erwartet msg.action direkt, keine Kennwörter in Nachrichten.\nconst command = msg.payload;\nif (!command || !Array.isArray(command.devices)) return null;\nreturn { action: command.action, devices: command.devices, dryRun: true };",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 515,
+    "y": 340,
+    "wires": [
+      [
+        "link-call-auth-108"
+      ]
+    ]
+  },
+  {
+    "id": "comment-auth-remove-108",
+    "type": "comment",
+    "z": "tab-auth-api-108",
+    "name": "auth-remove / dry-run",
+    "info": "EN: Read-only or simulated by default. Select a real discovered device ID and configure credentials ONLY in the deployed Maintenance node. For live actions explicitly set dryRun:false plus confirm:true; remove also requires confirmRemove:true, and all-device removal requires an exact phrase. DE: Nur lesen bzw. simulieren. Echtes Gerät auswählen; Credential ausschließlich in der Node. Freigaben auch über Nachrichten erforderlich.",
+    "x": 190,
+    "y": 1500
+  },
+  {
+    "id": "inject-auth-remove-108",
+    "type": "inject",
+    "z": "tab-auth-api-108",
+    "name": "auth-remove (safe)",
+    "props": [
+      {
+        "p": "payload",
+        "v": "{\"action\":\"auth-remove\",\"devices\":[\"shelly-test-01\"],\"dryRun\":true}",
+        "vt": "json"
+      }
+    ],
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 205,
+    "y": 700,
+    "wires": [
+      [
+        "extract-auth-remove-108"
+      ]
+    ]
+  },
+  {
+    "id": "extract-auth-remove-108",
+    "type": "function",
+    "z": "tab-auth-api-108",
+    "name": "Validated top-level action (no secrets)",
+    "func": "// EN: Node-RED Maintenance accepts top-level msg.action, never msg.payload.\n// DE: Maintenance erwartet msg.action direkt, keine Kennwörter in Nachrichten.\nconst command = msg.payload;\nif (!command || !Array.isArray(command.devices)) return null;\nreturn { action: command.action, devices: command.devices, dryRun: true };",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 515,
+    "y": 460,
+    "wires": [
+      [
+        "link-call-auth-108"
+      ]
+    ]
+  },
+  {
+    "id": "comment-auth-verify-108",
+    "type": "comment",
+    "z": "tab-auth-api-108",
+    "name": "auth-verify / readonly",
+    "info": "EN: Read-only or simulated by default. Select a real discovered device ID and configure credentials ONLY in the deployed Maintenance node. For live actions explicitly set dryRun:false plus confirm:true; remove also requires confirmRemove:true, and all-device removal requires an exact phrase. DE: Nur lesen bzw. simulieren. Echtes Gerät auswählen; Credential ausschließlich in der Node. Freigaben auch über Nachrichten erforderlich.",
+    "x": 190,
+    "y": 1860
+  },
+  {
+    "id": "inject-auth-verify-108",
+    "type": "inject",
+    "z": "tab-auth-api-108",
+    "name": "auth-verify (safe)",
+    "props": [
+      {
+        "p": "payload",
+        "v": "{\"action\":\"auth-verify\",\"devices\":[\"shelly-test-01\"],\"dryRun\":true}",
+        "vt": "json"
+      }
+    ],
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 205,
+    "y": 940,
+    "wires": [
+      [
+        "extract-auth-verify-108"
+      ]
+    ]
+  },
+  {
+    "id": "extract-auth-verify-108",
+    "type": "function",
+    "z": "tab-auth-api-108",
+    "name": "Validated top-level action (no secrets)",
+    "func": "// EN: Node-RED Maintenance accepts top-level msg.action, never msg.payload.\n// DE: Maintenance erwartet msg.action direkt, keine Kennwörter in Nachrichten.\nconst command = msg.payload;\nif (!command || !Array.isArray(command.devices)) return null;\nreturn { action: command.action, devices: command.devices, dryRun: true };",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 515,
+    "y": 580,
+    "wires": [
+      [
+        "link-call-auth-108"
+      ]
+    ]
+  },
+  {
+    "id": "link-call-auth-108",
+    "type": "link out",
+    "z": "tab-auth-api-108",
+    "name": "Auth to Maintenance",
+    "mode": "link",
+    "links": [
+      "link-in-auth-108"
+    ],
+    "x": 800,
+    "y": 310,
+    "wires": []
+  },
+  {
+    "id": "link-in-auth-108",
+    "type": "link in",
+    "z": "tab-auth-api-108",
+    "name": "Message commands",
+    "links": [
+      "link-call-auth-108"
+    ],
+    "x": 335,
+    "y": 930,
+    "wires": [
+      [
+        "maint-api-108"
+      ]
+    ]
+  },
+  {
+    "id": "maint-api-108",
+    "type": "shelly-admin-maintenance",
+    "z": "tab-auth-api-108",
+    "name": "Security: shared message API",
+    "admin": "",
+    "action": "auth-audit",
+    "dryRun": true,
+    "deviceSelectors": "",
+    "allowAll": false,
+    "scheduleHours": 0,
+    "x": 550,
+    "y": 930,
+    "wires": [
+      [
+        "debug-auth-api-108"
+      ],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "debug-auth-api-108",
+    "type": "debug",
+    "z": "tab-auth-api-108",
+    "name": "Redacted auth results only",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 825,
+    "y": 930,
+    "wires": []
+  }
+]

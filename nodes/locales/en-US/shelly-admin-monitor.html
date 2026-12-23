@@ -13,4 +13,5 @@
   <p><strong>⚠️ Use at your own risk – no warranty.</strong> Monitoring is not certified fire protection and does not guarantee failure prediction.</p>
   <p><strong>Device dropdown:</strong> the separate device button list is removed. One keyboard-accessible dropdown is followed directly by details. It shows <code>Name · Type · IP</code>, <code>Type · Name · IP</code>, or <code>IP · Name · Type</code>, with the leading key bold. The width-bounded type/model popover wraps long choices and remains inside the dialog; filter and sort are stored per view. Refresh keeps filters, selection and scroll.</p>
   <p><strong>Direct actions:</strong> Reload all data probes the selected device. If unreachable, Retry, bounded Retry/Wait and confirmed Remove are offered. Remove retains class/override configuration for safe rediscovery.</p>
+  <p><strong>Schedule (1.1.0):</strong> the periodic timer uses the shortest effective poll interval of all monitored devices (minimum 10 s), evaluated after the runtime has started. A scheduled run only polls devices that are due; runs never overlap, and a run without due devices keeps all findings and writes no state.</p>
 </script>

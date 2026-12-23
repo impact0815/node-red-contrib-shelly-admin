@@ -26,10 +26,13 @@ Import path: **Menu → Import → select the JSON file → Import**. Open every
 | `03-complete-operations-en.json` | you want the complete English operational example | Some paths can; real paths are gated |
 | `04-kompletter-betrieb-de.json` | you want the equivalent German operational example | Some paths can; real paths are gated |
 | `05-notify-routing.json` | you want to route only `notify === true` observations | No |
-| `06-fleet-dashboard-flowfuse.json` | you want the standalone fleet dashboard with the 1.0.7 alert-cache recovery | Relay controls and maintenance buttons can change devices |
+| `06-fleet-dashboard-flowfuse.json` | you want the **basic** standalone fleet dashboard (no backup/configuration center, no TLS management, no acknowledgement buttons – use 08 for these) | Relay controls and maintenance buttons can change devices |
 | `07-safe-change-pipeline.json` | you need backup, restore preview, snapshots, and drift | Backup can reboot; restore remains preview-only |
-| `08-dashboard-safe-change-tls.json` | you want the complete 1.0.7 dashboard with authenticated channel requests, detailed TLS diagnostics, Safe Change, optional certificate preparation/deployment, and corrected alert lifecycles | Yes, but switching, issuance and destructive paths require explicit gates |
+| `08-dashboard-safe-change-tls.json` | you want the complete dashboard (from 1.1.0 with the **Stored backups** overview) with authenticated channel requests, detailed TLS diagnostics, Safe Change, optional certificate preparation/deployment, and corrected alert lifecycles | Yes, but switching, issuance and destructive paths require explicit gates |
 | `09-category-management-1.0.7.json` | you want a commented, read-only example of the 1.0.7 category model and settings-only copy | No |
+| `10-device-auth-audit-1.1.0.json` | you want a read-only device-authentication audit and the guarded Security actions as messages | Only `auth-audit`/`auth-verify` are read-only; changes need confirmation |
+| `11-security-message-api-1.1.0.json` | you want the secret-free message API for Security actions | Dry-run by default; live actions need confirmation |
+| `12-mqtt-standardization-1.1.0.json` | you want the commented MQTT administration walkthrough (disabled, documentation only) | No – MQTT is operated in the config node; see [MQTT guide](../docs/MQTT-1.1.0.md) |
 
 The 1.0.7 Dashboard replaces the generic HTTP Request node with **Shelly HTTP (authenticated)**. It automatically uses the sole deployed `shelly-admin-config`; when several configurations exist, open that request node and select the intended configuration before deployment.
 
@@ -90,6 +93,16 @@ npm install @flowfuse/node-red-dashboard
 
 Restart Node-RED before importing the dashboard flow.
 
+### Coming from example 06
+
+Example 06 and 08 share the same node names, Link nodes and flow-context keys (`shellyDash`), so 08 is a functional superset of 06. Switching keeps the collected device data.
+
+1. Export the current dashboard tab as a backup (**Export → Current flow**).
+2. Note your own additions to the tab (extra nodes or changed functions); **Replace** overwrites example nodes, but nodes you added yourself stay.
+3. Import `08-dashboard-safe-change-tls.json`. If Node-RED reports existing nodes, choose **Replace** only when the node IDs match; otherwise delete the old 06 tab first, so that two dashboards never run in parallel.
+4. Reconnect the Link nodes as listed below, including `Befehl an Monitor` (acknowledgements) and `Befehl an Maintenance` (backup overview), and deploy.
+5. Check that the **Backup & configuration center** card appears and *Stored backups* loads.
+
 ### Import and connect `08-dashboard-safe-change-tls.json`
 
 The example contains the dashboard pages and named Link nodes. Connect your existing Shelly Admin outputs as follows:
@@ -111,6 +124,20 @@ Connect dashboard command Link outputs back to the matching deployed nodes:
 - `Befehl an Maintenance` → Maintenance input.
 
 Do not replace the existing shared config node. Keep its ID and all `admin` references.
+
+**Updating an existing dashboard:** import the new file and choose **Replace** for existing nodes. Node IDs and Link names stay unchanged between versions, so the Link connections above remain intact – only newly added Link nodes would have to be connected (none in 1.1.0).
+
+**Automatic TLS check (1.1.0):** inject *TLS-Status prüfen (Start + täglich 03:30)* starts the read-only TLS check 2 minutes after start and daily at 03:30. If another maintenance run is active, it is rejected and repeated at the next scheduled time.
+
+Screenshots of every card: [Dashboard example 08 – guided tour](../docs/DASHBOARD-1.1.0.md).
+
+### "Stored backups" overview (1.1.0 and later)
+
+The card shows which devices have a current, outdated or no backup yet and lists the selected device's backups – including imported ones. It uses the read-only maintenance action `backup-list` and needs **no unlock**.
+
+- It loads at start (inject *Sicherungsübersicht laden (Start + alle 15 min)*), every 15 minutes, right after a real backup and via **Refresh**.
+- If the card keeps showing "No overview loaded yet", `Befehl an Maintenance` is not connected to a Maintenance node of 1.1.0 or later.
+- Downloading, key export and importing backup files are intentionally **not** in the dashboard but in the Node-RED editor (Shelly Admin configuration → **Backups** tab), where the Node-RED login protects them. Guide: [off-site backups](../docs/BACKUP-OFFLINE-1.1.0.md).
 
 ### What the HTTPS labels mean
 

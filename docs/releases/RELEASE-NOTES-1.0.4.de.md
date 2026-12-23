@@ -24,7 +24,7 @@ Version 1.0.4 ist ein Patch-Release auf Basis des korrigierten 1.0.3-Stands. Die
 6. Einen Nur-Lese-Scan/Monitorzyklus und einen TLS-Flottencheck ausführen. Je eine Gen1- und Gen2+-Kanalabfrage vor einem Schaltbefehl testen.
 7. Ein verifiziertes HTTPS-Gerät und ein HTTP-only/nicht verifiziertes Gerät über das Dashboard öffnen und Schema sowie Host prüfen.
 
-Ausführliche Anleitungen: [Upgrade](docs/UPGRADING.de.md), [Einsteiger](docs/BEGINNER-GUIDE.de.md), [Veröffentlichung](RELEASE.md), [Disclaimer](docs/DISCLAIMER.de.md).
+Ausführliche Anleitungen: [Upgrade](../UPGRADING.de.md), [Einsteiger](../BEGINNER-GUIDE.de.md), [Veröffentlichung](../../RELEASE.md), [Disclaimer](../DISCLAIMER.de.md).
 
 ## Kompatibilität
 
@@ -41,4 +41,4 @@ Automatisierte Tests decken authentifizierte Gen1-/Gen2+-Anfragen, Basic-/Digest
 
 ## Disclaimer
 
-Diese Software kann administrative Aktionen an realen Geräten ausführen. Trotz Dry-Run, Bestätigung, Capability-, DNS-, Backup- und Verifikationsschranken können Ausfälle, Konfigurationsänderungen, fehlgeschlagene Updates oder Verbindungsverluste entstehen. Aktuelle Sicherungen und einen getesteten Wiederherstellungsweg bereithalten. Gerätezugangsdaten und private CA-Schlüssel schützen. Die Software wird ohne Gewährleistung und auf eigenes Risiko verwendet. Es handelt sich um ein inoffizielles Community-Projekt ohne Zugehörigkeit zu oder Unterstützung durch Shelly/Allterco. Siehe den vollständigen [deutschen Disclaimer](docs/DISCLAIMER.de.md) und [englischen Disclaimer](docs/DISCLAIMER.md).
+Diese Software kann administrative Aktionen an realen Geräten ausführen. Trotz Dry-Run, Bestätigung, Capability-, DNS-, Backup- und Verifikationsschranken können Ausfälle, Konfigurationsänderungen, fehlgeschlagene Updates oder Verbindungsverluste entstehen. Aktuelle Sicherungen und einen getesteten Wiederherstellungsweg bereithalten. Gerätezugangsdaten und private CA-Schlüssel schützen. Die Software wird ohne Gewährleistung und auf eigenes Risiko verwendet. Es handelt sich um ein inoffizielles Community-Projekt ohne Zugehörigkeit zu oder Unterstützung durch Shelly/Allterco. Siehe den vollständigen [deutschen Disclaimer](../DISCLAIMER.de.md) und [englischen Disclaimer](../DISCLAIMER.md).

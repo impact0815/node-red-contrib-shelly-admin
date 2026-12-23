@@ -24,7 +24,7 @@ Version 1.0.4 is a patch release built on the corrected 1.0.3 codebase. It keeps
 6. Run a read-only scan/monitor cycle and a TLS fleet check. Test one Gen1 and one Gen2+ channel read before a switch command.
 7. Open one verified-HTTPS device and one HTTP-only/unverified device from the Dashboard and confirm the expected URL scheme and host.
 
-Detailed procedures: [Upgrading](docs/UPGRADING.md), [Beginner guide](docs/BEGINNER-GUIDE.md), [Release/publishing](RELEASE.md), [Disclaimer](docs/DISCLAIMER.md).
+Detailed procedures: [Upgrading](../UPGRADING.md), [Beginner guide](../BEGINNER-GUIDE.md), [Release/publishing](../../RELEASE.md), [Disclaimer](../DISCLAIMER.md).
 
 ## Compatibility
 
@@ -41,4 +41,4 @@ Automated tests cover authenticated Gen1/Gen2+ requests, Basic and Digest challe
 
 ## Disclaimer
 
-This software can perform administrative operations on real devices. Even with dry-run, confirmation, capability, DNS, backup and verification safeguards, operations may cause unavailability, configuration changes, failed updates or loss of connectivity. Keep current backups and a tested recovery path. Protect device credentials and private CA keys. This software is provided without warranty and is used at your own risk. It is an unofficial community project and is not affiliated with or supported by Shelly/Allterco. See the complete [English disclaimer](docs/DISCLAIMER.md) and [German disclaimer](docs/DISCLAIMER.de.md).
+This software can perform administrative operations on real devices. Even with dry-run, confirmation, capability, DNS, backup and verification safeguards, operations may cause unavailability, configuration changes, failed updates or loss of connectivity. Keep current backups and a tested recovery path. Protect device credentials and private CA keys. This software is provided without warranty and is used at your own risk. It is an unofficial community project and is not affiliated with or supported by Shelly/Allterco. See the complete [English disclaimer](../DISCLAIMER.md) and [German disclaimer](../DISCLAIMER.de.md).

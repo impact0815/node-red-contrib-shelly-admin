@@ -33,7 +33,7 @@ if (modes.has("--all")) {
   modes.add("--pack");
 }
 
-const ignoredDirectories = new Set([".git", "node_modules", "coverage", "dist"]);
+const ignoredDirectories = new Set([".git", "node_modules", "coverage", "dist", "downloads"]);
 const ignoredFiles = new Set([".release-audit.local.json"]);
 const binary = /\.(?:png|jpe?g|gif|ico|pdf|zip|tgz|gz|woff2?|ttf|eot|pyc)$/i;
 const findings = [];
@@ -246,6 +246,7 @@ function scanDist() {
     `09-category-management-${version}.json`,
     `10-device-auth-audit-${version}.json`,
     `11-security-message-api-${version}.json`,
+    `12-mqtt-standardization-${version}.json`,
     `RELEASE-NOTES-${version}.md`,
     `RELEASE-NOTES-${version}.de.md`,
     `SHA256SUMS-${version}.txt`

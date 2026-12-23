@@ -1,0 +1,19 @@
+[
+  {
+    "id": "mqtt-110-tab",
+    "type": "tab",
+    "label": "MQTT 1.1.0 – preview guide",
+    "disabled": true,
+    "info": "Documentation-only example. Configure MQTT in the shelly-admin-config node (MQTT Settings), approve the broker, deploy, then select explicit devices. This example performs no device action."
+  },
+  {
+    "id": "mqtt-110-guide",
+    "type": "comment",
+    "z": "mqtt-110-tab",
+    "name": "MQTT 1.1.0: configure in the config node / im Konfigurationsknoten einrichten",
+    "info": "EN: 1) Set the global MQTT standard (optionally copy host/port from a Node-RED broker). 2) Approve the broker under Trusted brokers. 3) Optional per-device overrides. 4) Update + Deploy. 5) Read actual state, then Prepare write preview (deployed settings). 6) Confirm write; broker change and reboot are confirmed separately. MQTT credentials/TLS/certificates are never written. Existing Dashboard/switching flows stay unchanged. Guide: docs/MQTT-1.1.0.md",
+    "x": 330,
+    "y": 120,
+    "wires": []
+  }
+]

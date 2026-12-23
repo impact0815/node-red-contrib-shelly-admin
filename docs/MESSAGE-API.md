@@ -98,10 +98,30 @@ A cancelled result includes `summary.processed`, `total`, `unprocessed`, and `ca
 | `refresh-device` | Directly reload all data for `msg.device` |
 | `wait-device` | Poll `msg.device` until reachable or timeout |
 | `remove-device` | Remove `msg.device`; requires `msg.confirm:true` |
+| `finding-acks` | Read the central acknowledgement state (read-only, no device contact) |
+| `finding-ack` | Acknowledge `msg.findingId` with `msg.mode` = `seen`, `accepted` or `clear` (no device contact) |
 
 Per-run overrides: `msg.automationMode` (`off`, `notify`, `actions`), `msg.firmwarePolicy` (`stable`, `allow-beta`, `disabled`), `msg.outputMode` (`current`, `transitions`, `current-and-transitions`).
 
 Scheduled runs skip devices whose effective monitoring setting is disabled or whose per-device polling interval is not due. Manual starts still respect monitoring enablement but ignore the due time. Offline opens only after the effective consecutive-failure threshold. Earlier failures remain structured technical errors and persisted incident counts. Recovery is emitted only after the effective minimum confirmed-offline duration.
+
+#### Acknowledging findings (1.1.0)
+
+A warning that the operator has looked at can be acknowledged centrally. The state is stored in the persisted runtime state, so the Monitor editor and every connected dashboard show the same result, also after a restart.
+
+| `msg.mode` | Effect |
+|---|---|
+| `seen` | No longer a warning: not counted, no global warning, the device is shown as OK. Dashboards keep the note in the device details. |
+| `accepted` | The current occurrence is removed from all active views, including the device details. |
+
+Both modes apply only to the **current episode** (`openedAt`) at the acknowledged severity. A **new episode** (the finding cleared and occurred again) or a **higher severity** (for example warning → critical) is reported as a normal warning again. Acknowledgements are dropped automatically when their finding disappears.
+| `clear` | Removes the acknowledgement; the finding is active again. |
+
+```json
+{ "action": "finding-ack", "findingId": "<finding id>", "mode": "seen" }
+```
+
+Both actions answer on output 1 with `topic: "shelly-admin/monitor/finding-acks"` and payload `shelly-admin.finding-acknowledgements/1` (`suppressed`: IDs currently hidden, `acknowledgements`: mode, timestamp, severity, kind and device per ID). Incoming message fields are not echoed. Acknowledged findings remain in the history, in `findings` and in all safety logic; they are only excluded from active warning counts and headlines. The editor's **Current Findings** tab offers the same three buttons (`POST /shelly-admin/nodes/:id/action`, `shelly-admin.write`) and lists acknowledged findings separately; its headline then counts only active findings and appends “N acknowledged” (unfiltered counts: `allFindingsSummary`).
 
 ### Outputs
 
@@ -175,6 +195,7 @@ Automatic output shutdown still requires monitor `actions` mode and an exact per
 | `reboot` | Reboot and post-action validation |
 | `backup` | Plan or create a rolling encrypted native backup; real execution reboots and requires confirmation |
 | `restore-plan` | Preview compatibility and risks for `msg.backupRef`; never uploads or restores |
+| `backup-list` | (1.1.0) Read-only overview of the backups stored in Node-RED: `schema:"shelly-admin.backup-list/1"`, `summary` (`backups`, `devices`, `fresh`, `stale`, `missing`), `fleet[]` per inventory device with `state` `fresh|stale|missing` and `ageDays`, `backups[]` with metadata only. Output 1, topic `shelly-admin/maintenance/backup-list`. Contacts no device and also runs while a maintenance run is active; optional `msg.deviceId`, `msg.limit` (1–500, default 200). Details: [Off-site backups](BACKUP-OFFLINE-1.1.0.md) |
 | `snapshot` | Capture and persist a canonical secret-redacted Gen2+ configuration snapshot |
 | `drift-check` | Capture a snapshot, compare it with baseline/desired state and update drift lifecycle |
 | `set-baseline` | Preview or accept the latest/selected snapshot as the device baseline |
@@ -195,13 +216,15 @@ Selection and safety inputs:
 - `msg.firmwarePolicy`: `stable` (default) or `allow-beta`.
 - `msg.condition`: `{type:"always|restartRequired|uptimeAboveSec|ramFreeBelowPct|firmwareAvailable", value?:number}`.
 - `msg.firmwareCheckTimeoutMs`, `deviceTimeoutSeconds`, `runTimeoutSeconds`, `staggerSeconds`, `waitBeforeValidationSeconds`, `validationTimeoutSeconds`, `failFast`.
-- Backup/configuration inputs: `msg.encrypt` (default true), `msg.backupRef`, `msg.snapshotId`, and `msg.setBaseline`.
+- Backup/configuration inputs: `msg.encrypt` (default true), `msg.backupRef`, `msg.snapshotId`, and `msg.setBaseline`. Fleet backup (1.1.0, `allowAll` without `msg.devices`): `msg.backupScope`, `msg.includeCritical`, `msg.confirmCritical`, `msg.keepPerDevice` – see *Fleet backup* below.
 - TLS inputs: `msg.certificate` may override `dnsName`, `dnsSuffix`, `includeIpSan`, `validDays`, and `renewBeforeDays` for the current operation. Without `dnsName`, the persisted inventory/device name is normalized; empty, unusable or colliding names use the stable `shelly-<device-id>` fallback. The generated/overridden DNS SAN must resolve to the current inventory IP or planning/deployment fails closed. Private key material is never accepted or emitted.
 - `msg.deploymentMode` for `tls-deploy`: `selected` (default), `missing-only` (skip already verified HTTPS endpoints), or `force` (re-issue regardless of current state). Fleet modes require `allowAll:true`, `confirm:true`, and should use `failFast:false`. In fleet modes, non-upload-capable Gen2+ devices with a passing preparation gate return `prepared-manual-upload`; Gen1 and DNS failures remain blocked. A successful deployment includes a read-only `response.recheck` and compact `response.tlsStatus`.
 
 For TLS fleet runs, an explicit message-level `failFast:false` overrides the editor setting. Retryable per-device failures are recorded and later devices continue sequentially. Per-device `outcome` distinguishes `already-secure`, `prepared-manual-upload`, `unsupported`, `dns-gate-failed`, `updated`, `preparation-failed`, `deployment-failed`, `verification-failed`, and `not-processed`. `results` contains one record per selected device; not-started devices are placeholders and do not increase `summary.processed`. Summary, completion and lifecycle additionally expose `prepared` and `manualUploadRequired`. Here `completed` is every processed non-failed terminal outcome, so `selected = completed + failed + unprocessed`; `unsupported` and `alreadySecure` are subsets of `skipped`.
 
 TLS automatic-upload capability is fail-closed. Gen1 is unsupported and cannot be prepared. A known Gen2/Plus firmware below 2.0.0 is `firmware-below-2.0.0`. Any Gen2+ device missing `Shelly.PutHTTPServerCert` or `Shelly.PutHTTPServerKey` is `methods-not-advertised`. Automatic-upload support is true only when both RPC methods are advertised and known firmware is not below 2.0.0. `certificatePreparationSupported` separately identifies Gen2+ devices. Preparation still requires automation, reachability/identity, broker/CA, and DNS gates, but not the deployment backup gate.
+
+`response.observed.status` of a `tls-plan` (1.1.0): with a usable CA the certificate is verified (`valid`, `expiring`, `expired`, `untrusted`, `name-mismatch`, `missing`). Without a usable CA (TLS automation off or CA file missing) Gen2+ devices get a read-only presence probe of port 443 that never trusts the certificate: `missing` (no HTTPS listener), `unverified` (HTTPS answers, certificate not verifiable; `fingerprintSha256` and `notAfter` are informational only) or `unknown`. Gen1 is reported as `missing` without a probe.
 
 TLS fleet rollout examples:
 
@@ -243,6 +266,43 @@ Encrypted native backup plan and execution:
 
 ```json
 {"action":"backup","devices":["shellyplus1pm-aabbccddeeff"],"dryRun":false,"confirm":true,"encrypt":true}
+```
+
+#### Fleet backup (1.1.0)
+
+`allowAll:true` **without** `msg.devices` backs up the fleet sequentially (one device unavailable at a time). Each device reboots. Before any device is contacted, devices are reported as `status:"skipped"` with `reason`:
+
+| `reason` | Meaning |
+|---|---|
+| `generation-1` | Gen1 has no native backup |
+| `offline` | device is known to be unreachable |
+| `critical-excluded` | device is marked critical (`dashboardCritical` / class `critical`) and `includeCritical` is not set |
+| `backup-current` | scope `missing-or-stale` and the latest backup is still current |
+
+Devices whose firmware does not advertise the backup methods (`Sys.CreateBackup`, `Sys.DownloadBackup`) are reported as `unsupported`; neither counts as an issue of the run. Native backups require Gen2+ firmware 2.x or newer. The advertised methods remain the only criterion; the `reason` of an `unsupported` device explains it:
+
+| `reason` | Meaning |
+|---|---|
+| `firmware-below-2.0.0` | known firmware is 1.x – update the firmware first |
+| `methods-not-advertised` | firmware is 2.x or unknown, but the backup methods are not offered |
+| `not-eligible` | backup is supported, but the device is currently not eligible (unreachable, provisioning not complete) |
+
+| Field | Values | Effect |
+|---|---|---|
+| `msg.backupScope` | `missing-or-stale` (default), `all` | which Gen2+ devices are backed up |
+| `msg.includeCritical` | `true` | also back up critical devices; a **real** run additionally requires `msg.confirmCritical:true` |
+| `msg.keepPerDevice` | integer 1–50 | after a backup whose stored archive passed its SHA-256 re-check, keep only the newest N **local** backups of that device. Imported offline backups and the new backup are never removed; failed or skipped devices are never cleaned up |
+
+These fields are rejected (`ERR_BACKUP_SCOPE`, `ERR_BACKUP_KEEP`) for explicit device selections or invalid values. A stored archive that fails its re-check is removed from the index and reported as `ERR_BACKUP_VERIFY`. The result carries `fleetBackup` (`scope`, `includeCritical`, `keepPerDevice`) and `summary.wouldBackUp`, `summary.criticalExcluded`, `summary.cleanedUp`.
+
+**Progress:** every progress message of a fleet backup (output 2) carries `fleetBackup` with the complete device list from the start: per device `state` (`pending`, `running`, `completed`, `dry-run`, `failed`, `unsupported`, `skipped` with `reason`), the current `phase` (`planning`, `creating`, `rebooting`, `downloading`, `verifying`), `durationMs`, `error` code and `cleanupDeleted`; plus `total`, `toBackUp`, `done`, `completed`, `failed`, `unsupported`, `skipped`, `current`, `averageMs` and `estimatedRemainingMs` (rough estimate from the devices finished so far, `null` before the first one). Names, IDs and timings only – no archive contents or keys.
+
+```json
+{"action":"backup","allowAll":true,"dryRun":true,"backupScope":"missing-or-stale"}
+```
+
+```json
+{"action":"backup","allowAll":true,"dryRun":false,"confirm":true,"failFast":false,"backupScope":"missing-or-stale","keepPerDevice":3}
 ```
 
 Restore preview and drift check:
@@ -316,6 +376,14 @@ The scheduler resolves every reboot field per device. A class value does not ove
 ### Beta-only notice contract
 
 General config property `showBetaFirmwareNotices` defaults to `false`. When false, beta-only availability is retained in firmware/inventory data but produces no observation, card, status count or notification. When true, the runtime emits one `firmware-update` observation with lifecycle `opened` per device and beta version; the persisted de-duplication state suppresses repeats until the advertised beta version changes. Stable-update behavior is unchanged.
+
+### Firmware summary (1.1.0)
+
+Config property `firmwareNotificationFrequency` (`always` | `daily` | `once`, default `daily`) controls how often the fleet firmware summary is flagged with `notify: true`.
+
+Every monitor result and alerts message contains at most one observation `kind: "firmware-summary"` (`id: "fleet:firmware-summary"`, `fleet: true`, `deviceId: "global"`, `device: null`). It condenses the policy-eligible **stable** offers of all devices; fields: `severity` (`warning`), `lifecycle` (`present`, once `cleared` after the last update), `notify`, `notificationFrequency`, `nextNotificationAt`, `newOffers`, `openedAt` (start of the current firmware episode), `title`/`titleDe`, `summaryText`/`summaryTextDe` and `firmwareSummary` (`devices`, `versions`, `latestStable`, `currentVersions`, `betaOffers`, `offers[]` with `deviceId`, `name`, `current`, `stable`, `beta`). The result also carries `firmwareNotification` (`frequency`, `notify`, `devices`, `nextNotificationAt`).
+
+Per-device stable `firmware-update` observations are still emitted and still produce editor finding cards, but carry `notify: false` and `aggregatedInto: "fleet:firmware-summary"`. Opt-in beta-only notices are not aggregated. Devices whose effective `notifyFirmware` is `false` are excluded from the summary. `finding-ack` accepts `findingId: "fleet:firmware-summary"`; the acknowledgement covers the current episode and expires when a firmware is offered that was not offered before. Guide: [Firmware notifications](FIRMWARE-NOTIFICATIONS-1.1.0.md).
 
 ### Warning/Critical uptime fields
 

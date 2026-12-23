@@ -69,6 +69,7 @@
       "reboot": "Neustart",
       "backup": "Backup",
       "restore-plan": "Restore-Vorschau",
+      "backup-list": "Sicherungsübersicht",
       "snapshot": "Snapshot",
       "drift-check": "Drift-Prüfung",
       "set-baseline": "Baseline",
@@ -135,7 +136,10 @@
       "error": "Fehler",
       "offline": "Offline",
       "updated": "Erfolgreich aktualisiert",
-      "skipped": "Übersprungen"
+      "skipped": "Übersprungen",
+      "rebootDue": "Neustart fällig",
+      "tlsVerified": "TLS verifiziert",
+      "tlsMissing": "ohne HTTPS"
     },
     "notify": {
       "noRun": "Kein aktiver Lauf",
@@ -203,7 +207,20 @@
       "lastScheduledReboot": "Letzter geplanter Neustart",
       "name": "Name",
       "nameUnset": "Am Gerät ist kein Name gesetzt (oben wird der Ersatzname angezeigt).",
-      "lastScan": "Letzter Inventarscan"
+      "lastScan": "Letzter Inventarscan",
+      "floor": "Etage",
+      "room": "Raum",
+      "tlsStatus": "HTTPS-Zertifikatsstatus",
+      "tlsCapability": "TLS-Zertifikatsfähigkeit",
+      "tlsCapabilityReason": "Capability-Erklärung",
+      "tlsFirmware": "Firmware / Minimum",
+      "tlsMissingRpc": "Fehlende TLS-RPC-Methoden",
+      "tlsNextAction": "Nächste TLS-Aktion",
+      "tlsDnsGate": "TLS-DNS-Gate",
+      "tlsChecked": "Letzte TLS-Prüfung",
+      "tlsExpiry": "Zertifikat gültig bis",
+      "tlsSans": "Zertifikat-SANs",
+      "tlsValidation": "TLS-Validierung"
     },
     "history": {
       "hint": "Die letzten 50 abgeschlossenen Wartungsläufe, neueste zuerst.",
@@ -322,8 +339,19 @@
       "rejected": "Sicherheitsaktion abgelehnt; Status prüfen.",
       "failedRequest": "Sicherheitsanfrage fehlgeschlagen (Code: {code}). Deploy und Berechtigungen prüfen.",
       "editorTlsRequired": "Node-RED-Editor über HTTPS aufrufen, bevor ein neues Gerätepasswort übertragen wird.",
+      "messageCredentialHeading": "Gespeichertes Passwort für Message-API",
+      "messageCredentialSeparation": "Für msg.action-Passwortaktionen: Hier speichern und den Flow deployen. Sicherheit → Ausführen verwendet stattdessen das dort einmalig eingegebene und bestätigte neue Passwort.",
       "messageCredential": "Nur Nachrichten-API: gespeichertes Passwort",
-      "messageCredentialHelp": "Nur für per msg.action gestartete Geräte-Passwortaktionen. Hier konfigurieren und anschließend Node speichern und Flow deployen. Für „Sicherheit → Ausführen“ NICHT erforderlich; dort neues Passwort zweimal eingeben und ohne Deploy testen."
+      "messageCredentialHelp": "Nur für per msg.action gestartete Geräte-Passwortaktionen. Hier konfigurieren und anschließend Node speichern und Flow deployen. Für „Sicherheit → Ausführen“ NICHT erforderlich; dort neues Passwort zweimal eingeben und ohne Deploy testen.",
+      "loading": "Erkannte Geräte werden geladen…",
+      "empty": "Keine Geräte erkannt; zuerst Discovery ausführen.",
+      "loadError": "Geräteliste nicht verfügbar; deployen und erneut versuchen.",
+      "unavailable": "Security-Status nicht verfügbar.",
+      "select": "Geräte oder ausdrücklich alle auswählen.",
+      "confirm": "Authentifizierung der ausgewählten Geräte ändern? Der Zugriff kann verloren gehen.",
+      "remove": "Geräteauthentifizierung entfernen? Das senkt die Sicherheit.",
+      "savedSafeguards": "Gespeicherte Ablauf-Freigaben",
+      "savedSafeguardsHelp": "Diese Optionen werden mit der Maintenance-Node gespeichert und gelten auch für normale Wartungsaktionen. Nicht mit der temporären Geräteauswahl und dem Probelauf der Sicherheitsaktion unten verwechseln."
     }
   }
 }

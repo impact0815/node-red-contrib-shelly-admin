@@ -45,7 +45,9 @@ function main() {
     fs.copyFileSync(path.join(root, "examples", `10-device-auth-audit-${pkg.version}.json`), authExample);
     const messageExample = path.join(dist, `11-security-message-api-${pkg.version}.json`);
     fs.copyFileSync(path.join(root, "examples", `11-security-message-api-${pkg.version}.json`), messageExample);
-    const artifacts = [tarball, projectZip, releaseZip, dashboardFlow, categoryExample, authExample, messageExample, releaseNotes, releaseNotesDe];
+    const mqttExample = path.join(dist, `12-mqtt-standardization-${pkg.version}.json`);
+    fs.copyFileSync(path.join(root, "examples", `12-mqtt-standardization-${pkg.version}.json`), mqttExample);
+    const artifacts = [tarball, projectZip, releaseZip, dashboardFlow, categoryExample, authExample, messageExample, mqttExample, releaseNotes, releaseNotesDe];
     const sums = artifacts.map((file) => `${sha256(file)}  ${path.basename(file)}`).join("\n") + "\n";
     fs.writeFileSync(path.join(dist, `SHA256SUMS-${pkg.version}.txt`), sums);
     console.log(`Created ${artifacts.length + 1} release files in ${dist}`);
@@ -66,7 +68,7 @@ function copyProject(source, destination, includeDist) {
       const relative = path.relative(source, item);
       if (!relative) return true;
       const first = relative.split(path.sep)[0];
-      if ([".git", "node_modules", "coverage", "__pycache__"].includes(first)) return false;
+      if ([".git", "node_modules", "coverage", "__pycache__", "downloads"].includes(first)) return false;
       if (path.basename(relative) === ".release-audit.local.json" || path.basename(relative) === "__pycache__") return false;
       if (!includeDist && first === "dist") return false;
       if (/\.(?:tgz|zip|pyc)$/i.test(relative)) return false;

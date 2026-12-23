@@ -13,6 +13,8 @@
 
 ## 2. Find the tab and select a device
 
+![Security tab of the maintenance node (1.1.0)](images/maintenance-security-tab-1.1.0.png)
+
 1. Double-click the **Shelly Admin Maintenance** node in the Node-RED editor. Select the **Security** tab (not the Config node's credential fields). Its sections are **Authentication overview**, **Password management**, and **Execution & verification**. The labels follow your editor/browser language.
 2. Click **Refresh** if necessary. Under **Device selection**, tick **one** known, recoverable discovered device. The list shows its name, stable ID and IP. Do not select an IP or ID you cannot independently identify.
 3. Leave **All discovered devices** unchecked for the first test. This checkbox intentionally selects the entire *discovered inventory*; it does not imply every device in your network is currently discovered or reachable. An empty selection without All is rejected. If nothing appears, check Deployment, Discovery, Config-node reference, network access and editor permissions first.

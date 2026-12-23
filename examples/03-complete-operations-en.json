@@ -468,7 +468,7 @@
     "type": "function",
     "z": "tab-shelly-admin-03-en",
     "name": "Notification (sidebar + runtime warning)",
-    "func": "// Input/output and safety contract: see the node Info panel.\nif (!(msg.payload && msg.payload.notify === true)) return null;\nconst summary = msg.payload.summaryText || (Array.isArray(msg.payload.reasons) && msg.payload.reasons[0]) || \"Shelly notice\";\nconst uptime = msg.payload.uptimeText || \"Uptime: not available\";\nmsg.notificationText = /(?:^|\\s)Uptime\\s*:/i.test(summary) ? summary : summary + \" \" + uptime;\nmsg.payload = msg.notificationText;\nreturn msg;",
+    "func": "// Input/output and safety contract: see the node Info panel.\nif (!(msg.payload && msg.payload.notify === true)) return null;\nconst summary = msg.payload.summaryText || (Array.isArray(msg.payload.reasons) && msg.payload.reasons[0]) || \"Shelly notice\";\nconst uptime = msg.payload.uptimeText || \"Uptime: not available\";\n// Fleet entries (e.g. the firmware summary) describe several devices: no uptime.\nmsg.notificationText = msg.payload.fleet === true || /(?:^|\\s)Uptime\\s*:/i.test(summary) ? summary : summary + \" \" + uptime;\nmsg.payload = msg.notificationText;\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,

@@ -69,6 +69,7 @@
       "reboot": "reboot",
       "backup": "Backup",
       "restore-plan": "Restore preview",
+      "backup-list": "Backup overview",
       "snapshot": "Snapshot",
       "drift-check": "Drift check",
       "set-baseline": "Baseline",
@@ -135,7 +136,10 @@
       "error": "Error",
       "offline": "Offline",
       "updated": "Successfully updated",
-      "skipped": "Skipped"
+      "skipped": "Skipped",
+      "rebootDue": "reboot due",
+      "tlsVerified": "TLS verified",
+      "tlsMissing": "without HTTPS"
     },
     "notify": {
       "noRun": "No active run",
@@ -203,7 +207,20 @@
       "lastScheduledReboot": "Last scheduled reboot",
       "name": "Name",
       "nameUnset": "No name is set on the device (fallback shown above).",
-      "lastScan": "Last inventory scan"
+      "lastScan": "Last inventory scan",
+      "floor": "Floor",
+      "room": "Room",
+      "tlsStatus": "HTTPS certificate state",
+      "tlsCapability": "TLS certificate capability",
+      "tlsCapabilityReason": "Capability explanation",
+      "tlsFirmware": "Firmware / minimum",
+      "tlsMissingRpc": "Missing TLS RPC methods",
+      "tlsNextAction": "TLS next action",
+      "tlsDnsGate": "TLS DNS gate",
+      "tlsChecked": "Last TLS check",
+      "tlsExpiry": "Certificate expiry",
+      "tlsSans": "Certificate SANs",
+      "tlsValidation": "TLS validation"
     },
     "history": {
       "hint": "Latest 50 completed maintenance runs, newest first.",
@@ -322,8 +339,19 @@
       "rejected": "Security action rejected; check status.",
       "failedRequest": "Security request failed (code: {code}). Check deployment and permissions.",
       "editorTlsRequired": "Use the Node-RED editor over HTTPS before sending a new device password.",
+      "messageCredentialHeading": "Saved password for Message API",
+      "messageCredentialSeparation": "For msg.action password actions: save here and deploy the flow. Security → Execute instead uses the new password entered and confirmed there for that single action.",
       "messageCredential": "Message API only: saved password",
-      "messageCredentialHelp": "Only for device-password actions triggered by msg.action. Set here, then save the node and deploy the flow. NOT needed for Security → Execute: enter and confirm the new password there and test without deploying."
+      "messageCredentialHelp": "Only for device-password actions triggered by msg.action. Set here, then save the node and deploy the flow. NOT needed for Security → Execute: enter and confirm the new password there and test without deploying.",
+      "loading": "Loading discovered devices…",
+      "empty": "No devices discovered; use Discovery first.",
+      "loadError": "Device list unavailable; deploy and retry.",
+      "unavailable": "Security status unavailable.",
+      "select": "Select devices or explicitly select all.",
+      "confirm": "Change authentication on the selected devices? Access may be lost.",
+      "remove": "Remove device authentication? This is a security downgrade.",
+      "savedSafeguards": "Saved operation safeguards",
+      "savedSafeguardsHelp": "These options are saved with the Maintenance node and also govern regular maintenance operations. They are distinct from the temporary security-device selection and dry run below."
     }
   }
 }

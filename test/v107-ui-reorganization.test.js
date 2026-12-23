@@ -106,7 +106,7 @@ test("release examples preserve dashboard safety code and document current workf
   const flow = JSON.parse(fs.readFileSync(path.join(root, "examples/08-dashboard-safe-change-tls.json"), "utf8"));
   const guide = flow.find(n => n.id === "comment-guide-105-08");
   assert.match(guide.info, /Categories & Devices/);
-  assert.match(guide.info, /zweite Schaltbestätigung/);
+  assert.match(guide.info, /second switching confirmation/);
   const app = flow.find(n => n.name === "Shelly Flotten-Dashboard");
   assert.match(app.format, /isCritical\(d\)/);
   const model = flow.find(n => n.name === "Dashboard-Modell erzeugen");
@@ -115,6 +115,6 @@ test("release examples preserve dashboard safety code and document current workf
   assert.match(gate.func, /dashboardCritical/);
   const categoryFlow = JSON.parse(fs.readFileSync(path.join(root, "examples/09-category-management-1.0.7.json"), "utf8"));
   assert.ok(categoryFlow.some(n => n.type === "comment" && /Select category/.test(n.name)));
-  assert.ok(categoryFlow.some(n => n.type === "comment" && /Gerätekonfiguration/.test(n.info)));
+  assert.ok(categoryFlow.some(n => n.type === "comment" && /Device configuration/.test(n.info)));
   assert.ok(categoryFlow.some(n => n.type === "shelly-admin-config"));
 });

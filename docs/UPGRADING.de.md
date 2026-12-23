@@ -1,4 +1,53 @@
-# Upgrade auf 1.0.9 (Dokumentations-/Release-Gate-Patch)
+# Upgrade auf 1.1.0
+
+1.1.0 ist ein Minor-Release. Node-IDs, `admin`-Referenzen, Credentials, Kategorien, Geräteeinstellungen, Inventar und Dashboard-Konfiguration bleiben erhalten. **Das Upgrade verändert kein Gerät**; die MQTT-Verwaltung ist optional.
+
+## Vor dem Upgrade
+
+1. Node-RED-Flows exportieren (inklusive `shelly-admin-config`-Node und eines importierten Shelly-Dashboard-Tabs).
+2. Laufende Wartung abschließen lassen; während des Upgrades keine Schreibaktionen starten.
+3. Node-RED-Benutzerverzeichnis bzw. Docker-Volume `/data` sichern und die installierte Version für ein Zurückrollen notieren.
+
+## Installation
+
+Aus npm:
+
+```bash
+cd ~/.node-red
+npm install --omit=dev --no-audit --no-fund @impact0815/node-red-contrib-shelly-admin@1.1.0
+```
+
+Aus der mitgelieferten Paketdatei:
+
+```bash
+cd ~/.node-red
+npm install --omit=dev --no-audit --no-fund /pfad/zu/impact0815-node-red-contrib-shelly-admin-1.1.0.tgz
+```
+
+Docker (Node-RED-Benutzerverzeichnis `/data`):
+
+```bash
+docker cp impact0815-node-red-contrib-shelly-admin-1.1.0.tgz <container>:/tmp/
+docker exec -w /data <container> npm install --omit=dev --no-audit --no-fund /tmp/impact0815-node-red-contrib-shelly-admin-1.1.0.tgz
+```
+
+Danach **Node-RED neu starten** (`docker restart <container>` bzw. über den Dienstmanager) und den Editor neu laden. Ohne Neustart arbeitet Node-RED weiter mit dem zuvor geladenen Modul.
+
+Aktive Version prüfen: `npm ls @impact0815/node-red-contrib-shelly-admin` im Benutzerverzeichnis (Docker: `docker exec -w /data <container> npm ls @impact0815/node-red-contrib-shelly-admin`).
+
+## Nach dem Upgrade
+
+1. Prüfen, dass Node-RED ohne Modul- oder Credential-Fehler startet und die Monitor-Node läuft.
+2. **MQTT (optional):** Konfigurationsknoten → *MQTT-Einstellungen* öffnen. Die Liste *Freigegebene Broker* ist leer; den eigenen Broker vor dem ersten Schreiben freigeben. Der [MQTT-Anleitung](MQTT-1.1.0.de.md) folgen und mit einem Gerät je Generation beginnen.
+3. **Dashboard-Beispiel 08 (optional):** Für die Übersicht *Gespeicherte Sicherungen* und übersetzte Laufanzeigen `08-dashboard-safe-change-tls.json` importieren und für vorhandene Nodes **Ersetzen** wählen. Eigene Änderungen am bisherigen Dashboard-Tab vorher exportieren, denn **Ersetzen** überschreibt sie. Alte und neue Kopie nicht parallel betreiben. Danach prüfen, dass `Befehl an Maintenance` mit der Maintenance-Node und `Befehl an Monitor` mit der Monitor-Node verbunden ist (nötig für das Quittieren von Warnungen). Basiert das Dashboard auf Beispiel 06, fehlen Backup- und TLS-Verwaltung; siehe [Umstieg von Beispiel 06](../examples/README.de.md#umstieg-von-beispiel-06).
+4. **Sicherungen außer Haus (empfohlen):** Konfigurationsknoten → Reiter *Sicherungen* öffnen, wichtige Sicherungen herunterladen und für verschlüsselte Sicherungen den Wiederherstellungsschlüssel exportieren. Siehe [Sicherungen außer Haus](BACKUP-OFFLINE-1.1.0.de.md).
+5. **Firmware-Sammelmeldung:** Die Option *Firmware-Benachrichtigungen* steht standardmäßig auf *Einmal am Tag*; vorhandene Konfigurationsknoten nutzen diesen Standard ohne erneutes Deploy. Für die eine Sammelmeldung statt eines Hinweises je Gerät Beispiel 08 (oder 06) mit **Ersetzen** erneut importieren – geändert sind nur *Shelly-Modell aktualisieren*, *Dashboard-Modell erzeugen*, *Shelly Flotten-Dashboard* und *Backup & Konfigurationszentrale*; Node-IDs und Link-Verbindungen bleiben gleich. Benachrichtigungs-Flows, die `notify === true` weiterleiten, erhalten nun eine Firmware-Nachricht je Benachrichtigung statt einer je Gerät.
+
+## Zurückrollen
+
+Node-RED stoppen, gesichertes Benutzerverzeichnis bzw. `/data`-Volume wiederherstellen (oder die vorherige Paketversion installieren), Flow-Export wiederherstellen, Node-RED starten. Von der MQTT-Verwaltung auf Geräte geschriebene Einstellungen werden nicht automatisch zurückgesetzt; das Schreibergebnis enthält die vorherigen, nicht geheimen Werte.
+
+# Historisch: Upgrade auf 1.0.9 (Dokumentations-/Release-Gate-Patch)
 
 ## Vor dem Upgrade
 
@@ -39,7 +88,7 @@ Unter **Geräteeinstellungen** ein Gerät auswählen und optional **Lokaler Anze
 
 ## Dashboard
 
-Allein für die Kategorienverwaltung muss ein bereits importiertes 1.0.6-Dashboard nicht ersetzt werden. Damit lokale Anzeigenamen und Räume angezeigt, durchsucht und gruppiert werden können, den bisherigen Dashboard-Tab sichern und deaktivieren, danach `08-dashboard-safe-change-tls-1.0.7.json` importieren. Alte und neue Dashboard-Kopie nicht parallel betreiben. Bei mehreren Shelly-Admin-Konfigurationen **Shelly HTTP (authentifiziert)** öffnen und die richtige Konfiguration wählen.
+Allein für die Kategorienverwaltung muss ein bereits importiertes 1.0.6-Dashboard nicht ersetzt werden. Damit lokale Anzeigenamen und Räume angezeigt, durchsucht und gruppiert werden können, den bisherigen Dashboard-Tab sichern und deaktivieren, danach `examples/08-dashboard-safe-change-tls.json` importieren. Alte und neue Dashboard-Kopie nicht parallel betreiben. Bei mehreren Shelly-Admin-Konfigurationen **Shelly HTTP (authentifiziert)** öffnen und die richtige Konfiguration wählen.
 
 ## Verifikation
 
@@ -62,7 +111,7 @@ Node-RED stoppen, gesichertes Benutzerverzeichnis oder `/data`-Volume wiederhers
 
 Der Editor **Geräteeinstellungen** speichert `floor` innerhalb der vorhandenen, nach stabiler Geräte-ID geschlüsselten `deviceSettings` – zusätzlich zu `displayName` und `room`. Die drei Angaben sind reine lokale Anzeigedaten und werden niemals auf dem Shelly geändert. Die Etage ist optional (maximal 80 Zeichen). Das frei beschreibbare Auswahlfeld schlägt `KG`, `EG`, `OG`, `DG`, `Sonstige` und bereits verwendete eigene Werte vor. Eine separate Etagenverwaltung gibt es nicht. Gleichnamige Räume auf verschiedenen Etagen sind möglich. Ohne Etage wird *Nicht zugeordnet* angezeigt. Ältere Konfigurationen ohne `floor` bekommen eine leere Etage; vorhandene Räume, Kategorien, Namen, IDs, Zugangsdaten und IPs bleiben erhalten. Das Löschen einer Etage entfernt nur die Etagenzuordnung, nicht den Raum oder Gerätenamen.
 
-Der vollständige importierbare FlowFuse-Dashboard-2-Flow `08-dashboard-safe-change-tls-1.0.7.json` verwendet `displayName`, `room`, `floor`, `categoryName` sowie den unveränderten Gerätewert `name`. TLS, Safe-Change, Firmware, Backups/Restore-Planung, Leistungswerte, Health und Findings mit bestehenden Schutzmechanismen bleiben erhalten. Die Suche berücksichtigt Anzeigename, Geräteoriginalname, Etage, Raum, Modell, Kategorie und IP. Unabhängige Filter stehen für Etage, Raum, Kategorie und Status bereit; Sortierung nach Anzeigename, Etage, Raum, Gerätekategorie, Status oder numerischer IP; Gruppierung nach Etage oder nach Etage+Raum (zwei Bäder auf verschiedenen Etagen bleiben getrennt). Typ-, Generation-, Firmware- und weitere vorhandene Bedienelemente bleiben. Ohne Zuordnung kann ebenfalls gefiltert werden. Die Geräteauswahl in Config, Monitor und Maintenance zeigt bei Belegung `Etage: ...`, danach `Raum: ...`; die tatsächliche Auswahl verwendet weiter die unveränderte ID.
+Der vollständige importierbare FlowFuse-Dashboard-2-Flow `examples/08-dashboard-safe-change-tls.json` verwendet `displayName`, `room`, `floor`, `categoryName` sowie den unveränderten Gerätewert `name`. TLS, Safe-Change, Firmware, Backups/Restore-Planung, Leistungswerte, Health und Findings mit bestehenden Schutzmechanismen bleiben erhalten. Die Suche berücksichtigt Anzeigename, Geräteoriginalname, Etage, Raum, Modell, Kategorie und IP. Unabhängige Filter stehen für Etage, Raum, Kategorie und Status bereit; Sortierung nach Anzeigename, Etage, Raum, Gerätekategorie, Status oder numerischer IP; Gruppierung nach Etage oder nach Etage+Raum (zwei Bäder auf verschiedenen Etagen bleiben getrennt). Typ-, Generation-, Firmware- und weitere vorhandene Bedienelemente bleiben. Ohne Zuordnung kann ebenfalls gefiltert werden. Die Geräteauswahl in Config, Monitor und Maintenance zeigt bei Belegung `Etage: ...`, danach `Raum: ...`; die tatsächliche Auswahl verwendet weiter die unveränderte ID.
 
 Vor einem Import den bisherigen Dashboard-Tab **exportieren und deaktivieren**; alte und neue Kopie nicht gleichzeitig betreiben. In der importierten Node `Shelly HTTP (authenticated)` die vorhandene Shelly-Admin-Konfiguration auswählen; der Flow enthält keine Zugangsdaten. Deployen, einen lesenden Inventarscan ausführen und die Zuordnungen prüfen. Node-RED und FlowFuse Dashboard müssen bereits installiert sein; das Beispiel deklariert `@flowfuse/node-red-dashboard` in `global-config`. Im Releasepaket liegen ein installierbares npm-TGZ und Quell-/Release-ZIPs. Bereits veröffentlichte npm-Versionen nicht überschreiben. Für jedes neue Release `npm run release:build` mit Status-, Secret-/Privacy-Prüfung für Quelle, npm-Paket und Distributionsarchive ausführen.
 

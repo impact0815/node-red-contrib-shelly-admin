@@ -13,6 +13,9 @@
 
 ## 2. Security öffnen und Gerät auswählen
 
+![Reiter Sicherheit der Maintenance-Node (englische Ansicht, 1.1.0)](images/maintenance-security-tab-1.1.0.png)
+
+
 1. Im Node-RED-Editor die **Shelly Admin Maintenance-Node doppelklicken**, dann den Reiter **Security** (nicht die Passwortfelder der Config-Node) wählen. Die Bereiche heißen **Authentication overview**, **Password management** und **Execution & verification** bzw. ihre lokalisierten Entsprechungen. Die Oberfläche richtet sich nach der Browser-/Editor-Sprache.
 2. Falls nötig **Refresh/Aktualisieren** klicken. In der **Geräteauswahl** genau **ein** bekanntes, wiederherstellbares Gerät anhaken. Name, stabile ID und IP abgleichen.
 3. **All discovered devices/Alle erkannten Geräte** beim ersten Test **ausgeschaltet** lassen. Der Schalter erfasst ausdrücklich das derzeitige **Inventar**, nicht automatisch alle Geräte im Netzwerk. Ohne Auswahl und ohne Alle-Schalter wird der Lauf abgewiesen. Ist die Liste leer, Deploy, Discovery, Config-Zuordnung, Netzwerk und Editor-Berechtigungen prüfen.

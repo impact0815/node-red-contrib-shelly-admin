@@ -1,0 +1,4 @@
+[
+  {"id":"mqtt-110-tab","type":"tab","label":"MQTT 1.0.10 – preview guide","disabled":true,"info":"Documentation-only example. First configure MQTT global defaults in shelly-admin-config, deploy, then open the MQTT tab and select explicit devices. No automated writes from this example."},
+  {"id":"mqtt-110-guide","type":"comment","z":"mqtt-110-tab","name":"MQTT 1.0.10: Manuell im Config-Tab konfigurieren","info":"1) Globalen Standard und optional Node-RED Broker Vorlage wählen. 2) Gerätespezifische Overrides setzen. 3) Speichern + Deploy. 4) Preview für einzelne Geräte prüfen. 5) Schreiben und Neustart getrennt bestätigen. MQTT Credentials/TLS/Zertifikate sind Preview/Ungetestet und nicht schreibbar. Bestehende Dashboard/Schalt-Flows nicht verändern.","x":330,"y":120,"wires":[]}
+]

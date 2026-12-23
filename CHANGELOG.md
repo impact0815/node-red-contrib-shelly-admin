@@ -1,3 +1,63 @@
+# Changelog
+
+## 1.1.0
+
+### Added
+- MQTT administration in the configuration node (**MQTT Settings**): fleet-wide standard with profiles and topic syntax, optional host/port import from a Node-RED `mqtt-broker`, per-device overrides with origin, room/floor filters.
+- Gen2–Gen4 via MQTT RPC; allowlisted Gen1 models via authenticated `/settings` (enable, server, MQTT ID). Unknown models read-only, unknown generations excluded.
+- Read-only actual/desired comparison; write preview from deployed settings only (single-use, 5 minutes); confirmed differential write with re-read before and verification after; separately confirmed reboots and **broker changes**; automatic post-write read.
+- **Trusted brokers:** locally approved `host:port` list (empty by default, nothing shipped), required for switching MQTT on or changing the server; checked at preview and again per device before writing.
+- Visible, localized reason and tooltip for a disabled **Confirm write / verify** button; server returns `blockedReasons`.
+- Bilingual MQTT operator guide, upgrade guide and release notes; disabled documentation-only example `12-mqtt-standardization-1.1.0.json`.
+- **Off-site backups:** **Backups** tab in the configuration node for listing, downloading (`.shellybackup`), passphrase-protected recovery-key export, file check and confirmed import. Editor-only admin routes with separate read/write permissions, same-origin and `X-Requested-With` checks, `no-store` responses and code-only errors. No device is changed.
+- Read-only maintenance action `backup-list` (metadata only, per-device `fresh|stale|missing`).
+- **Central finding acknowledgement:** Monitor actions `finding-ack` (`seen`, `accepted`, `clear`) and read-only `finding-acks`; persisted, shared by the Monitor editor (new buttons and an *Acknowledged findings* section) and Dashboard 08. Both cover only the current occurrence: a new episode or a higher severity is reported again. `seen` keeps the note in the dashboard device details, `accepted` removes it from all active views. Acknowledged findings stay in history and safety logic.
+- Dashboard example 08: acknowledge buttons in the alert list and device details, separate list of acknowledged notes, inject *Quittierungen laden* (start + every 15 minutes); counters and status exclude acknowledged findings.
+- **Fleet backup:** maintenance action `backup` with `allowAll` and no device list backs up all Gen2+ devices sequentially. Gen1, offline, current (scope `missing-or-stale`) and critical devices are skipped without contact; critical devices only with `includeCritical` plus `confirmCritical`. Optional `keepPerDevice` (1–50) removes older local backups only after the new archive passed its SHA-256 re-check; imported backups are never removed. An archive failing the re-check is removed from the index (`ERR_BACKUP_VERIFY`).
+- Dashboard example 08: card **Create backups for all devices** with scope choice, optional inclusion of critical devices (extra confirmation), optional cleanup (default: keep 3), mandatory dry run with per-device preview (valid 30 minutes, same options), reboot acknowledgement and two-step confirmation.
+- Dashboard example 08: **Stored backups** card with fleet freshness, per-device backup list and restore-preview selection; overview refreshed at start, every 15 minutes, after a real backup and on demand.
+
+- Fleet backup progress: progress messages carry `fleetBackup` with the complete device list (state, phase, duration, error, cleanup), counters and a rough remaining-time estimate; dashboard example 08 shows progress bar, current device, ETA, device list and **Cancel**.
+- Backup capability reports `reason:"firmware-below-2.0.0"` for known firmware 1.x (native backups need firmware 2.x), otherwise `methods-not-advertised`, or `not-eligible` for supported but currently unavailable devices.
+- `tls-plan` without a usable CA probes port 443 read-only (certificate never trusted) and reports `missing` or `unverified`; Gen1 is not probed.
+- Dashboard example 08: inject *TLS-Status prüfen (Start + täglich 03:30)*; TLS list shows Gen1 as unsupported and other devices as “not checked yet”, a last-check status line and a “not verifiable” counter; shared DE/EN switch for all cards; layout reorganized.
+- Documentation: guided dashboard tour with anonymized screenshots (`docs/DASHBOARD-1.1.0.md`, German version), screenshots in the off-site backup and Security tab guides.
+
+- **Firmware summary:** per-device stable firmware offers are condensed into one fleet observation `kind:"firmware-summary"` (`id:"fleet:firmware-summary"`, bilingual text, device count, target versions, beta count, offer list). New config option `firmwareNotificationFrequency` (`always` | `daily` default | `once`) controls its `notify` flag; state is persisted. Per-device `firmware-update` observations stay available with `notify:false` and `aggregatedInto`. Acknowledgements of the summary cover the current firmware episode and expire when a firmware is offered that was not offered before. Opt-in beta-only notices and devices with `notifyFirmware:false` are not aggregated.
+- Dashboard examples 06 and 08: one firmware summary instead of one alert per device; device tiles are no longer set to *warning* by a stable firmware offer. Example 08 opens the Firmware view from the summary, shows the frequency and keeps per-device notes in the device details (*Notes (information only)*); kind labels translated.
+- Dashboard example 08: refused maintenance requests (`ERR_BUSY`) are shown in plain language (requested and running action, start time, progress) in the backup and configuration center for 5 minutes and under *Technical errors*; competing maintenance buttons are disabled while a run reports progress (ignored after 15 minutes without progress).
+- Dashboard example 08: **firmware/reboot progress card** in the Firmware view – running action and step, *n of m devices*, current device, counters (checked, updated/rebooted, failed, skipped, timeouts), progress bar from real counters only, **Cancel**; result stays 15 minutes. Selection, dry run and update are locked during any maintenance run with a visible reason; a refused start (`ERR_BUSY`) is also shown there. Bilingual (DE/EN), light and dark theme.
+- Documentation: firmware notification guide (EN/DE) with anonymized screenshots; dashboard tour sections *Firmware updates* and *When an action is blocked*; Message API section *Firmware summary*.
+
+### Changed
+- Notification examples 03, 04 and 05 do not append an uptime text to fleet entries.
+- Monitor editor *Current Findings*: headline and counters cover only active findings and add “N acknowledged”; unfiltered counts are kept as `allFindingsSummary`.
+- Examples guide: `06-fleet-dashboard-flowfuse.json` is documented as the basic dashboard without the backup/configuration center and TLS management; migration to 08 is described.
+- Maintenance **Security** groups all safeguards and the saved Message API password; the configuration node has a separate Security tab for credentials, TLS and PKI.
+- Topic names use the name configured on the Shelly; existing equivalent prefixes and client IDs are preserved.
+- Dashboard example 08: translated action/phase names for all maintenance runs (no raw `a_update`), no repeated terminal state; plain step labels instead of internal ticket numbers.
+
+### Fixed
+- OTA reconciliation now retries read-only firmware verification until the configured deadline before reporting an old version; no second update is sent.
+- Dashboard 08 expires stale ERR_BUSY notices after 30 seconds or a subsequent completed maintenance run.
+- Maintenance lock: `tls-plan`/`tls-*` and `backup`/`snapshot`/`drift-check`/`restore-plan` published the active maintenance run **before** acquiring the operation coordinator. When the coordinator refused the start (`ERR_BUSY`, e.g. a monitor run was active), the run was never released and every later maintenance action failed with "A maintenance run is already active." until Node-RED was restarted. The coordinator is now acquired first; a failure during fleet-backup preparation releases all locks.
+- Read-only TLS plans end at the configured run timeout even if a device probe ignores cancellation.
+- Dashboard examples showed `shelly-admin.errors/1` messages as "Unknown error"; the individual errors are now listed.
+- Dashboard example 08: results of “Prepare certificates” (`tls-prepare`) were ignored by the dashboard model.
+- Dashboard example 08: several views stayed German after switching to English; status codes such as `unknown` were shown next to the translated label.
+- Dashboard example 08: the hint shown when no backup overview arrives names both links (*Befehl an Maintenance* and *Shelly → Dashboard Wartung Ergebnis*) instead of only the outgoing one.
+- Dashboard example 08: missing "Next step" label in the TLS fleet list (the raw key `tlsNextAction` was shown).
+- Current documentation referred to the non-existent file `08-dashboard-safe-change-tls-1.0.7.json`; it now points to `examples/08-dashboard-safe-change-tls.json`.
+- Monitoring: findings of devices not polled in a run are kept; due-time stamps use the run start (devices were polled up to one interval late); idle scheduled runs no longer persist the full state.
+- Monitor scheduler: no overlapping timer chains after enable/disable, no rescheduling after close/redeploy, no `ERR_BUSY` from background ticks; the effective interval is evaluated after runtime start.
+
+### Performance
+- Device settings resolved once per device and monitor run.
+- Idle scheduled monitor runs skip persistence.
+
+### Release tooling
+- Release gate: relative Markdown links must resolve; version suffixes such as `-rc` are rejected in package versions, release-note and example file names; development download archives use `…-<version>-<yyyymmdd>-<nn>.zip` outside `dist/`.
+
 ## 1.0.9 — documentation and release integrity patch (2026-12-12)
 
 - Corrected release status across English/German README, device-authentication guides, upgrading docs and 1.0.8 release notes. Operator-confirmed fleet rotation and restart persistence are distinguished from unverified firmware-wide and optional-path coverage.
@@ -24,8 +84,6 @@
 - Local Shelly authentication audit/set/default/rotate/remove, verification and secure credential-store updates.
 - Fail-closed transport checks, dry-run default, explicit confirmation and per-device partial results.
 - MQTT credential management was originally deferred to 1.0.9; that version is now a documentation/release-gate patch and MQTT work remains on the backlog. Operator-confirmed fleet rotation and restart persistence do not establish complete firmware-family or optional-path acceptance.
-
-# Changelog
 
 ## 1.0.7
 
@@ -423,3 +481,9 @@ Local optional floor is stored alongside existing display name and room under th
 Added a persistent, independently configurable `dashboardCritical` boolean per category, backwards-compatible migration from stable category IDs, settings-copy behavior, and matching Dashboard UI/server-side switching protection. Updated both dashboard examples, bilingual docs and regressions. Historical development note (release later completed).
 
 The 1.0.7 category editor now has a single prominent selector, contextual policy heading, separate management actions and conditional device transfer. All persisted category fields keep their existing format; dashboard Critical is a per-category boolean.
+
+### 1.1.0 corrected candidate (2026-12-13)
+
+- Restored Security transport-setting placement; repaired localized EN/DE MQTT and maintenance detail labels.
+- Decoupled MQTT read-only actual-state preview from target-profile validation, with no write capability for incomplete desired state.
+- Enriched MQTT result details and added prevention/regression tests for status, locale and tab placement. No publication.

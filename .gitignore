@@ -14,3 +14,6 @@ __pycache__/
 
 # Release archives are generated locally, not committed
 dist/
+
+# Dated test-build downloads (tools/name-development-archive.js)
+downloads/

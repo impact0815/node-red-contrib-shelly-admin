@@ -1,14 +1,46 @@
-## Version 1.0.9: documentation and release-gate maintenance
-
-This patch retains the local device authentication and password-rotation functionality released in 1.0.8. It fixes English/German documentation and adds mandatory release-status, version and archive checks. MQTT credential administration remains unimplemented; see `docs/TODO-1.0.9-MQTT.md` for the original deferred work item (rescheduling required).
-
-**First time using the “Security” / “Secret” tab?** Follow the [beginner-friendly, step-by-step Security tab guide (English, default)](docs/SECURITY-TAB-BEGINNER-1.0.8.md) or [German guide](docs/SECURITY-TAB-BEGINNER-1.0.8.de.md). It includes a safe one-device walkthrough, action descriptions, password confirmation, dry-run, HTTPS/HTTP risks, credential recovery, and troubleshooting. The Maintenance node supports `auth-audit`, `auth-set`, `auth-set-default`, `auth-rotate`, double-confirmed `auth-remove`, and read-only `auth-verify`. In the Security editor, a new password is entered and confirmed once for an HTTPS-only, authorized one-time operation; no save/deploy cycle is required. Message API actions instead use the separately saved/deployed encrypted Maintenance credential and never accept plaintext passwords in messages. Dry-run is the default. See also [device authentication and safety](docs/DEVICE-AUTH-1.0.8.md). MQTT is deferred to 1.0.9. Hardware acceptance is required before publication.
-
 # @impact0815/node-red-contrib-shelly-admin
 
 **English (default)** · [Deutsch](README.de.md)
 
 Safety-first, local Shelly fleet administration for Node-RED: discovery, inventory, monitoring, guarded firmware maintenance, encrypted native backups, configuration drift, scheduled reboots, and optional HTTPS certificate automation. The package supports Shelly Gen1–Gen4 through the local Gen1 and Gen2+ HTTP APIs; it does not require the Shelly cloud or MQTT.
+
+## What is new in 1.1.0
+
+**MQTT administration for Gen1 and Gen2+** in the **MQTT Settings** tab of the configuration node:
+
+- One fleet-wide MQTT standard (broker host/port, profile, topic syntax), optionally copied from an existing Node-RED `mqtt-broker` (host and port only), plus per-device overrides with visible origin.
+- **Trusted brokers:** switching MQTT on or changing the broker is only possible towards `host:port` targets the operator approved locally. No broker address is shipped with the package; Node-RED brokers are never trusted automatically.
+- Read-only comparison of actual and desired state per device, including broker connection, room and floor filters.
+- Guarded write: prepared from deployed settings only, single-use and valid for 5 minutes, explicit confirmation, a **separate confirmation for broker changes** and for reboots, re-read before writing and verification afterwards. A disabled write button always shows its reason.
+- Gen2–Gen4 via MQTT RPC; allowlisted Gen1 models via authenticated `/settings` (enable, server, MQTT ID). MQTT credentials, TLS and client certificates are never written.
+
+**Monitoring:** findings of devices that were not polled in a run are kept; due-time stamps use the run start (devices were previously polled up to one interval late); idle scheduled runs no longer write the persisted state; the periodic scheduler cannot overlap or survive a redeploy.
+
+**Off-site backups:** new **Backups** tab in the configuration node. Download backups as `.shellybackup` files, export the key protected by a passphrase, and bring files back – for example after a reinstallation – checked first and imported only after confirmation. Protected by the Node-RED login; no device is changed. New read-only maintenance action `backup-list`. **Backups for all devices** in one sequential run (Gen1, offline and critical devices are skipped; critical ones only with an extra confirmation), optionally keeping only the newest backups per device.
+
+**Acknowledging warnings:** findings can be marked as **seen** (no global warning, the device turns green, the note stays in the device details) or **accepted** (the current occurrence disappears from all active views); a new occurrence or a higher severity is reported again, and the acknowledgement can be cleared. The state is stored centrally by the Monitor node and shared by the Monitor editor and Dashboard 08; acknowledged findings stay in history and safety checks. See [Message API](docs/MESSAGE-API.md#acknowledging-findings-110).
+
+**Dashboard example 08:** buttons to acknowledge warnings in the alert list and device details; new **Stored backups** card (which devices have a current, outdated or no backup; imported backups can be chosen for the restore preview), plain step labels instead of internal numbers, translated action and phase names (for example "Firmware update" instead of `a_update`).
+
+**Backups for all devices – progress:** a progress bar, the current device and step, counters, a rough remaining time and the state of every device; devices on firmware 1.x are reported as “backup requires firmware 2.x”.
+
+**TLS fleet list:** Gen1 is shown as unsupported right away, other devices as “not checked yet” until the first result; a status line shows the last check; the read-only TLS check runs automatically after start and daily at 03:30. Without a CA it distinguishes “without HTTPS” and “HTTPS not verifiable”.
+
+**Firmware summary:** new firmware for many devices produces **one** firmware summary instead of one warning per device. Choose how often it is flagged for notification – *every time*, *once a day* (default) or *once per new firmware*. Device cards keep the update badge but no longer turn orange only because of a stable update; *Seen* and *Accept* apply until a firmware is offered that was not offered before. See [Firmware notifications](docs/FIRMWARE-NOTIFICATIONS-1.1.0.md).
+
+**Maintenance lock:** a TLS check or backup refused because another operation was running no longer leaves a phantom "maintenance run already active" behind (previously only a Node-RED restart helped). Dashboard 08 disables competing maintenance buttons while a run is active and explains a refused request in plain language.
+
+**Language:** all dashboard cards follow one shared DE/EN switch; without a stored choice the browser language is used.
+
+![Fleet overview of dashboard example 08](docs/images/fleet-overview-1.1.0.png)
+
+Guided tour with screenshots: [Dashboard example 08](docs/DASHBOARD-1.1.0.md) · Details: [off-site backups](docs/BACKUP-OFFLINE-1.1.0.md)
+
+Details: [MQTT operator guide](docs/MQTT-1.1.0.md) · [release notes](docs/releases/RELEASE-NOTES-1.1.0.md) · [upgrade guide](docs/UPGRADING.md). After installing a new package version, **restart Node-RED** so the new runtime is loaded.
+
+### Security tab (device authentication, since 1.0.8)
+
+**First time using the “Security” / “Secret” tab?** Follow the [beginner-friendly, step-by-step Security tab guide (English, default)](docs/SECURITY-TAB-BEGINNER-1.0.8.md) or [German guide](docs/SECURITY-TAB-BEGINNER-1.0.8.de.md). It includes a safe one-device walkthrough, action descriptions, password confirmation, dry-run, HTTPS/HTTP risks, credential recovery, and troubleshooting. The Maintenance node supports `auth-audit`, `auth-set`, `auth-set-default`, `auth-rotate`, double-confirmed `auth-remove`, and read-only `auth-verify`. In the Security editor, a new password is entered and confirmed once for an HTTPS-only, authorized one-time operation; no save/deploy cycle is required. Message API actions instead use the separately saved/deployed encrypted Maintenance credential and never accept plaintext passwords in messages. Dry-run is the default. See also [device authentication and safety](docs/DEVICE-AUTH-1.0.8.md).
 
 ## A practical control center for Shelly users
 
@@ -223,6 +255,7 @@ Start with one flow, not all flows at once:
 - [`04-kompletter-betrieb-de.json`](examples/04-kompletter-betrieb-de.json) — equivalent German flow;
 - [`07-safe-change-pipeline.json`](examples/07-safe-change-pipeline.json) — backup, restore preview, snapshot, and drift;
 - [`08-dashboard-safe-change-tls.json`](examples/08-dashboard-safe-change-tls.json) — FlowFuse Dashboard, Safe Change, and optional TLS fleet operations.
+- [`12-mqtt-standardization-1.1.0.json`](examples/12-mqtt-standardization-1.1.0.json) — MQTT administration walkthrough (documentation only; see the [MQTT guide](docs/MQTT-1.1.0.md)).
 
 See [examples/README.md](examples/README.md) for prerequisites, wiring, safe first runs, and expected output.
 
@@ -257,6 +290,8 @@ Additional limits:
 
 ## Documentation map
 
+- [Dashboard example 08 – guided tour with screenshots](docs/DASHBOARD-1.1.0.md) · [Deutsch](docs/DASHBOARD-1.1.0.de.md)
+- [Release notes 1.1.0](docs/releases/RELEASE-NOTES-1.1.0.md) · [Deutsch](docs/releases/RELEASE-NOTES-1.1.0.de.md)
 - [Examples guide](examples/README.md) · [Deutsch](examples/README.de.md)
 - [Category management](docs/CATEGORY-MANAGEMENT.md) · [Deutsch](docs/CATEGORY-MANAGEMENT.de.md)
 - [Message API](docs/MESSAGE-API.md) · [Deutsch](docs/MESSAGE-API.de.md)
@@ -287,7 +322,7 @@ npm run release:build
 
 The **Categories & Devices** editor now stores `floor` in the existing per-device `deviceSettings` map, alongside `displayName` and `room`. All three values are presentation-only and keyed by the unchanged Shelly ID; none is pushed to the Shelly device. Floor is optional, max. 80 characters. The input is an editable datalist with initial suggestions `KG`, `EG`, `OG`, `DG`, `Sonstige` and all previously used custom floors. No floor taxonomy or building administrator is required. A room name can occur on more than one floor. An empty floor means *Not assigned*. Legacy 1.0.6/earlier or 1.0.7 configs without a `floor` load with an empty floor, keeping original room, category, name, IP, credentials and device ID. Clearing a floor removes the floor assignment on the next inventory refresh, not the room or name.
 
-The complete importable FlowFuse Dashboard 2 example, `08-dashboard-safe-change-tls-1.0.7.json`, consumes `displayName`, `room`, `floor`, `categoryName` and unchanged `name`. It retains the previous TLS, safe-change, firmware, backup/restore planning, power, health and Findings components and guards. You can search the local name, original name, floor, room, model, category or IP; use independent floor/room/category/status filters; sort by name, floor, room, device category, status or numeric IP; and group cards by floor or by floor-qualified room (two bathrooms on separate floors remain distinct). The existing hardware-type, generation, firmware, power and other controls remain. Unassigned floors/rooms are shown as such and are filterable. The Node-RED Config, Monitor and Maintenance selectors show `Floor: ...`/`Etage: ...` only when set, followed by the room, while selection remains based on the stable ID.
+The complete importable FlowFuse Dashboard 2 example, `examples/08-dashboard-safe-change-tls.json`, consumes `displayName`, `room`, `floor`, `categoryName` and unchanged `name`. It retains the previous TLS, safe-change, firmware, backup/restore planning, power, health and Findings components and guards. You can search the local name, original name, floor, room, model, category or IP; use independent floor/room/category/status filters; sort by name, floor, room, device category, status or numeric IP; and group cards by floor or by floor-qualified room (two bathrooms on separate floors remain distinct). The existing hardware-type, generation, firmware, power and other controls remain. Unassigned floors/rooms are shown as such and are filterable. The Node-RED Config, Monitor and Maintenance selectors show `Floor: ...`/`Etage: ...` only when set, followed by the room, while selection remains based on the stable ID.
 
 For an existing Dashboard, **export and disable** the old tab before importing the replacement; avoid parallel copies. On the imported `Shelly HTTP (authenticated)` request node, choose your existing Shelly Admin configuration; credentials are not embedded in the example. Deploy then run a read-only inventory refresh and check that the assigned floor and room are visible. Node-RED and FlowFuse Dashboard must already be installed; `@flowfuse/node-red-dashboard` is declared in the flow's `global-config`. The full release set includes a ready-to-install npm TGZ and source/release ZIPs; previous packages are available from npm. For future releases run `npm run release:build`, including the status, source, pack and distribution privacy gates.
 

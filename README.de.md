@@ -1,14 +1,46 @@
-## Version 1.0.9: Dokumentations- und Release-Gate-Korrektur
-
-Dieses Patch-Release übernimmt die in 1.0.8 veröffentlichte Geräte-Authentifizierung und Passwortrotation unverändert. Es berichtigt die englische/deutsche Dokumentation und ergänzt verpflichtende Prüfungen von Release-Status, Version und Archiven. MQTT-Zugangsdatenverwaltung ist weiterhin nicht implementiert; `docs/TODO-1.0.9-MQTT.md` dokumentiert die ursprünglich verschobene Aufgabe (neu einzuplanen).
-
-**Zum ersten Mal im Reiter „Security“ / „Secret“?** Die [Schritt-für-Schritt-Anleitung für Einsteiger (Deutsch)](docs/SECURITY-TAB-BEGINNER-1.0.8.de.md) und die [englische Standardanleitung](docs/SECURITY-TAB-BEGINNER-1.0.8.md) erklären einen sicheren Einzelgerätetest, Aktionen, Passwortbestätigung, Dry Run, HTTPS/HTTP-Risiken, Wiederherstellung und Fehlerbehebung. Die Maintenance-Node unterstützt `auth-audit`, `auth-set`, `auth-set-default`, `auth-rotate`, doppelt bestätigtes `auth-remove` und das nur lesende `auth-verify`. Im Security-Editor wird das neue Passwort einmalig eingegeben und bestätigt, ohne Speichern/Deployen; die Übermittlung erfolgt ausschließlich über den berechtigungsgeschützten HTTPS-Admin-Endpunkt. Die Message-API nutzt dagegen das separat gespeicherte/deployte verschlüsselte Maintenance-Credential und akzeptiert keine Klartextpasswörter in Nachrichten. Dry Run ist Standard. Siehe auch [Sicherheitshinweise](docs/DEVICE-AUTH-1.0.8.de.md). MQTT ist auf 1.0.9 verschoben. Vor Veröffentlichung echte Geräte prüfen.
-
 # @impact0815/node-red-contrib-shelly-admin
 
 [English (Standard)](README.md) · **Deutsch**
 
 Sicherheitsorientierte, lokale Shelly-Flottenverwaltung für Node-RED: Discovery, Inventar, Monitoring, abgesicherte Firmwarewartung, verschlüsselte native Backups, Konfigurationsdrift, geplante Neustarts und optionale HTTPS-Zertifikatsautomation. Das Paket unterstützt Shelly Gen1–Gen4 über die lokalen Gen1- und Gen2+-HTTP-APIs; Shelly Cloud und MQTT sind nicht erforderlich.
+
+## Neu in 1.1.0
+
+**MQTT-Verwaltung für Gen1 und Gen2+** im Tab **MQTT-Einstellungen** des Konfigurationsknotens:
+
+- Ein flottenweiter MQTT-Standard (Broker-Host/-Port, Profil, Topic-Syntax), optional aus einem vorhandenen Node-RED-`mqtt-broker` übernommen (nur Host und Port), dazu Geräte-Overrides mit sichtbarer Herkunft.
+- **Freigegebene Broker:** MQTT einschalten oder den Broker wechseln ist nur zu `Host:Port`-Zielen möglich, die der Betreiber lokal freigegeben hat. Das Paket enthält keine Brokeradressen; Node-RED-Broker werden nie automatisch freigegeben.
+- Rein lesender Ist/Soll-Vergleich je Gerät inklusive Brokerverbindung sowie Raum- und Etagenfilter.
+- Abgesichertes Schreiben: Vorbereitung nur aus deployten Einstellungen, einmalig und 5 Minuten gültig, ausdrückliche Bestätigung, **gesonderte Bestätigung bei Brokerwechsel** und Neustart, erneutes Lesen vor dem Schreiben und Prüfung danach. Ein deaktivierter Schreib-Button zeigt immer seinen Grund.
+- Gen2–Gen4 über MQTT-RPC; freigegebene Gen1-Modelle über authentifiziertes `/settings` (aktiv, Server, MQTT-ID). MQTT-Zugangsdaten, TLS und Client-Zertifikate werden nie geschrieben.
+
+**Monitoring:** Befunde nicht abgefragter Geräte bleiben erhalten; Fälligkeitsstempel nutzen den Laufstart (Geräte wurden zuvor bis zu ein Intervall zu spät abgefragt); geplante Läufe ohne fällige Geräte schreiben den gespeicherten Zustand nicht mehr; der periodische Zeitplan kann sich nicht mehr überlappen oder ein Redeploy überleben.
+
+**Sicherungen außer Haus:** Neuer Reiter **Sicherungen** im Konfigurationsknoten. Sicherungen als `.shellybackup`-Datei herunterladen, den Schlüssel passwortgeschützt exportieren und Dateien – etwa nach einer Neuinstallation – geprüft und nach Bestätigung wieder übernehmen. Geschützt durch die Node-RED-Anmeldung; kein Gerät wird verändert. Neue lesende Maintenance-Aktion `backup-list`. **Backups für alle Geräte** in einem sequenziellen Lauf (Gen1-, Offline- und kritische Geräte werden übersprungen; kritische nur mit zusätzlicher Bestätigung), optional nur die neuesten Sicherungen pro Gerät behalten.
+
+**Warnungen quittieren:** Befunde lassen sich **als gesehen markieren** (keine globale Warnung, das Gerät wird grün, der Hinweis bleibt in den Gerätedetails) oder **akzeptieren** (das aktuelle Ereignis verschwindet aus allen aktiven Ansichten); ein neues Ereignis oder eine höhere Schwere wird wieder gemeldet, die Quittierung kann aufgehoben werden. Die Monitor-Node speichert den Zustand zentral, Monitor-Editor und Dashboard 08 nutzen ihn gemeinsam; quittierte Befunde bleiben in Historie und Sicherheitsprüfungen erhalten. Siehe [Message-API](docs/MESSAGE-API.de.md#befunde-quittieren-110).
+
+**Dashboard-Beispiel 08:** Schaltflächen zum Quittieren in Hinweisliste und Gerätedetails; neue Karte **Gespeicherte Sicherungen** (welche Geräte haben eine aktuelle, veraltete oder keine Sicherung; importierte Sicherungen sind für die Restore-Vorschau wählbar), verständliche Schrittbezeichnungen statt interner Nummern, übersetzte Aktions- und Phasennamen (z. B. „Firmwareupdate“ statt `a_update`).
+
+**Backups für alle Geräte – Fortschritt:** Fortschrittsbalken, aktuelles Gerät und Schritt, Zähler, grobe Restzeit und Zustand jedes Geräts; Geräte mit Firmware 1.x erscheinen als „Backup erst ab Firmware 2.x“.
+
+**TLS-Flottenliste:** Gen1 sofort „nicht unterstützt“, übrige Geräte bis zum ersten Ergebnis „noch nicht geprüft“; Statuszeile mit der letzten Prüfung; der nur lesende TLS-Check läuft automatisch nach dem Start und täglich um 03:30. Ohne CA unterscheidet er „ohne HTTPS“ und „HTTPS nicht verifizierbar“.
+
+**Firmware-Sammelmeldung:** Neue Firmware für viele Geräte erzeugt **eine** Sammelmeldung statt eines Hinweises je Gerät. Wie oft sie zur Benachrichtigung markiert wird, ist wählbar – *jedes Mal*, *einmal am Tag* (Standard) oder *einmal je neuer Firmware*. Gerätekacheln behalten das Update-Kennzeichen, werden aber nicht mehr nur wegen eines Stable-Updates orange; *Gesehen* und *Akzeptieren* gelten, bis eine vorher nicht angebotene Firmware erscheint. Siehe [Firmware-Benachrichtigungen](docs/FIRMWARE-NOTIFICATIONS-1.1.0.de.md).
+
+**Wartungssperre:** Eine TLS-Prüfung oder ein Backup, das wegen einer laufenden anderen Aktion abgelehnt wurde, hinterlässt keinen scheinbar aktiven Wartungslauf mehr (bisher half nur ein Node-RED-Neustart). Dashboard 08 deaktiviert konkurrierende Wartungsschaltflächen während eines Laufs und erklärt eine abgelehnte Anfrage verständlich.
+
+**Sprache:** Alle Dashboard-Karten folgen einem gemeinsamen DE/EN-Schalter; ohne gespeicherte Wahl gilt die Browsersprache.
+
+![Flottenübersicht des Dashboard-Beispiels 08](docs/images/fleet-overview-1.1.0.de.png)
+
+Rundgang mit Screenshots: [Dashboard-Beispiel 08](docs/DASHBOARD-1.1.0.de.md) · Details: [Sicherungen außer Haus](docs/BACKUP-OFFLINE-1.1.0.de.md)
+
+Details: [MQTT-Anleitung](docs/MQTT-1.1.0.de.md) · [Release Notes](docs/releases/RELEASE-NOTES-1.1.0.de.md) · [Upgrade-Anleitung](docs/UPGRADING.de.md). Nach der Installation einer neuen Paketversion **Node-RED neu starten**, damit die neue Runtime geladen wird.
+
+### Security-Reiter (Geräteauthentifizierung, seit 1.0.8)
+
+**Zum ersten Mal im Reiter „Security“ / „Secret“?** Die [Schritt-für-Schritt-Anleitung für Einsteiger (Deutsch)](docs/SECURITY-TAB-BEGINNER-1.0.8.de.md) und die [englische Standardanleitung](docs/SECURITY-TAB-BEGINNER-1.0.8.md) erklären einen sicheren Einzelgerätetest, Aktionen, Passwortbestätigung, Dry Run, HTTPS/HTTP-Risiken, Wiederherstellung und Fehlerbehebung. Die Maintenance-Node unterstützt `auth-audit`, `auth-set`, `auth-set-default`, `auth-rotate`, doppelt bestätigtes `auth-remove` und das nur lesende `auth-verify`. Im Security-Editor wird das neue Passwort einmalig eingegeben und bestätigt, ohne Speichern/Deployen; die Übermittlung erfolgt ausschließlich über den berechtigungsgeschützten HTTPS-Admin-Endpunkt. Die Message-API nutzt dagegen das separat gespeicherte/deployte verschlüsselte Maintenance-Credential und akzeptiert keine Klartextpasswörter in Nachrichten. Dry Run ist Standard. Siehe auch [Sicherheitshinweise](docs/DEVICE-AUTH-1.0.8.de.md).
 
 ## Praktische Schaltzentrale für Shelly-Nutzer
 
@@ -223,6 +255,7 @@ Zuerst nur einen Flow importieren, nicht alle gleichzeitig:
 - [`04-kompletter-betrieb-de.json`](examples/04-kompletter-betrieb-de.json) — gleichwertiger deutscher Flow;
 - [`07-safe-change-pipeline.json`](examples/07-safe-change-pipeline.json) — Backup, Restore-Vorschau, Snapshot und Drift;
 - [`08-dashboard-safe-change-tls.json`](examples/08-dashboard-safe-change-tls.json) — FlowFuse Dashboard, Safe Change und optionale TLS-Flottenoperationen.
+- [`12-mqtt-standardization-1.1.0.json`](examples/12-mqtt-standardization-1.1.0.json) — Anleitung zur MQTT-Verwaltung (nur Dokumentation; siehe [MQTT-Anleitung](docs/MQTT-1.1.0.de.md)).
 
 Voraussetzungen, Verkabelung, sichere Erstläufe und erwartete Ausgaben stehen in [examples/README.de.md](examples/README.de.md).
 
@@ -257,6 +290,8 @@ Weitere Grenzen:
 
 ## Dokumentationsübersicht
 
+- [Dashboard-Beispiel 08 – Rundgang mit Screenshots](docs/DASHBOARD-1.1.0.de.md) · [English](docs/DASHBOARD-1.1.0.md)
+- [Release Notes 1.1.0](docs/releases/RELEASE-NOTES-1.1.0.de.md) · [English](docs/releases/RELEASE-NOTES-1.1.0.md)
 - [Beispielanleitung](examples/README.de.md) · [English](examples/README.md)
 - [Kategorienverwaltung](docs/CATEGORY-MANAGEMENT.de.md) · [English](docs/CATEGORY-MANAGEMENT.md)
 - [Message API – Deutsch](docs/MESSAGE-API.de.md) · [English](docs/MESSAGE-API.md)
@@ -287,7 +322,7 @@ npm run release:build
 
 Der Editor **Kategorien & Geräte** speichert `floor` innerhalb der vorhandenen, nach stabiler Geräte-ID geschlüsselten `deviceSettings` – zusätzlich zu `displayName` und `room`. Die drei Angaben sind reine lokale Anzeigedaten und werden niemals auf dem Shelly geändert. Die Etage ist optional (maximal 80 Zeichen). Das frei beschreibbare Auswahlfeld schlägt `KG`, `EG`, `OG`, `DG`, `Sonstige` und bereits verwendete eigene Werte vor. Eine separate Etagenverwaltung gibt es nicht. Gleichnamige Räume auf verschiedenen Etagen sind möglich. Ohne Etage wird *Nicht zugeordnet* angezeigt. Ältere Konfigurationen ohne `floor` bekommen eine leere Etage; vorhandene Räume, Kategorien, Namen, IDs, Zugangsdaten und IPs bleiben erhalten. Das Löschen einer Etage entfernt nur die Etagenzuordnung, nicht den Raum oder Gerätenamen.
 
-Der vollständige importierbare FlowFuse-Dashboard-2-Flow `08-dashboard-safe-change-tls-1.0.7.json` verwendet `displayName`, `room`, `floor`, `categoryName` sowie den unveränderten Gerätewert `name`. TLS, Safe-Change, Firmware, Backups/Restore-Planung, Leistungswerte, Health und Findings mit bestehenden Schutzmechanismen bleiben erhalten. Die Suche berücksichtigt Anzeigename, Geräteoriginalname, Etage, Raum, Modell, Kategorie und IP. Unabhängige Filter stehen für Etage, Raum, Kategorie und Status bereit; Sortierung nach Anzeigename, Etage, Raum, Gerätekategorie, Status oder numerischer IP; Gruppierung nach Etage oder nach Etage+Raum (zwei Bäder auf verschiedenen Etagen bleiben getrennt). Typ-, Generation-, Firmware- und weitere vorhandene Bedienelemente bleiben. Ohne Zuordnung kann ebenfalls gefiltert werden. Die Geräteauswahl in Config, Monitor und Maintenance zeigt bei Belegung `Etage: ...`, danach `Raum: ...`; die tatsächliche Auswahl verwendet weiter die unveränderte ID.
+Der vollständige importierbare FlowFuse-Dashboard-2-Flow `examples/08-dashboard-safe-change-tls.json` verwendet `displayName`, `room`, `floor`, `categoryName` sowie den unveränderten Gerätewert `name`. TLS, Safe-Change, Firmware, Backups/Restore-Planung, Leistungswerte, Health und Findings mit bestehenden Schutzmechanismen bleiben erhalten. Die Suche berücksichtigt Anzeigename, Geräteoriginalname, Etage, Raum, Modell, Kategorie und IP. Unabhängige Filter stehen für Etage, Raum, Kategorie und Status bereit; Sortierung nach Anzeigename, Etage, Raum, Gerätekategorie, Status oder numerischer IP; Gruppierung nach Etage oder nach Etage+Raum (zwei Bäder auf verschiedenen Etagen bleiben getrennt). Typ-, Generation-, Firmware- und weitere vorhandene Bedienelemente bleiben. Ohne Zuordnung kann ebenfalls gefiltert werden. Die Geräteauswahl in Config, Monitor und Maintenance zeigt bei Belegung `Etage: ...`, danach `Raum: ...`; die tatsächliche Auswahl verwendet weiter die unveränderte ID.
 
 Vor einem Import den bisherigen Dashboard-Tab **exportieren und deaktivieren**; alte und neue Kopie nicht gleichzeitig betreiben. In der importierten Node `Shelly HTTP (authenticated)` die vorhandene Shelly-Admin-Konfiguration auswählen; der Flow enthält keine Zugangsdaten. Deployen, einen lesenden Inventarscan ausführen und die Zuordnungen prüfen. Node-RED und FlowFuse Dashboard müssen bereits installiert sein; das Beispiel deklariert `@flowfuse/node-red-dashboard` in `global-config`. Im Releasepaket liegen ein installierbares npm-TGZ und Quell-/Release-ZIPs. Bereits veröffentlichte npm-Versionen nicht überschreiben. Für jedes neue Release `npm run release:build` mit Status-, Secret-/Privacy-Prüfung für Quelle, npm-Paket und Distributionsarchive ausführen.
 

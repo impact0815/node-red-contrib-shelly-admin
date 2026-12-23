@@ -20,29 +20,69 @@ module.exports = function registerShellyAdminMonitor(RED) {
     node.interval = null;
     node.initialTimer = null;
     node.periodicEnabled = config.periodic !== false && config.periodic !== "false";
-    const seconds = node.admin && node.admin.runtime && typeof node.admin.runtime.getMinimumPollIntervalSeconds === "function"
-      ? node.admin.runtime.getMinimumPollIntervalSeconds(Number(config.intervalSeconds) || 60)
-      : Math.max(10, Number(config.intervalSeconds) || 60);
+    // Every (re)schedule increments the generation. A tick that was already
+    // running when the schedule changed (enable/disable, redeploy, close) must
+    // not re-arm an outdated timer chain; otherwise two chains would poll in
+    // parallel and produce ERR_BUSY noise.
+    let scheduleGeneration = 0;
+    let closed = false;
+
+    /**
+     * Effective scheduler period in seconds. Evaluated on every tick instead of
+     * once in the constructor: during Node-RED start the runtime inventory is
+     * usually not loaded yet, so a constructor-time value would ignore shorter
+     * per-category or per-device poll intervals until the next deploy.
+     * Lower bound is 10 s (enforced by the runtime helper).
+     */
+    function effectiveSeconds() {
+      const fallback = Number(config.intervalSeconds) || 60;
+      return node.admin && node.admin.runtime && typeof node.admin.runtime.getMinimumPollIntervalSeconds === "function"
+        ? node.admin.runtime.getMinimumPollIntervalSeconds(fallback)
+        : Math.max(10, fallback);
+    }
 
     function clearSchedule() {
-      if (node.interval) clearInterval(node.interval);
+      scheduleGeneration += 1;
+      if (node.interval) clearTimeout(node.interval);
       if (node.initialTimer) clearTimeout(node.initialTimer);
       node.interval = null;
       node.initialTimer = null;
     }
 
+    /**
+     * Self-rescheduling timer chain (no setInterval). The next tick is armed
+     * only after the previous scheduled run settled, so runs never overlap.
+     * The delay is measured from the tick start, which keeps the cadence equal
+     * to the configured interval instead of "interval + run duration".
+     */
     function schedule(includeInitial = false) {
       clearSchedule();
-      if (!node.periodicEnabled) return;
-      node.interval = setInterval(
-        () => settleNodeCallback(node, () => execute({ action: "start", topic: "shelly-admin/periodic-monitor", scheduled: true })),
-        seconds * 1000
-      );
+      if (!node.periodicEnabled || closed) return;
+      const generation = scheduleGeneration;
+      const current = () => generation === scheduleGeneration && node.periodicEnabled && !closed;
+      const arm = (delayMs) => {
+        if (current()) node.interval = setTimeout(tick, Math.max(1000, delayMs));
+      };
+      const tick = async () => {
+        if (!current()) return;
+        const startedAt = Date.now();
+        if (node.admin && node.admin.runtime && node.admin.runtime.ready) {
+          await Promise.resolve(node.admin.runtime.ready).catch(() => {});
+        }
+        // A manual/editor run may still be active; skip silently instead of
+        // emitting ERR_BUSY for a background tick.
+        if (current() && !node.running) {
+          await settleNodeCallback(node, () => execute({ action: "start", topic: "shelly-admin/periodic-monitor", scheduled: true }));
+        }
+        arm(effectiveSeconds() * 1000 - (Date.now() - startedAt));
+      };
+      arm(effectiveSeconds() * 1000);
       if (includeInitial) {
-        node.initialTimer = setTimeout(
-          () => settleNodeCallback(node, () => execute({ action: "start", topic: "shelly-admin/initial-monitor", scheduled: true })),
-          Math.min(5000, seconds * 1000)
-        );
+        node.initialTimer = setTimeout(() => {
+          node.initialTimer = null;
+          if (!current() || node.running) return;
+          settleNodeCallback(node, () => execute({ action: "start", topic: "shelly-admin/initial-monitor", scheduled: true }));
+        }, Math.min(5000, effectiveSeconds() * 1000));
       }
     }
 
@@ -59,6 +99,22 @@ module.exports = function registerShellyAdminMonitor(RED) {
         const serialized = publicError(error, { operation: "monitor" });
         sendError(node, msg, serialized, text);
         return { accepted: false, error: serialized };
+      }
+      // Central finding acknowledgement (shared with the Monitor editor).
+      // Read-only `finding-acks` returns the current state; `finding-ack`
+      // changes it. Neither contacts a device. Output 1, never echoes msg data.
+      if (action === "finding-ack" || action === "finding-acks") {
+        try {
+          const result = action === "finding-acks"
+            ? node.admin.runtime.getFindingAcknowledgementState()
+            : node.admin.runtime.setFindingAcknowledgement(String(msg.findingId || ""), String(msg.mode || ""), { allowMissing: true, severity: msg.severity, kind: msg.kind, deviceId: msg.deviceId });
+          safeNodeCall(node, "send", [{ topic: "shelly-admin/monitor/finding-acks", payload: result }, null, null]);
+          return result;
+        } catch (error) {
+          const serialized = publicError(error, { operation: action });
+          sendError(node, msg, serialized, text);
+          return { accepted: false, error: serialized };
+        }
       }
       if (["refresh-device", "wait-device", "remove-device"].includes(action)) {
         try {
@@ -96,7 +152,7 @@ module.exports = function registerShellyAdminMonitor(RED) {
       if (action === "status") {
         const result = node.admin.runtime.operationStatus("monitor");
         result.periodicEnabled = node.periodicEnabled;
-        result.intervalSeconds = seconds;
+        result.intervalSeconds = effectiveSeconds();
         safeNodeCall(node, "send", [output(msg, "shelly-admin/monitor/status", result), null, null]);
         return result;
       }
@@ -110,9 +166,9 @@ module.exports = function registerShellyAdminMonitor(RED) {
           action,
           state: node.periodicEnabled ? "enabled" : "disabled",
           periodicEnabled: node.periodicEnabled,
-          intervalSeconds: seconds
+          intervalSeconds: effectiveSeconds()
         };
-        safeNodeCall(node, "status", { fill: "grey", shape: "ring", text: text(node.periodicEnabled ? "shelly-admin-monitor.status.enabled" : "shelly-admin-monitor.status.disabled", { seconds }) });
+        safeNodeCall(node, "status", { fill: "grey", shape: "ring", text: text(node.periodicEnabled ? "shelly-admin-monitor.status.enabled" : "shelly-admin-monitor.status.disabled", { seconds: result.intervalSeconds }) });
         safeNodeCall(node, "send", [output(msg, "shelly-admin/monitor/schedule", result), null, null]);
         return result;
       }
@@ -192,6 +248,13 @@ module.exports = function registerShellyAdminMonitor(RED) {
     }
 
     node.handleEditorAction = (request = {}) => {
+      if (request.action === "finding-ack") {
+        if (!node.admin || !node.admin.runtime) throw Object.assign(new Error("Config unavailable"), { code: "ERR_CONFIG" });
+        const state = node.admin.runtime.setFindingAcknowledgement(String(request.findingId || ""), String(request.mode || ""));
+        // Let a connected dashboard update immediately (same as message API).
+        safeNodeCall(node, "send", [{ topic: "shelly-admin/monitor/finding-acks", payload: state }, null, null]);
+        return { accepted: false, acknowledgements: state };
+      }
       const action = normalizeAction("monitor", request.action, "start");
       if (["refresh-device", "wait-device", "remove-device"].includes(action)) {
         if (!node.admin || !node.admin.runtime) throw Object.assign(new Error(text("shelly-admin-monitor.error.noConfig")), { code: "ERR_CONFIG" });
@@ -253,6 +316,7 @@ module.exports = function registerShellyAdminMonitor(RED) {
     node.on("input", (msg, _send, done) => settleNodeCallback(node, () => execute(msg), done));
     schedule(true);
     node.on("close", (_removed, done) => {
+      closed = true;
       clearSchedule();
       if (node.running && node.admin && node.admin.runtime) node.admin.runtime.cancel("monitor", "node-close");
       finish(done);

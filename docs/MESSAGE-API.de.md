@@ -75,8 +75,28 @@ Ausgänge: (1) vollständiges `shelly-admin.discovery-result/2`-Inventar, (2) Fo
 | `refresh-device` | Alle Daten für `msg.device` direkt neu laden |
 | `wait-device` | Auf Erreichbarkeit von `msg.device` bis zum Timeout warten |
 | `remove-device` | `msg.device` entfernen; verlangt `msg.confirm:true` |
+| `finding-acks` | Zentralen Quittierungsstatus lesen (nur lesend, kein Gerätezugriff) |
+| `finding-ack` | `msg.findingId` mit `msg.mode` = `seen`, `accepted` oder `clear` quittieren (kein Gerätezugriff) |
 
 Einmallauf-Overrides: `msg.automationMode`, `msg.firmwarePolicy`, `msg.outputMode`.
+
+#### Befunde quittieren (1.1.0)
+
+Eine Warnung, die bereits angesehen wurde, kann zentral quittiert werden. Der Zustand liegt im persistenten Laufzeitzustand; Monitor-Editor und alle angeschlossenen Dashboards zeigen deshalb dasselbe Ergebnis, auch nach einem Neustart.
+
+| `msg.mode` | Wirkung |
+|---|---|
+| `seen` („Gesehen“) | Keine Warnung mehr: nicht gezählt, keine globale Warnung, das Gerät wird als in Ordnung (grün) angezeigt. Dashboards zeigen den Hinweis weiterhin in den Gerätedetails. |
+| `accepted` („Akzeptieren“) | Das aktuelle Ereignis verschwindet aus allen aktiven Ansichten, auch aus den Gerätedetails. |
+
+Beide Modi gelten nur für die **aktuelle Episode** (`openedAt`) mit der quittierten Schwere. Eine **neue Episode** (Befund war weg und tritt erneut auf) oder eine **höhere Schwere** (z. B. Warnung → kritisch) wird wieder als normale Warnung gemeldet. Verschwindet der Befund, wird die Quittierung automatisch entfernt.
+| `clear` („Quittierung aufheben“) | Entfernt die Quittierung; der Befund ist wieder aktiv. |
+
+```json
+{ "action": "finding-ack", "findingId": "<Befund-ID>", "mode": "seen" }
+```
+
+Beide Aktionen antworten auf Ausgang 1 mit `topic: "shelly-admin/monitor/finding-acks"` und Payload `shelly-admin.finding-acknowledgements/1` (`suppressed`: aktuell ausgeblendete IDs, `acknowledgements`: Modus, Zeitpunkt, Schwere, Art und Gerät je ID). Eingehende Nachrichtenfelder werden nicht zurückgespiegelt. Quittierte Befunde bleiben in der Historie, in `findings` und in jeder Sicherheitslogik erhalten; sie zählen lediglich nicht mehr als aktive Warnung. Der Editor-Tab **Aktuelle Befunde** bietet dieselben drei Schaltflächen (`POST /shelly-admin/nodes/:id/action`, `shelly-admin.write`) und listet quittierte Befunde getrennt; die Überschrift zählt dann nur aktive Befunde und ergänzt „N quittiert“ (ungefilterte Zahlen: `allFindingsSummary`).
 
 Geplante Läufe überspringen Geräte mit deaktivierter effektiver Überwachung oder noch nicht fälligem Geräte-Polling-Intervall. Manuelle Starts beachten die Aktivierung, ignorieren aber die Fälligkeit. Offline wird erst nach der effektiven Zahl aufeinanderfolgender Fehler geöffnet. Frühere Fehler bleiben als strukturierte technische Fehler und persistierte Vorfallzähler erhalten. Recovery wird erst nach der effektiven Mindestdauer des bestätigten Offline-Zustands ausgegeben.
 
@@ -126,6 +146,7 @@ Automatische Abschaltung erfordert weiterhin Monitor-Modus `actions` und eine ex
 | `reboot` | Neustart plus Validierung |
 | `backup` | Verschlüsseltes natives Backup planen/erstellen; echte Ausführung startet das Gerät neu |
 | `restore-plan` | Kompatibilität/Risiken für `msg.backupRef` nur anzeigen, niemals wiederherstellen |
+| `backup-list` | (1.1.0) Nur lesende Übersicht der in Node-RED gespeicherten Sicherungen: `schema:"shelly-admin.backup-list/1"`, `summary` (`backups`, `devices`, `fresh`, `stale`, `missing`), `fleet[]` je Inventargerät mit `state` `fresh|stale|missing` und `ageDays`, `backups[]` nur mit Metadaten. Ausgang 1, Topic `shelly-admin/maintenance/backup-list`. Kontaktiert kein Gerät, läuft auch während eines aktiven Wartungslaufs; optional `msg.deviceId`, `msg.limit` (1–500, Standard 200). Details: [Sicherungen außer Haus](BACKUP-OFFLINE-1.1.0.de.md) |
 | `snapshot` | Kanonischen geheimnisbereinigten Gen2+-Konfigurations-Snapshot erfassen |
 | `drift-check` | Snapshot erfassen, mit Baseline/Sollzustand vergleichen und Drift-Lifecycle aktualisieren |
 | `set-baseline` | Letzten/gewählten Snapshot als Baseline planen oder übernehmen |
@@ -136,13 +157,15 @@ Automatische Abschaltung erfordert weiterhin Monitor-Modus `actions` und eine ex
 | `cancel` | Request, Validierung oder Staffelwartezeit abbrechen |
 | `status` | aktiven Lauf lesen |
 
-Auswahl und Sicherheit: `msg.devices` (exakte IDs/IPs/MACs), `msg.deviceClass` (`standard`, `critical`, `test`, `poor-connection`) als klassenweiter Selektor, `msg.allowAll:true`, `msg.dryRun`, für echte Updates/Reboots/Backups/TLS-Vorbereitung/-Deployments zwingend `msg.confirm:true`, `msg.firmwarePolicy`, `msg.condition` sowie die dokumentierten Zeitlimits/Staffelwerte. Backup-/Konfigurationsfelder: `msg.encrypt` (Standard true), `msg.backupRef`, `msg.snapshotId`, `msg.setBaseline`. Für TLS darf `msg.certificate` `dnsName`, `dnsSuffix`, `includeIpSan`, `validDays` und `renewBeforeDays` für genau diese Operation überschreiben. Ohne `dnsName` wird der Inventory-/Gerätename normalisiert; bei leerem, unbrauchbarem oder kollidierendem Namen greift stabil `shelly-<geräte-id>`. Der DNS-SAN muss auf die aktuelle Inventory-IP auflösen, sonst brechen Planung, Vorbereitung und Deployment sicher ab. Private Schlüssel werden nie als Eingabe oder Ausgabe akzeptiert.
+Auswahl und Sicherheit: `msg.devices` (exakte IDs/IPs/MACs), `msg.deviceClass` (`standard`, `critical`, `test`, `poor-connection`) als klassenweiter Selektor, `msg.allowAll:true`, `msg.dryRun`, für echte Updates/Reboots/Backups/TLS-Vorbereitung/-Deployments zwingend `msg.confirm:true`, `msg.firmwarePolicy`, `msg.condition` sowie die dokumentierten Zeitlimits/Staffelwerte. Backup-/Konfigurationsfelder: `msg.encrypt` (Standard true), `msg.backupRef`, `msg.snapshotId`, `msg.setBaseline`. Backup für alle Geräte (1.1.0, `allowAll` ohne `msg.devices`): `msg.backupScope`, `msg.includeCritical`, `msg.confirmCritical`, `msg.keepPerDevice` – siehe *Backup für alle Geräte* unten. Für TLS darf `msg.certificate` `dnsName`, `dnsSuffix`, `includeIpSan`, `validDays` und `renewBeforeDays` für genau diese Operation überschreiben. Ohne `dnsName` wird der Inventory-/Gerätename normalisiert; bei leerem, unbrauchbarem oder kollidierendem Namen greift stabil `shelly-<geräte-id>`. Der DNS-SAN muss auf die aktuelle Inventory-IP auflösen, sonst brechen Planung, Vorbereitung und Deployment sicher ab. Private Schlüssel werden nie als Eingabe oder Ausgabe akzeptiert.
 
 `msg.deploymentMode` steuert `tls-deploy`: `selected` (Standard), `missing-only` (bereits verifiziertes HTTPS überspringen) oder `force` (unabhängig vom Ist-Zustand neu ausstellen). Flottenmodi verlangen `allowAll:true` und `confirm:true`. Nicht uploadfähige Gen2+-Geräte mit bestandenem Vorbereitungs-Gate liefern `prepared-manual-upload`; Gen1 und DNS-Fehler bleiben blockiert. Nach erfolgreichem Deployment enthalten `response.recheck` und `response.tlsStatus` die erneute lesende TLS-Prüfung.
 
 Bei TLS-Flottenläufen überschreibt ein ausdrücklich in der Message gesetztes `failFast:false` die Editor-Einstellung. Wiederholbare Gerätefehler werden gespeichert; spätere Geräte laufen weiterhin sequenziell. `outcome` unterscheidet `already-secure`, `prepared-manual-upload`, `unsupported`, `dns-gate-failed`, `updated`, `preparation-failed`, `deployment-failed`, `verification-failed` und `not-processed`. `results` enthält für jedes ausgewählte Gerät einen Eintrag; noch nicht gestartete Platzhalter erhöhen `summary.processed` nicht. Summary, Completion und Lifecycle liefern zusätzlich `prepared` und `manualUploadRequired`. Completed umfasst alle verarbeiteten, nicht fehlgeschlagenen Endzustände; es gilt `selected = completed + failed + unprocessed`.
 
 Die automatische TLS-Upload-Fähigkeit arbeitet fail-closed. Gen1 ist nicht unterstützt und kann nicht vorbereitet werden. Bekannte Gen2/Plus-Firmware unter 2.0.0 erhält `firmware-below-2.0.0`; fehlende Upload-RPCs ergeben `methods-not-advertised`. `certificatePreparationSupported` kennzeichnet Gen2+ getrennt. Vorbereitung verlangt weiterhin aktivierte Automation, Erreichbarkeit/Identität, Broker/CA und DNS-Gate, jedoch nicht das Deployment-Backup-Gate.
+
+`response.observed.status` eines `tls-plan` (1.1.0): Mit nutzbarer CA wird das Zertifikat geprüft (`valid`, `expiring`, `expired`, `untrusted`, `name-mismatch`, `missing`). Ohne nutzbare CA (TLS-Automation aus oder CA-Datei fehlt) erhalten Gen2+-Geräte eine nur lesende Prüfung von Port 443, die dem Zertifikat nie vertraut: `missing` (kein HTTPS-Dienst), `unverified` (HTTPS antwortet, Zertifikat nicht prüfbar; `fingerprintSha256` und `notAfter` dienen nur der Information) oder `unknown`. Gen1 wird ohne Prüfung als `missing` gemeldet.
 
 ```json
 {"action":"tls-deploy","allowAll":true,"deploymentMode":"missing-only","dryRun":false,"confirm":true,"failFast":false}
@@ -180,6 +203,43 @@ OTA-Ergebnisse enthalten `response.reconciliation` mit `succeeded`, `failed-old-
 
 ```json
 {"action":"backup","devices":["shellyplus1pm-aabbccddeeff"],"dryRun":false,"confirm":true,"encrypt":true}
+```
+
+#### Backup für alle Geräte (1.1.0)
+
+`allowAll:true` **ohne** `msg.devices` sichert die Flotte nacheinander (immer nur ein Gerät gleichzeitig nicht erreichbar). Jedes Gerät startet dabei neu. Bevor ein Gerät kontaktiert wird, werden Geräte mit `status:"skipped"` und `reason` gemeldet:
+
+| `reason` | Bedeutung |
+|---|---|
+| `generation-1` | Gen1 hat kein natives Backup |
+| `offline` | Gerät ist bekanntermaßen nicht erreichbar |
+| `critical-excluded` | Gerät ist als kritisch markiert (`dashboardCritical` / Klasse `critical`) und `includeCritical` ist nicht gesetzt |
+| `backup-current` | Umfang `missing-or-stale` und die letzte Sicherung ist noch aktuell |
+
+Geräte, deren Firmware die Backup-Methoden nicht anbietet, erscheinen als `unsupported`; beides gilt nicht als Problem des Laufs. Native Backups setzen Gen2+-Firmware 2.x oder neuer voraus. Entscheidend bleiben die angebotenen Methoden; der `reason` eines `unsupported`-Geräts erklärt den Grund:
+
+| `reason` | Bedeutung |
+|---|---|
+| `firmware-below-2.0.0` | bekannte Firmware ist 1.x – zuerst die Firmware aktualisieren |
+| `methods-not-advertised` | Firmware ist 2.x oder unbekannt, bietet die Backup-Methoden aber nicht an |
+| `not-eligible` | Backup wird unterstützt, das Gerät ist aber gerade nicht sicherbar (nicht erreichbar, Einrichtung nicht abgeschlossen) |
+
+| Feld | Werte | Wirkung |
+|---|---|---|
+| `msg.backupScope` | `missing-or-stale` (Standard), `all` | welche Gen2+-Geräte gesichert werden |
+| `msg.includeCritical` | `true` | auch kritische Geräte sichern; ein **echter** Lauf braucht zusätzlich `msg.confirmCritical:true` |
+| `msg.keepPerDevice` | Ganzzahl 1–50 | nach einem Backup, dessen gespeichertes Archiv die SHA-256-Nachprüfung bestanden hat, nur die neuesten N **lokalen** Sicherungen dieses Geräts behalten. Importierte Sicherungen und das neue Backup werden nie gelöscht; fehlgeschlagene oder übersprungene Geräte werden nie bereinigt |
+
+Bei expliziter Geräteauswahl oder ungültigen Werten werden diese Felder abgelehnt (`ERR_BACKUP_SCOPE`, `ERR_BACKUP_KEEP`). Ein gespeichertes Archiv, das die Nachprüfung nicht besteht, wird aus dem Index entfernt und als `ERR_BACKUP_VERIFY` gemeldet. Das Ergebnis enthält `fleetBackup` (`scope`, `includeCritical`, `keepPerDevice`) sowie `summary.wouldBackUp`, `summary.criticalExcluded` und `summary.cleanedUp`.
+
+**Fortschritt:** Jede Fortschrittsmeldung eines Flotten-Backups (Ausgang 2) enthält `fleetBackup` mit der vollständigen Geräteliste von Beginn an: je Gerät `state` (`pending`, `running`, `completed`, `dry-run`, `failed`, `unsupported`, `skipped` mit `reason`), aktueller Schritt `phase` (`planning`, `creating`, `rebooting`, `downloading`, `verifying`), `durationMs`, Fehlercode `error` und `cleanupDeleted`; dazu `total`, `toBackUp`, `done`, `completed`, `failed`, `unsupported`, `skipped`, `current`, `averageMs` und `estimatedRemainingMs` (grobe Schätzung aus den bereits fertigen Geräten, vor dem ersten `null`). Nur Namen, IDs und Zeiten – keine Archivinhalte oder Schlüssel.
+
+```json
+{"action":"backup","allowAll":true,"dryRun":true,"backupScope":"missing-or-stale"}
+```
+
+```json
+{"action":"backup","allowAll":true,"dryRun":false,"confirm":true,"failFast":false,"backupScope":"missing-or-stale","keepPerDevice":3}
 ```
 
 ```json
@@ -229,6 +289,14 @@ Der Scheduler löst jedes Neustartfeld je Gerät auf. Ein Klassenwert überschre
 ### Vertrag für reine Beta-Hinweise
 
 Die allgemeine Config-Eigenschaft `showBetaFirmwareNotices` ist standardmäßig `false`. Dann bleibt Beta-only-Verfügbarkeit in Firmware-/Inventardaten erhalten, erzeugt aber keine Observation, Karte, keinen Statuszähler und keine Benachrichtigung. Bei `true` gibt die Runtime je Gerät und Beta-Version genau eine `firmware-update`-Observation mit Lifecycle `opened` aus; der persistierte Zustand unterdrückt Wiederholungen bis zu einer neuen Beta-Version. Stable-Update-Verhalten bleibt unverändert.
+
+### Firmware-Sammelmeldung (1.1.0)
+
+Die Config-Eigenschaft `firmwareNotificationFrequency` (`always` | `daily` | `once`, Standard `daily`) legt fest, wie oft die Firmware-Sammelmeldung mit `notify: true` markiert wird.
+
+Jedes Monitor-Ergebnis und jede Hinweis-Nachricht enthält höchstens eine Observation `kind: "firmware-summary"` (`id: "fleet:firmware-summary"`, `fleet: true`, `deviceId: "global"`, `device: null`). Sie fasst die berechtigten **Stable**-Angebote aller Geräte zusammen; Felder: `severity` (`warning`), `lifecycle` (`present`, nach dem letzten Update einmal `cleared`), `notify`, `notificationFrequency`, `nextNotificationAt`, `newOffers`, `openedAt` (Beginn der aktuellen Firmware-Episode), `title`/`titleDe`, `summaryText`/`summaryTextDe` und `firmwareSummary` (`devices`, `versions`, `latestStable`, `currentVersions`, `betaOffers`, `offers[]` mit `deviceId`, `name`, `current`, `stable`, `beta`). Das Ergebnis enthält zusätzlich `firmwareNotification` (`frequency`, `notify`, `devices`, `nextNotificationAt`).
+
+Stable-`firmware-update`-Observations je Gerät werden weiterhin gesendet und erzeugen weiterhin Befundkarten im Editor, tragen aber `notify: false` und `aggregatedInto: "fleet:firmware-summary"`. Freiwillige Beta-only-Hinweise werden nicht zusammengefasst. Geräte mit wirksamem `notifyFirmware: false` fehlen in der Sammelmeldung. `finding-ack` akzeptiert `findingId: "fleet:firmware-summary"`; die Quittierung gilt für die aktuelle Episode und endet, sobald eine vorher nicht angebotene Firmware erscheint. Anleitung: [Firmware-Benachrichtigungen](FIRMWARE-NOTIFICATIONS-1.1.0.de.md).
 
 ### Uptime-Felder bei Warning/Critical
 

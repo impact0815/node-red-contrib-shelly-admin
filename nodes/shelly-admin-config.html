@@ -155,6 +155,8 @@
 
     var deviceFields = [
       { key: "monitoringEnabled", type: "boolean" },
+      { key: "timeoutMs", type: "number" },
+      { key: "firmwareCheckTimeoutMs", type: "number" },
       { key: "pollIntervalSeconds", type: "number" },
       { key: "offlineDetectionEnabled", type: "boolean" },
       { key: "offlineFailureThreshold", type: "number" },
@@ -180,7 +182,7 @@
       standard: {},
       critical: { firmwarePolicy: "disabled", autoRebootEnabled: false, offlineFailureThreshold: 1, notifyOffline: true },
       test: { firmwarePolicy: "allow-beta", recoveryMinOfflineMinutes: 0, notifyOffline: true, notifyRecovery: true, notifyFirmware: true, notifyTemperature: true, notifyReboot: true, detailLevel: "verbose" },
-      "poor-connection": { pollIntervalSeconds: 300, offlineFailureThreshold: 5, recoveryMinOfflineMinutes: 15 }
+      "poor-connection": { timeoutMs: 5000, firmwareCheckTimeoutMs: 5000, pollIntervalSeconds: 300, offlineFailureThreshold: 5, recoveryMinOfflineMinutes: 15 }
     };
     var maxCategories = 10;
     var defaultCategories = [
@@ -642,12 +644,888 @@
         .done(function (response) { if (selected) node._shellySelectedDeviceId = selected; setDeviceSettingsStatus(""); renderDeviceList(node, response || {}); })
         .fail(function () { setDeviceSettingsStatus(text(node, "shelly-admin-config.deviceSettings.loadError", {}, "Deploy this configuration node before loading its inventory.")); });
     }
+    // ---------------------------------------------------------------------
+    // Backups tab (1.1.0)
+    //
+    // Offline export, password-protected recovery key, file check and import
+    // of backups in the local Node-RED backup repository. All requests go to
+    // the editor-only admin routes in lib/backup-http-admin.js and are
+    // therefore protected by the Node-RED editor login and permissions
+    // (read: list/inspect, write: download/recovery/import).
+    //
+    // Privacy rules for this UI:
+    // - passphrases live only in password inputs and are cleared after every
+    //   request; they are never stored on the node, in localStorage or logs;
+    // - backup bytes are kept only in memory until import or cancel;
+    // - importing registers a backup in Node-RED only. It never writes to a
+    //   Shelly device; restoring onto a device remains a separate step.
+    // ---------------------------------------------------------------------
+    var BACKUP_MAX_FILE_BYTES = 23 * 1024 * 1024;
+    var BACKUP_MIN_PASSPHRASE = 16;
+    function backupText(node, key, vars) {
+      return text(node, "shelly-admin-config.backup." + key, vars || {}, key);
+    }
+    function backupErrorText(node, xhr) {
+      var code = xhr && xhr.responseJSON && xhr.responseJSON.error && xhr.responseJSON.error.code;
+      if (!code && xhr && (xhr.status === 401 || xhr.status === 403)) code = "ERR_PERMISSION";
+      if (!code && xhr && xhr.status === 0) code = "ERR_NETWORK";
+      code = code || "ERR_BACKUP_ACTION";
+      var message = text(node, "shelly-admin-config.backup.error." + code, {}, "");
+      return (message || backupText(node, "error.ERR_BACKUP_ACTION")) + " (" + code + ")";
+    }
+    function backupStatus(node, target, state, message) {
+      var box = $(target);
+      box.removeClass("shelly-view-state-success shelly-view-state-warning shelly-view-state-error shelly-backup-busy");
+      if (!message) { box.empty().hide(); return; }
+      box.addClass(state === "busy" ? "shelly-backup-busy" : "shelly-view-state-" + state).text(message).show();
+    }
+    function backupRequest(node, action, body) {
+      return $.ajax({
+        url: "shelly-admin/config/" + encodeURIComponent(node.id) + "/backup/" + action,
+        type: "POST", contentType: "application/json", dataType: "json", cache: false,
+        data: JSON.stringify(body || {}), headers: { "X-Requested-With": "XMLHttpRequest" }
+      });
+    }
+    function backupBytes(value) {
+      var size = Number(value) || 0;
+      if (size >= 1048576) return (size / 1048576).toFixed(1) + " MiB";
+      if (size >= 1024) return Math.round(size / 1024) + " KiB";
+      return size + " B";
+    }
+    function backupDate(value) {
+      var date = new Date(value);
+      return isFinite(date.getTime()) ? date.toLocaleString() : "–";
+    }
+    function backupSaveFile(filename, blob) {
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url; link.download = filename; link.style.display = "none";
+      document.body.appendChild(link); link.click();
+      setTimeout(function () { URL.revokeObjectURL(url); link.remove(); }, 1000);
+    }
+    function backupBase64ToBlob(base64, type) {
+      var binary = atob(base64);
+      var bytes = new Uint8Array(binary.length);
+      for (var index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+      return new Blob([bytes], { type: type });
+    }
+    function backupArrayBufferToBase64(buffer) {
+      var bytes = new Uint8Array(buffer); var chunks = []; var step = 0x8000;
+      for (var index = 0; index < bytes.length; index += step) chunks.push(String.fromCharCode.apply(null, bytes.subarray(index, index + step)));
+      return btoa(chunks.join(""));
+    }
+    function backupSelected(node) {
+      var id = $("#node-config-backup-select").val();
+      return (node._backupList || []).find(function (item) { return item.id === id; }) || null;
+    }
+    function backupLoad(node) {
+      backupStatus(node, "#node-config-backup-list-status", "busy", backupText(node, "loading"));
+      backupRequest(node, "list", {}).done(function (data) {
+        node._backupList = Array.isArray(data && data.backups) ? data.backups : [];
+        node._backupLoadedAt = new Date();
+        backupRenderList(node);
+        backupStatus(node, "#node-config-backup-list-status", node._backupList.length ? "success" : "warning",
+          node._backupList.length ? backupText(node, "loaded", { count: node._backupList.length, time: node._backupLoadedAt.toLocaleTimeString() }) : backupText(node, "empty"));
+      }).fail(function (xhr) {
+        node._backupList = [];
+        backupRenderList(node);
+        backupStatus(node, "#node-config-backup-list-status", "error", backupErrorText(node, xhr));
+      });
+    }
+    function backupRenderList(node) {
+      var select = $("#node-config-backup-select");
+      var previous = select.val();
+      var filter = String($("#node-config-backup-filter").val() || "").toLowerCase().trim();
+      var list = (node._backupList || []).filter(function (item) {
+        return !filter || [item.deviceName, item.deviceId, item.model, item.firmware].some(function (value) { return String(value || "").toLowerCase().indexOf(filter) !== -1; });
+      });
+      select.empty().append($("<option>").val("").text(backupText(node, list.length ? "choose" : "noneVisible")));
+      list.forEach(function (item) {
+        var label = [item.deviceName || item.deviceId, backupDate(item.capturedAt || item.createdAt), backupBytes(item.size), item.encrypted ? backupText(node, "encryptedShort") : backupText(node, "plainShort")];
+        if (item.content && item.content.importedOffline) label.push(backupText(node, "importedShort"));
+        select.append($("<option>").val(item.id).text(label.join(" · ")));
+      });
+      if (previous && list.some(function (item) { return item.id === previous; })) select.val(previous);
+      backupRenderDetails(node);
+    }
+    function backupRenderDetails(node) {
+      var item = backupSelected(node);
+      var details = $("#node-config-backup-details").empty();
+      $("#node-config-backup-download").prop("disabled", !item);
+      var keyPossible = Boolean(item && item.encrypted && item.keyAvailable);
+      $("#node-config-backup-recovery-section").toggle(keyPossible);
+      $("#node-config-backup-recovery-unavailable").toggle(Boolean(item && item.encrypted && !item.keyAvailable));
+      $("#node-config-backup-plain-note").toggle(Boolean(item && !item.encrypted));
+      backupPassphraseState(node);
+      if (!item) { details.hide(); return; }
+      var rows = [
+        ["device", (item.deviceName || "–") + " (" + item.deviceId + ")"],
+        ["model", [item.model, item.application].filter(Boolean).join(" · ") || "–"],
+        ["firmware", item.firmware || "–"],
+        ["captured", backupDate(item.capturedAt || item.createdAt)],
+        ["size", backupBytes(item.size)],
+        ["encryption", item.encrypted ? backupText(node, item.keyAvailable ? "encryptedWithKey" : "encryptedNoKey") : backupText(node, "notEncrypted")],
+        ["origin", item.content && item.content.importedOffline ? backupText(node, "originImported") : backupText(node, "originCreated")],
+        ["checksum", item.sha256 ? item.sha256.slice(0, 16) + "…" : "–"]
+      ];
+      var list = $("<dl>").addClass("shelly-backup-dl");
+      rows.forEach(function (row) { list.append($("<dt>").text(backupText(node, "field." + row[0])), $("<dd>").text(row[1])); });
+      details.append(list).show();
+    }
+    function backupPassphraseState(node) {
+      var first = String($("#node-config-backup-pass1").val() || "");
+      var second = String($("#node-config-backup-pass2").val() || "");
+      var reason = "";
+      if (!backupSelected(node)) reason = backupText(node, "reason.noBackup");
+      else if (first.length < BACKUP_MIN_PASSPHRASE) reason = backupText(node, "reason.passShort", { min: BACKUP_MIN_PASSPHRASE, count: first.length });
+      else if (first !== second) reason = backupText(node, "reason.passMismatch");
+      else if (!$("#node-config-backup-recovery-ack").prop("checked")) reason = backupText(node, "reason.passAck");
+      $("#node-config-backup-recovery").prop("disabled", Boolean(reason));
+      $("#node-config-backup-recovery-reason").text(reason);
+    }
+    function backupClearPassphrases() {
+      $("#node-config-backup-pass1,#node-config-backup-pass2,#node-config-backup-import-pass").val("");
+      $("#node-config-backup-recovery-ack").prop("checked", false);
+    }
+    function backupDownload(node) {
+      var item = backupSelected(node); if (!item) return;
+      backupStatus(node, "#node-config-backup-export-status", "busy", backupText(node, "downloading"));
+      backupRequest(node, "download", { id: item.id }).done(function (data) {
+        backupSaveFile(data.filename || "shelly.shellybackup", backupBase64ToBlob(data.contentBase64, "application/json"));
+        backupStatus(node, "#node-config-backup-export-status", data.requiresKey ? "warning" : "success",
+          backupText(node, data.requiresKey ? "downloadedNeedsKey" : "downloaded", { file: data.filename }));
+      }).fail(function (xhr) { backupStatus(node, "#node-config-backup-export-status", "error", backupErrorText(node, xhr)); });
+    }
+    function backupRecovery(node) {
+      var item = backupSelected(node); if (!item) return;
+      var passphrase = String($("#node-config-backup-pass1").val() || "");
+      $("#node-config-backup-recovery").prop("disabled", true);
+      backupStatus(node, "#node-config-backup-export-status", "busy", backupText(node, "recoveryWorking"));
+      backupRequest(node, "recovery", { id: item.id, passphrase: passphrase }).done(function (data) {
+        var base = String((item.deviceName || item.deviceId || "shelly")).replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "shelly";
+        backupSaveFile(base + "_recovery-key.json", new Blob([JSON.stringify(data.envelope, null, 2) + "\n"], { type: "application/json" }));
+        backupStatus(node, "#node-config-backup-export-status", "success", backupText(node, "recoverySaved"));
+      }).fail(function (xhr) {
+        backupStatus(node, "#node-config-backup-export-status", "error", backupErrorText(node, xhr));
+      }).always(function () { passphrase = ""; backupClearPassphrases(); backupPassphraseState(node); });
+    }
+    function backupResetImport(node, keepStatus) {
+      node._backupImport = null;
+      node._backupRecoveryEnvelope = null;
+      $("#node-config-backup-file,#node-config-backup-key-file").val("");
+      $("#node-config-backup-import-pass").val("");
+      $("#node-config-backup-import-ack").prop("checked", false);
+      $("#node-config-backup-inspect-result").empty().hide();
+      $("#node-config-backup-import-step2").hide();
+      if (!keepStatus) backupStatus(node, "#node-config-backup-import-status", "", "");
+      backupImportState(node);
+    }
+    function backupReadFile(file, done, fail) {
+      var reader = new FileReader();
+      reader.onload = function () { done(reader.result); };
+      reader.onerror = function () { fail(); };
+      reader.readAsArrayBuffer(file);
+    }
+    function backupInspect(node) {
+      var file = $("#node-config-backup-file")[0] && $("#node-config-backup-file")[0].files[0];
+      node._backupImport = null;
+      $("#node-config-backup-inspect-result").empty().hide();
+      $("#node-config-backup-import-step2").hide();
+      backupImportState(node);
+      if (!file) { backupStatus(node, "#node-config-backup-import-status", "", ""); return; }
+      if (file.size > BACKUP_MAX_FILE_BYTES) { backupStatus(node, "#node-config-backup-import-status", "error", backupText(node, "error.ERR_BACKUP_SIZE")); return; }
+      backupStatus(node, "#node-config-backup-import-status", "busy", backupText(node, "inspecting", { file: file.name }));
+      backupReadFile(file, function (buffer) {
+        var contentBase64 = backupArrayBufferToBase64(buffer);
+        backupRequest(node, "inspect", { contentBase64: contentBase64 }).done(function (data) {
+          var meta = data.metadata || {};
+          node._backupImport = { contentBase64: contentBase64, requiresKey: data.requiresKey === true, fileName: file.name, deviceId: meta.deviceId };
+          var known = (node._backupList || []).some(function (item) { return item.deviceId === meta.deviceId && item.sha256 === data.sha256; });
+          var list = $("<dl>").addClass("shelly-backup-dl");
+          [["device", (meta.deviceName || "–") + " (" + meta.deviceId + ")"], ["model", [meta.model, meta.application].filter(Boolean).join(" · ") || "–"], ["firmware", meta.firmware || "–"],
+            ["captured", backupDate(meta.capturedAt || meta.createdAt)], ["size", backupBytes(data.size)],
+            ["encryption", data.requiresKey ? backupText(node, "needsKey") : backupText(node, "notEncrypted")], ["checksum", String(data.sha256 || "").slice(0, 16) + "…"]]
+            .forEach(function (row) { list.append($("<dt>").text(backupText(node, "field." + row[0])), $("<dd>").text(row[1])); });
+          $("#node-config-backup-inspect-result").empty().append(list).show();
+          $("#node-config-backup-key-row").toggle(node._backupImport.requiresKey);
+          $("#node-config-backup-import-step2").show();
+          backupStatus(node, "#node-config-backup-import-status", known ? "warning" : "success", backupText(node, known ? "inspectDuplicate" : "inspectOk"));
+          backupImportState(node);
+        }).fail(function (xhr) { backupStatus(node, "#node-config-backup-import-status", "error", backupErrorText(node, xhr)); });
+      }, function () { backupStatus(node, "#node-config-backup-import-status", "error", backupText(node, "error.ERR_FILE_READ")); });
+    }
+    function backupReadKeyFile(node) {
+      var file = $("#node-config-backup-key-file")[0] && $("#node-config-backup-key-file")[0].files[0];
+      node._backupRecoveryEnvelope = null;
+      if (!file) { backupImportState(node); return; }
+      if (file.size > 65536) { RED.notify(backupText(node, "error.ERR_RECOVERY_FORMAT"), "error"); backupImportState(node); return; }
+      backupReadFile(file, function (buffer) {
+        try { node._backupRecoveryEnvelope = JSON.parse(new TextDecoder("utf-8").decode(buffer)); } catch (_error) { node._backupRecoveryEnvelope = null; RED.notify(backupText(node, "error.ERR_RECOVERY_FORMAT"), "error"); }
+        backupImportState(node);
+      }, function () { RED.notify(backupText(node, "error.ERR_FILE_READ"), "error"); backupImportState(node); });
+    }
+    function backupImportState(node) {
+      var pending = node._backupImport;
+      var reason = "";
+      if (!pending) reason = backupText(node, "reason.noFile");
+      else if (pending.requiresKey && !node._backupRecoveryEnvelope) reason = backupText(node, "reason.keyFile");
+      else if (pending.requiresKey && String($("#node-config-backup-import-pass").val() || "").length < BACKUP_MIN_PASSPHRASE) reason = backupText(node, "reason.importPass", { min: BACKUP_MIN_PASSPHRASE });
+      else if (!$("#node-config-backup-import-ack").prop("checked")) reason = backupText(node, "reason.importAck");
+      $("#node-config-backup-import").prop("disabled", Boolean(reason));
+      $("#node-config-backup-import-reason").text(reason);
+    }
+    function backupImport(node) {
+      var pending = node._backupImport; if (!pending) return;
+      if (!window.confirm(backupText(node, "importConfirm", { file: pending.fileName }))) return;
+      var body = { contentBase64: pending.contentBase64, confirm: true };
+      if (pending.requiresKey) { body.recoveryEnvelope = node._backupRecoveryEnvelope; body.passphrase = String($("#node-config-backup-import-pass").val() || ""); }
+      $("#node-config-backup-import").prop("disabled", true);
+      backupStatus(node, "#node-config-backup-import-status", "busy", backupText(node, "importing"));
+      backupRequest(node, "import", body).done(function (data) {
+        backupResetImport(node, true);
+        backupStatus(node, "#node-config-backup-import-status", "success", backupText(node, "imported", { device: data.deviceName || data.deviceId || "–" }));
+        backupLoad(node);
+      }).fail(function (xhr) {
+        $("#node-config-backup-import-pass").val("");
+        backupStatus(node, "#node-config-backup-import-status", "error", backupErrorText(node, xhr));
+        backupImportState(node);
+      }).always(function () { body.passphrase = ""; });
+    }
+    function backupDelete(node, all) {
+      const list = node._backupList || [];
+      const ids = all ? list.map(b => b.id) : [$("#node-config-backup-select").val()].filter(Boolean);
+      if (!ids.length) return;
+      const keep = $("#node-config-backup-keep-one").prop("checked");
+      const label = all ? backupText(node, "deleteAllConfirm", { count: ids.length }) : backupText(node, "deleteOneConfirm", { count: ids.length });
+      if (!window.confirm(label)) return;
+      if (all && window.prompt(backupText(node, "deleteAllPhrase")) !== "DELETE ALL") return;
+      backupRequest(node, "delete", { ids, confirm: true, all, confirmAll: all ? "DELETE ALL" : undefined, keepOnePerDevice: keep }).done(function (result) {
+        backupStatus(node, "#node-config-backup-delete-status", result.cleanupIncomplete ? "warning" : "success", backupText(node, "deleted", { count: result.deleted }));
+        backupLoad(node);
+      }).fail(function (xhr) { backupStatus(node, "#node-config-backup-delete-status", "error", backupErrorText(node, xhr)); });
+    }
+    function backupSetup(node) {
+      if (node._backupBound) return;
+      node._backupBound = true;
+      $("#node-config-backup-refresh").off("click.shellyBackup").on("click.shellyBackup", function () { backupLoad(node); });
+      $("#node-config-backup-filter").off("input.shellyBackup").on("input.shellyBackup", function () { backupRenderList(node); });
+      $("#node-config-backup-select").off("change.shellyBackup").on("change.shellyBackup", function () { backupClearPassphrases(); backupStatus(node, "#node-config-backup-export-status", "", ""); backupRenderDetails(node); });
+      $("#node-config-backup-download").off("click.shellyBackup").on("click.shellyBackup", function () { backupDownload(node); });
+      $("#node-config-backup-pass1,#node-config-backup-pass2,#node-config-backup-recovery-ack").off("input.shellyBackup change.shellyBackup").on("input.shellyBackup change.shellyBackup", function () { backupPassphraseState(node); });
+      $("#node-config-backup-recovery").off("click.shellyBackup").on("click.shellyBackup", function () { backupRecovery(node); });
+      $("#node-config-backup-file").off("change.shellyBackup").on("change.shellyBackup", function () { backupInspect(node); });
+      $("#node-config-backup-key-file").off("change.shellyBackup").on("change.shellyBackup", function () { backupReadKeyFile(node); });
+      $("#node-config-backup-import-pass,#node-config-backup-import-ack").off("input.shellyBackup change.shellyBackup").on("input.shellyBackup change.shellyBackup", function () { backupImportState(node); });
+      $("#node-config-backup-import").off("click.shellyBackup").on("click.shellyBackup", function () { backupImport(node); });
+      $("#node-config-backup-import-cancel").off("click.shellyBackup").on("click.shellyBackup", function () { backupResetImport(node); });
+      $("#node-config-backup-delete-one").off("click.shellyBackup").on("click.shellyBackup", function () { backupDelete(node, false); });
+      $("#node-config-backup-delete-all").off("click.shellyBackup").on("click.shellyBackup", function () { backupDelete(node, true); });
+      backupResetImport(node);
+    }
     function activateConfigTab(node, name) {
       $(".shelly-config-tab-button").each(function () { $(this).toggleClass("active", $(this).attr("data-tab") === name); });
       $(".shelly-config-tab-panel").each(function () { $(this).toggle($(this).attr("data-panel") === name); });
+      if (name === "mqtt") mqttDevices(node);
+      if (name === "backups") { backupSetup(node); backupLoad(node); }
       if (name === "devices" && !node._shellyDeviceSettingsLoaded) { node._shellyDeviceSettingsLoaded = true; loadDeviceSettings(node); }
     }
 
+    var mqttFields = ["enable", "server", "topic_prefix", "client_id", "enable_control", "enable_rpc", "rpc_ntf", "status_ntf"];
+    function mqttText(node, key, vars) {
+      return text(node, "shelly-admin-config.mqtt." + key, vars || {}, key);
+    }
+    function mqttDeployHint(node) {
+      var key = node._mqttEdited ? "brokerDraftPending" : node._mqttDeploymentPending ? "brokerDeployPending" : null;
+      $("#node-config-mqtt-deploy-hint").text(key ? mqttText(node, key) : "");
+    }
+    function mqttValue(value) { return value === null || value === undefined ? "—" : String(value); }
+    function mqttTime(value) { var date = new Date(value); return isNaN(date.getTime()) ? "—" : date.toLocaleString(); }
+    function mqttTrustTarget() {
+      var host = String($("#node-config-mqtt-host").val() || "").trim().toLowerCase();
+      var port = Number($("#node-config-mqtt-port").val());
+      if (!/^(?:[a-z0-9][a-z0-9.-]*|\[[a-f0-9:]+\])$/i.test(host) || !Number.isInteger(port) || port < 1 || port > 65535) return null;
+      return host + ":" + port;
+    }
+    function mqttRenderTrust(node) {
+      var list = Array.isArray(node._mqttTrustedBrokers) ? node._mqttTrustedBrokers : [];
+      var area = $("#node-config-mqtt-trusted-list").empty();
+      if (!list.length) area.append($("<p>").text(mqttText(node, "trustEmpty")));
+      list.forEach(function (target) {
+        var row = $("<div>").css({ display: "flex", gap: "8px", alignItems: "center", marginBottom: "4px" });
+        row.append($("<code>").text(target));
+        $("<button type='button' class='red-ui-button'>").text(mqttText(node, "trustRemove")).on("click", function () {
+          node._mqttTrustedBrokers = list.filter(function (item) { return item !== target; });
+          node._mqttEdited = true; mqttDeployHint(node); mqttInvalidatePreview(node); mqttRenderTrust(node);
+        }).appendTo(row);
+        area.append(row);
+      });
+    }
+    function mqttTrustSetup(node) {
+      try { node._mqttTrustedBrokers = JSON.parse(node.mqttTrustedBrokers || "[]"); } catch (_e) { node._mqttTrustedBrokers = []; }
+      if (!Array.isArray(node._mqttTrustedBrokers)) node._mqttTrustedBrokers = [];
+      mqttRenderTrust(node);
+      $("#node-config-mqtt-trust-add").off("click.mqttTrust").on("click.mqttTrust", function () {
+        var target = mqttTrustTarget();
+        if (!target || !$("#node-config-mqtt-trust-confirm").prop("checked")) {
+          RED.notify(mqttText(node, "trustInvalid"), "warning"); return;
+        }
+        if (node._mqttTrustedBrokers.indexOf(target) < 0) node._mqttTrustedBrokers.push(target);
+        $("#node-config-mqtt-trust-confirm").prop("checked", false);
+        node._mqttEdited = true; mqttDeployHint(node); mqttInvalidatePreview(node); mqttRenderTrust(node);
+      });
+    }
+    function mqttReadGlobal(node) {
+      var raw = parseMap(node.mqttGlobal);
+      node._mqttBrokerSelected = raw.source === "node-red";
+      var values = raw.values || {};
+      $("#node-config-mqtt-host").val(raw.host || "");
+      $("#node-config-mqtt-port").val(raw.port || 1883);
+      $("#node-config-mqtt-syntax").val(raw.syntax || "name");
+      $("#node-config-mqtt-base").val(raw.base || "shellies");
+      $("#node-config-mqtt-custom").val(raw.customPrefix || "");
+      $("#node-config-mqtt-preset").val(raw.preset || "standard");
+      ["enable", "enable_control", "enable_rpc", "rpc_ntf", "status_ntf"].forEach(function (key) {
+        var standard = { enable: true, enable_control: raw.preset !== "monitoring", enable_rpc: raw.preset !== "monitoring", rpc_ntf: false, status_ntf: true };
+        $("#node-config-mqtt-" + key).prop("checked", values[key] === undefined ? standard[key] : values[key] === true);
+      });
+      node._mqttEdited = false;
+      node._mqttDeploymentPending = false;
+      node._mqttLoadedGlobal = JSON.stringify(raw);
+      mqttDeployHint(node);
+    }
+    function mqttStoreGlobal(node) {
+      if (!$("#node-config-mqtt-host").length || $("#node-config-mqtt-host").val() === undefined) return;
+      var values = {};
+      ["enable", "enable_control", "enable_rpc", "rpc_ntf", "status_ntf"].forEach(function (key) { values[key] = $("#node-config-mqtt-" + key).prop("checked") === true; });
+      node.mqttGlobal = JSON.stringify({ preset: $("#node-config-mqtt-preset").val(), host: $("#node-config-mqtt-host").val().trim(), port: Number($("#node-config-mqtt-port").val()), syntax: $("#node-config-mqtt-syntax").val(), base: $("#node-config-mqtt-base").val().trim(), customPrefix: $("#node-config-mqtt-custom").val().trim(), source: node._mqttBrokerSelected ? "node-red" : "manual", values: values });
+      node.mqttOverrides = JSON.stringify(node._mqttOverrides || {});
+      node.mqttTrustedBrokers = JSON.stringify(node._mqttTrustedBrokers || []);
+      $("#node-config-input-mqttGlobal").val(node.mqttGlobal);
+      $("#node-config-input-mqttOverrides").val(node.mqttOverrides);
+      $("#node-config-input-mqttTrustedBrokers").val(node.mqttTrustedBrokers);
+    }
+    function mqttBrokers(node) {
+      var host = $("#node-config-mqtt-broker").empty().append($("<option>").val("").text(mqttText(node, "brokerSelect")));
+      var selected = JSON.stringify([String($("#node-config-mqtt-host").val() || ""), String($("#node-config-mqtt-port").val() || "1883")]);
+      if (RED.nodes && typeof RED.nodes.eachConfig === "function") {
+        RED.nodes.eachConfig(function (broker) {
+          if (broker.type !== "mqtt-broker" || !broker.broker || !broker.port) return;
+          var name = broker.name || broker.broker + ":" + broker.port;
+          // Never read, display or copy credentials or TLS material.
+          $("<option>").val(JSON.stringify([String(broker.broker), String(broker.port)])).text(name + " · " + broker.broker + ":" + broker.port).appendTo(host);
+        });
+      }
+      if (node._mqttBrokerSelected) {
+        host.val(selected);
+        // A broker might have been removed. Its saved host/port remain valid
+        // until the operator explicitly chooses a different template.
+        if (host.val() !== selected) host.val("");
+      }
+      host.off("change.mqtt").on("change.mqtt", function () {
+        if (!$(this).val()) return;
+        var values = JSON.parse($(this).val());
+        node._mqttBrokerSelected = true;
+        node._mqttEdited = true;
+        mqttDeployHint(node);
+        mqttInvalidatePreview(node);
+        $("#node-config-mqtt-host").val(values[0]); $("#node-config-mqtt-port").val(values[1]);
+        $("#node-config-mqtt-source").text(mqttText(node, "brokerSource"));
+        mqttDeviceEditor(node);
+      });
+      $("#node-config-mqtt-host,#node-config-mqtt-port").off("input.mqttSource").on("input.mqttSource", function () {
+        if (!node._mqttBrokerSelected) return;
+        node._mqttBrokerSelected = false;
+        $("#node-config-mqtt-source").text(mqttText(node, "manualSource"));
+      });
+    }
+    // Resolve the *current editor draft*, not the last deployed MQTT JSON.
+    // This mirrors lib/mqtt-management.js profile/prefixFor/resolveFleet for
+    // visible non-secret fields. Deployed preview remains authoritative for writes.
+    function mqttSlug(value) {
+      return String(value || "").replace(/ß/g, "ss").replace(/ẞ/g, "ss").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/Ä/g, "Ae").replace(/Ö/g, "Oe").replace(/Ü/g, "Ue").normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+    }
+    function mqttSameNamedPrefix(actual, target) {
+      if (typeof actual !== "string") return false;
+      var a = actual.split("/"); var b = String(target).split("/");
+      return a.length === b.length && a.every(function (part, index) { return mqttSlug(part) === mqttSlug(b[index]); });
+    }
+    function mqttDraftPrefix(node, device) {
+      var id = String(device.id);
+      var sources = [device.configuredName, device.name, device.displayName, device.shortName, device.hostname];
+      var name = sources.map(mqttSlug).find(function (candidate) {
+        return candidate && candidate !== mqttSlug(id) && !/^(?:unknown|unbekannt|device|geraet|shelly)$/.test(candidate) &&
+          !/^(?:shelly(?:plus|pro|pm|1|2|3|4)?|bkw|device)-?[0-9a-f]{8,}$/.test(candidate) && !candidate.endsWith("-" + mqttSlug(id));
+      }) || mqttSlug(id);
+      var floor = mqttSlug(device.floor) || "unknown";
+      var base = String($("#node-config-mqtt-base").val() || "shellies").replace(/\/+$/, "");
+      var syntax = $("#node-config-mqtt-syntax").val() || "name";
+      var prefix = syntax === "id-only" ? id : syntax === "id" ? base + "/" + id : syntax === "floor-name" ? base + "/" + floor + "/" + name : syntax === "custom" ? String($("#node-config-mqtt-custom").val() || "").replace(/\{deviceName\}/g, name).replace(/\{deviceId\}/g, id).replace(/\{floor\}/g, floor) : base + "/" + name;
+      return prefix;
+    }
+    function mqttDraftValue(node, device, key) {
+      var current = node._mqttOverrides && node._mqttOverrides[device.id] || {};
+      if (Object.prototype.hasOwnProperty.call(current, key)) return { value: current[key], origin: "device" };
+      if (key === "server") {
+        var host = String($("#node-config-mqtt-host").val() || "").trim();
+        var port = $("#node-config-mqtt-port").val() || 1883;
+        return { value: host ? host + ":" + port : null, origin: node._mqttBrokerSelected ? "node-red/global" : "global" };
+      }
+      if (key === "client_id") {
+        var previous = node._mqttActual && node._mqttActual[device.id];
+        if (previous && previous.origins && previous.origins.client_id === "existing") return { value: previous.desired.client_id, origin: "existing" };
+        return { value: device.id, origin: "stable-id" };
+      }
+      if (key === "topic_prefix") {
+        var prefix = mqttDraftPrefix(node, device);
+        var peers = (node._mqttDevices || []).filter(function (entry) {
+          var override = node._mqttOverrides[entry.id] || {};
+          return entry.id !== device.id && (Object.prototype.hasOwnProperty.call(override, "topic_prefix") ? override.topic_prefix : mqttDraftPrefix(node, entry)) === prefix;
+        });
+        var resolved = peers.length ? prefix + "-" + mqttSlug(device.id) : prefix;
+        var observed = node._mqttActual && node._mqttActual[device.id];
+        if (observed && observed.origins && observed.origins.topic_prefix === "existing" &&
+            mqttSameNamedPrefix(observed.actual.topic_prefix, resolved)) return { value: observed.actual.topic_prefix, origin: "existing" };
+        return { value: resolved, origin: peers.length ? "automatic-unique" : prefix === (String($("#node-config-mqtt-base").val() || "shellies").replace(/\/+$/, "") + "/" + mqttSlug(device.id)) ? "id-fallback" : "automatic" };
+      }
+      var defaults = { enable: true, enable_control: true, enable_rpc: true, rpc_ntf: false, status_ntf: true };
+      if (key === "enable_control" || key === "enable_rpc") {
+        if ($("#node-config-mqtt-preset").val() === "monitoring") return { value: false, origin: "global" };
+      }
+      var value = $("#node-config-mqtt-" + key).prop("checked");
+      return { value: typeof value === "boolean" ? value : defaults[key], origin: "global" };
+    }
+    function mqttDisplayValue(node, value) {
+      return typeof value === "boolean" ? mqttText(node, value ? "yes" : "no") : value === null || value === undefined || value === "" ? mqttText(node, "unavailable") : String(value);
+    }
+    function mqttDraftMatchesDeployed(node, rows) {
+      return (rows || []).every(function (row) {
+        if (!row.desired) return false;
+        var device = (node._mqttDevices || []).find(function (item) { return item.id === row.id; });
+        if (!device) return false;
+        return mqttFields.filter(function (key) { return !mqttGen1(device) || ["enable", "server", "client_id"].indexOf(key) >= 0; }).every(function (key) {
+          var draft = mqttDraftValue(node, device, key).value;
+          return draft === row.desired[key];
+        });
+      });
+    }
+    function mqttDeviceEditor(node) {
+      var id = $("#node-config-mqtt-device").val();
+      var current = node._mqttOverrides[id] || {};
+      var host = $("#node-config-mqtt-device-fields").empty();
+      var device = (node._mqttDevices || []).find(function (item) { return item.id === id; });
+      if (!id || !device) return;
+      if (mqttGen1(device)) $("<p>").addClass("shelly-mqtt-advisory").text(mqttText(node, mqttGen1Supported(device) ? "gen1FieldScope" : "gen1ModelUnsupported")).appendTo(host);
+      mqttFields.forEach(function (key) {
+        if (mqttGen1(device) && ["enable", "server", "client_id"].indexOf(key) < 0) return;
+        var row = $("<div>").addClass("shelly-mqtt-override").appendTo(host);
+        $("<label>").text(mqttText(node, "field_" + key)).attr("title", mqttText(node, "field_" + key + "Help")).appendTo(row);
+        var inherit = $("<input>").attr("type", "checkbox").prop("checked", !Object.prototype.hasOwnProperty.call(current, key)).appendTo(row);
+        $("<span>").text(mqttText(node, "global")).appendTo(row);
+        var booleanField = ["enable", "enable_control", "enable_rpc", "rpc_ntf", "status_ntf"].indexOf(key) >= 0;
+        var input = booleanField ? $("<select>").append($("<option>").val("true").text(mqttText(node, "yes")), $("<option>").val("false").text(mqttText(node, "no"))) : $("<input>").attr("type", "text");
+        var effective = mqttDraftValue(node, device, key);
+        var shown = effective.value === undefined || effective.value === null ? "" : String(effective.value);
+        input.val(shown).prop("disabled", inherit.prop("checked")).appendTo(row);
+        if (booleanField) input.val(effective.value === false ? "false" : "true");
+        var actual = node._mqttActual && node._mqttActual[id] && node._mqttActual[id].actual;
+        var actualValue = actual && Object.prototype.hasOwnProperty.call(actual, key) ? actual[key] : null;
+        $("<div>").addClass("shelly-mqtt-effective").text(
+          mqttText(node, "desired") + ": " + mqttDisplayValue(node, effective.value) + " (" + mqttText(node, "origin_" + effective.origin) + ") · " +
+          mqttText(node, "current") + ": " + mqttDisplayValue(node, actualValue)
+        ).appendTo(row);
+        inherit.on("change.mqtt", function () {
+          node._mqttEdited = true; mqttDeployHint(node); mqttInvalidatePreview(node);
+          if ($(this).prop("checked")) delete current[key];
+          else current[key] = booleanField ? input.val() === "true" : input.val();
+          node._mqttOverrides[id] = current;
+          mqttDeviceEditor(node);
+        });
+        input.on("change.mqtt input.mqtt", function () {
+          if (!inherit.prop("checked")) {
+            node._mqttEdited = true; mqttDeployHint(node); mqttInvalidatePreview(node);
+            current[key] = booleanField ? input.val() === "true" : input.val();
+            node._mqttOverrides[id] = current;
+            row.find(".shelly-mqtt-effective").text(mqttText(node, "desired") + ": " + mqttDisplayValue(node, current[key]) + " (" + mqttText(node, "origin_device") + ") · " + mqttText(node, "current") + ": " + mqttDisplayValue(node, actualValue));
+          }
+        });
+      });
+    }
+    function mqttLocation(value) { return String(value || "").trim(); }
+    function mqttDeviceLabel(node, entry) {
+      return (entry.displayName || entry.name || entry.id) + " (" + entry.id + ") · " +
+        mqttText(node, "floor") + ": " + (mqttLocation(entry.floor) || mqttText(node, "unassigned")) + " · " +
+        mqttText(node, "room") + ": " + (mqttLocation(entry.room) || mqttText(node, "unassigned"));
+    }
+    function mqttGeneration(device) {
+      return device && (typeof device.generation === "number" && [2, 3, 4].indexOf(device.generation) >= 0 ||
+        typeof device.generation === "string" && /^[234]$/.test(device.generation));
+    }
+    function mqttGen1(device) { return device && (device.generation === 1 || device.generation === "1"); }
+    var mqttGen1Models = ["SHSW-1", "SHSW-PM", "SHSW-21", "SHSW-25", "SHSW-L", "SHPLG-1", "SHPLG-S", "SHDM-1", "SHDM-2", "SHRGBW2", "SHBLB-1", "SHBDUO-1"];
+    function mqttGen1Supported(device) { return mqttGen1(device) && mqttGen1Models.indexOf(String(device.modelCode || "").toUpperCase()) >= 0; }
+    function mqttInventoryEligibility(node, devices) {
+      var unsupportedGen1 = devices.filter(function (device) { return mqttGen1(device) && !mqttGen1Supported(device); }).length;
+      var unknown = devices.filter(function (device) { return !mqttGeneration(device) && !mqttGen1(device); }).length;
+      $("#node-config-mqtt-gen1-note").text(unsupportedGen1 ? mqttText(node, "gen1UnsupportedModels", { count: unsupportedGen1 }) : "").toggle(unsupportedGen1 > 0);
+      $("#node-config-mqtt-unknown-note").text(unknown ? mqttText(node, "unknownGenerationExcluded", { count: unknown }) : "").toggle(unknown > 0);
+      // Unsupported known Gen1 models stay in the selection for a read-only,
+      // reasoned result, but cannot authorize a write.
+      return devices.filter(function (device) { return mqttGeneration(device) || mqttGen1(device); });
+    }
+    function mqttGen1SelectionWarning(node, device) {
+      return mqttGen1(device) && !mqttGen1Supported(device) ? mqttText(node, "gen1ModelUnsupported") : "";
+    }
+    function mqttFilteredDevices(devices, floor, room) {
+      return (devices || []).filter(function (device) {
+        return (!floor || (floor === "__unassigned__" ? !mqttLocation(device.floor) : mqttLocation(device.floor) === floor)) &&
+          (!room || (room === "__unassigned__" ? !mqttLocation(device.room) : mqttLocation(device.room) === room));
+      });
+    }
+    /**
+     * Single place that enables/disables "Confirm write / verify". A disabled
+     * button always gets a visible, localized reason below the buttons and the
+     * same text as tooltip, so operators never face a silently disabled control.
+     * Reasons come from the local editor state and from the server preview
+     * (`blockedReasons`, see lib/mqtt-management.js).
+     */
+    function mqttApplyState(node) {
+      var button = $("#node-config-mqtt-apply");
+      var reasonBox = $("#node-config-mqtt-apply-reason");
+      if (node._mqttPreview) {
+        button.prop("disabled", false).removeAttr("title");
+        reasonBox.text(mqttText(node, "applyReady")).attr("data-state", "ready");
+        return;
+      }
+      var keys = [];
+      if (node._mqttEdited) keys.push("saveDeployBeforeWrite");
+      (Array.isArray(node._mqttBlockedReasons) ? node._mqttBlockedReasons : []).forEach(function (code) {
+        var key = "blocked_" + code;
+        if (keys.indexOf(key) < 0) keys.push(key);
+      });
+      if (!keys.length) keys.push("blocked_not-prepared");
+      var message = keys.map(function (key) { return mqttText(node, key); }).join(" ");
+      button.prop("disabled", true).attr("title", message);
+      reasonBox.text(message).attr("data-state", "blocked");
+    }
+    function mqttInvalidatePreview(node) {
+      node._mqttRevision = (node._mqttRevision || 0) + 1;
+      node._mqttPreview = null;
+      node._mqttBlockedReasons = [];
+      mqttApplyState(node);
+    }
+    function mqttRenderDevices(node) {
+      var devices = node._mqttDevices || [];
+      var floor = $("#node-config-mqtt-filter-floor").val() || "";
+      var room = $("#node-config-mqtt-filter-room").val() || "";
+      var selectedId = $("#node-config-mqtt-device").val();
+      var checked = new Set($("#node-config-mqtt-preview-selection input:checked").map(function () { return $(this).attr("data-mqtt-id"); }).get());
+      // Keep selections even while filtered out, and display their total explicitly.
+      var visible = mqttFilteredDevices(devices, floor, room);
+      var select = $("#node-config-mqtt-device").empty().append($("<option>").val("").text(mqttText(node, "selectDevice")));
+      visible.forEach(function (entry) { $("<option>").val(entry.id).text(mqttDeviceLabel(node, entry)).appendTo(select); });
+      select.val(visible.some(function (entry) { return entry.id === selectedId; }) ? selectedId : "");
+      mqttDeviceEditor(node);
+      var host = $("#node-config-mqtt-preview-selection").empty();
+      // Render all devices so a filtered selection cannot silently lose earlier choices.
+      devices.forEach(function (entry) {
+        var line = $("<label>").addClass("shelly-mqtt-option").toggle(visible.some(function (device) { return device.id === entry.id; })).appendTo(host);
+        $("<input>").attr({ type: "checkbox", "data-mqtt-id": entry.id }).prop("checked", checked.has(entry.id)).appendTo(line);
+        $("<span>").text(mqttDeviceLabel(node, entry)).appendTo(line);
+        if (mqttGen1SelectionWarning(node, entry)) $("<small>").text(mqttGen1SelectionWarning(node, entry)).appendTo(line);
+      });
+      $("#node-config-mqtt-visible-count").text(mqttText(node, "visibleCount", { visible: visible.length, total: devices.length, selected: checked.size }));
+    }
+    function mqttUpdateFilters(node) {
+      var devices = node._mqttDevices || [];
+      ["floor", "room"].forEach(function (field) {
+        var filter = $("#node-config-mqtt-filter-" + field);
+        var old = filter.val() || "";
+        var choices = Array.from(new Set(devices.map(function (device) { return mqttLocation(device[field]); }).filter(Boolean))).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }); });
+        filter.empty().append($("<option>").val("").text(mqttText(node, "all")));
+        if (devices.some(function (device) { return !mqttLocation(device[field]); })) filter.append($("<option>").val("__unassigned__").text(mqttText(node, "unassigned")));
+        choices.forEach(function (value) { $("<option>").val(value).text(value).appendTo(filter); });
+        filter.val(filter.find("option").filter(function () { return $(this).val() === old; }).length ? old : "");
+      });
+    }
+    function mqttDevices(node) {
+      if (!node.id) return;
+      var requestId = node._mqttDeviceRequestId = (node._mqttDeviceRequestId || 0) + 1;
+      $.ajax({ url: "shelly-admin/config/" + encodeURIComponent(node.id) + "/device-settings", type: "GET", dataType: "json", cache: false })
+        .done(function (data) {
+          if (requestId !== node._mqttDeviceRequestId) return;
+          // Reuse the exact configured room/floor/display name fields from the deployed inventory.
+          node._mqttDevices = mqttInventoryEligibility(node, data.devices || []);
+          mqttUpdateFilters(node);
+          mqttRenderDevices(node);
+          mqttInvalidatePreview(node);
+          $("#node-config-mqtt-source").text(mqttText(node, "inventoryLoaded"));
+        }).fail(function () { if (requestId === node._mqttDeviceRequestId) $("#node-config-mqtt-source").text(mqttText(node, "inventoryUnavailable")); });
+    }
+    // Reuse the Security/Maintenance status-card pattern: an immediately visible,
+    // accessible state banner followed by selectable per-device result details.
+    function mqttStatusCard(node, host, state, message) {
+      var box = $("<div>").addClass("shelly-view-state shelly-view-state-" + state + " shelly-mqtt-banner").attr("role", "status").text(message).appendTo(host);
+      return box;
+    }
+    function mqttStartQuery(node, requestedAt, apply) {
+      var host = $("#node-config-mqtt-preview-output");
+      // Leave the old evidence visible, but make its age unambiguous.
+      host.children().addClass("shelly-mqtt-stale").attr("aria-label", mqttText(node, "stale"));
+      if (host.children().length) $("<div>").addClass("shelly-mqtt-stale-label").text(mqttText(node, "stale")).prependTo(host);
+      var loading = $("<div>").addClass("shelly-mqtt-loading").attr("role", "status").prependTo(host);
+      $("<i>").addClass("fa fa-spinner fa-spin").attr("aria-hidden", "true").appendTo(loading);
+      $("<span>").text(mqttText(node, apply ? "writing" : "reading") + " · " + mqttText(node, "lastRead") + ": " + mqttTime(requestedAt)).appendTo(loading);
+    }
+    function mqttFailureOutput(node, code, requestedAt, httpStatus, apply, ids) {
+      var host = $("#node-config-mqtt-preview-output").empty().attr("data-state", "error");
+      mqttStatusCard(node, host, "error", mqttText(node, apply ? "writeFailed" : "readFailed"));
+      $("<div>").text(mqttText(node, "lastRead") + ": " + mqttTime(requestedAt)).appendTo(host);
+      (ids || []).forEach(function (id) {
+        var device = (node._mqttDevices || []).find(function (item) { return item.id === id; });
+        $("<div>").text(mqttText(node, "device") + ": " + (device ? mqttDeviceLabel(node, device) : id)).appendTo(host);
+      });
+      $("<div>").text(mqttText(node, "failureHint")).appendTo(host);
+      mqttTechnicalDetails(node, host, code, httpStatus);
+    }
+    function mqttTechnicalDetails(node, host, code, httpStatus) {
+      var details = $("<details>").addClass("shelly-mqtt-technical").appendTo(host);
+      $("<summary>").text(mqttText(node, "technicalDetails")).appendTo(details);
+      $("<div>").text(mqttText(node, "errorCode") + ": " + (code || "ERR_MQTT_READ")).appendTo(details);
+      if (httpStatus) $("<div>").text(mqttText(node, "httpStatus") + ": " + httpStatus).appendTo(details);
+    }
+    function mqttReadOutcome(row) {
+      return !!(row && row.actual && typeof row.actual === "object" && row.state !== "read-error" && row.state !== "unsupported");
+    }
+    function mqttDesiredIssue(node, host, data) {
+      if (!data.desiredError) return;
+      var issue = data.desiredIssue || {};
+      // Server diagnostics are determined by backend validation of the saved,
+      // deployed target, not guessed from potentially unsaved editor fields.
+      var reasons = { "missing-server": "errorMissingServer", "invalid-host": "errorInvalidHost",
+        "invalid-server-format": "errorInvalidServer", "invalid-port": "errorInvalidPort" };
+      var reasonKey = reasons[issue.reason] || "errorUnspecified";
+      var box = $("<aside>").addClass("shelly-mqtt-desired-warning").appendTo(host);
+      $("<strong>").text(mqttText(node, "desiredProblem")).appendTo(box);
+      $("<div>").text(mqttText(node, "errorSetting") + ": " + (issue.field ? mqttText(node, issue.field === "host" ? "host" : issue.field === "port" ? "port" : "field_" + issue.field) : mqttText(node, "unavailable")) + (issue.deviceId ? " (" + issue.deviceId + ")" : "")).appendTo(box);
+      $("<div>").text(mqttText(node, reasonKey)).appendTo(box);
+      if (issue.reason === "missing-server") {
+        var draftHost = String($("#node-config-mqtt-host").val() || "").trim();
+        var stored = data.deployed || {};
+        var savedOverride = issue.deviceId && stored.selectedServerOverrides && stored.selectedServerOverrides[issue.deviceId];
+        if (draftHost && !stored.globalBrokerConfigured && !savedOverride) {
+          $("<div>").addClass("shelly-mqtt-draft-warning").text(mqttText(node, "draftBrokerNotDeployed")).appendTo(box);
+        } else if (!draftHost && !stored.globalBrokerConfigured && !savedOverride) {
+          $("<div>").text(mqttText(node, "brokerNotConfigured")).appendTo(box);
+        }
+      }
+      $("<div>").text(mqttText(node, "desiredReadIndependent")).appendTo(box);
+      mqttTechnicalDetails(node, box, data.desiredError);
+    }
+    function mqttPreviewOutput(node, data, apply, requestedAt) {
+      var host = $("#node-config-mqtt-preview-output").empty();
+      var rows = data.rows || [];
+      var observedRows = apply && data.postRead ? data.postRead.rows || [] : rows;
+      var readCount = observedRows.filter(mqttReadOutcome).length;
+      var failureCount = observedRows.length - readCount;
+      // A read with unknown broker status is a partial success, never a false verified connection.
+      var statusUnknown = observedRows.some(function (row) { return mqttReadOutcome(row) && row.connected == null; });
+      var state = apply && !data.postRead ? "warning" : failureCount ? readCount ? "warning" : "error" : statusUnknown ? "warning" : "success";
+      host.attr("data-state", state);
+      var bannerKey = failureCount ? readCount ? "readPartial" : "readFailed" : statusUnknown ? "readPartial" : "readSuccess";
+      if (apply) bannerKey = "writeResult";
+      mqttStatusCard(node, host, state, mqttText(node, bannerKey));
+      // Show observations before the ancillary counters/error: the user should
+      // see device readings directly below the green read banner, without
+      // needing to find a second pane or scroll inside a clipped result box.
+      $("<div>").addClass("shelly-mqtt-read-time").text(mqttText(node, "lastRead") + ": " + mqttTime(apply && data.postRead && data.postRead.timestamp || data.timestamp || requestedAt)).appendTo(host);
+      if (!apply) {
+        var deployed = data.deployed || {};
+        $("<div>").addClass("shelly-mqtt-deployed-state").text(mqttText(node, "deployedBrokerState") + ": " +
+          mqttText(node, deployed.globalBrokerConfigured ? "deployedBrokerPresent" : "deployedBrokerMissing")).appendTo(host);
+        // A saved but undeployed draft is only detectable after a runtime read.
+        // Never infer that the actual device read failed because the desired
+        // configuration differs from the open editor.
+        node._mqttDeploymentPending = Boolean((rows.some(function (row) { return row.desired; }) && !mqttDraftMatchesDeployed(node, rows)) ||
+          (String($("#node-config-mqtt-host").val() || "").trim() && !deployed.globalBrokerConfigured));
+        mqttDeployHint(node);
+        if (node._mqttEdited || node._mqttDevices && rows.some(function (row) { return row.desired; }) && !mqttDraftMatchesDeployed(node, rows))
+          $("<div>").addClass("shelly-mqtt-draft-warning").text(mqttText(node, "unsavedDraftNotice")).appendTo(host);
+      }
+      if (apply && data.postRead) $("<strong>").text(mqttText(node, "postWriteRead")).appendTo(host);
+      rows.forEach(function (row) {
+        var observed = apply ? observedRows.find(function (entry) { return entry.id === row.id; }) : row;
+        var current = observed || row;
+        var device = (node._mqttDevices || []).find(function (item) { return item.id === row.id; });
+        var section = $("<section>").addClass("shelly-mqtt-result").appendTo(host);
+        var title = device ? mqttDeviceLabel(node, device) : row.id;
+        $("<h4>").text(title + " · " + mqttText(node, "state_" + current.state)).appendTo(section);
+        $("<div>").text(mqttText(node, "timestamp") + ": " + mqttTime(apply && data.postRead && data.postRead.timestamp || data.timestamp || requestedAt)).appendTo(section);
+        $("<div>").text(mqttText(node, "brokerConnection") + ": " + (current.connected === true ? mqttText(node, "connected") : current.connected === false ? mqttText(node, "notConnected") : mqttText(node, "connectionUnknown"))).appendTo(section);
+        if (mqttReadOutcome(current)) {
+          $("<strong>").text(mqttText(node, "current")).appendTo(section);
+          var list = $("<dl>").addClass("shelly-maintenance-fields").appendTo(section);
+          mqttFields.filter(function (key) { return current.generation !== 1 && current.generation !== "1" || ["enable", "server", "client_id"].indexOf(key) >= 0; }).forEach(function (key) {
+            $("<dt>").text(mqttText(node, "field_" + key)).appendTo(list);
+            $("<dd>").text(Object.prototype.hasOwnProperty.call(current.actual, key) ? mqttDisplayValue(node, current.actual[key]) : mqttText(node, "unavailable")).appendTo(list);
+          });
+          if (!apply && row.desired) {
+            $("<strong>").text(mqttText(node, "comparison")).appendTo(section);
+            mqttFields.filter(function (key) { return current.generation !== 1 && current.generation !== "1" || ["enable", "server", "client_id"].indexOf(key) >= 0; }).forEach(function (key) {
+              if (!Object.prototype.hasOwnProperty.call(row.desired, key)) return;
+              var isDifferent = row.changes && Object.prototype.hasOwnProperty.call(row.changes, key);
+              $("<div>").addClass(isDifferent ? "shelly-mqtt-drift" : "shelly-mqtt-sync").text(mqttText(node, "field_" + key) + ": " + mqttText(node, "current") + " " + mqttDisplayValue(node, current.actual[key]) + " → " + mqttText(node, "desired") + " " + mqttDisplayValue(node, row.desired[key]) + " · " + mqttText(node, isDifferent ? "drift" : "sync")).appendTo(section);
+            });
+          } else if (!apply) $("<div>").addClass("shelly-mqtt-advisory").text(mqttText(node, data.desiredError ? "comparisonInvalidDeployed" : "comparisonUnavailable")).appendTo(section);
+        } else {
+          $("<div>").addClass("shelly-mqtt-error-message").text(mqttText(node, current.state === "unsupported" ? "deviceUnsupported" : "deviceReadFailed")).appendTo(section);
+        }
+        if ((current.cautions || []).includes("name-id-fallback")) $("<div>").addClass("shelly-mqtt-advisory").text(mqttText(node, "nameIdFallback")).appendTo(section);
+        if ((current.cautions || []).includes("broker-alias-unverified")) $("<div>").addClass("shelly-mqtt-advisory").text(mqttText(node, "brokerAliasUnverified")).appendTo(section);
+        if (current.error || current.statusError || current.reason || row.code) mqttTechnicalDetails(node, section, current.error || current.statusError || row.code || current.reason);
+        if (apply) {
+          $("<div>").text(mqttText(node, "verification") + ": " + mqttText(node, "state_" + row.state)).appendTo(section);
+          $("<div>").text(mqttText(node, "pendingRestart") + ": " + mqttDisplayValue(node, row.state === "restart-required")).appendTo(section);
+          if (!observed) $("<div>").text(mqttText(node, "postReadUnavailable")).appendTo(section);
+        }
+      });
+      var fields = $("<dl>").addClass("shelly-maintenance-fields shelly-mqtt-summary").appendTo(host);
+      function detail(title, value) { $("<dt>").text(mqttText(node, title)).appendTo(fields); $("<dd>").text(value).appendTo(fields); }
+      detail("selectionCount", String(Math.max(rows.length, observedRows.length)));
+      if (apply && !data.postRead) detail("readSummary", mqttText(node, "postReadUnavailable"));
+      else detail("readSummary", mqttText(node, "readSummaryValue", { success: readCount, failed: failureCount }));
+      detail("canApply", mqttText(node, apply ? "result" : data.canApply ? "canApply" : "cannotApply"));
+      if (data.expiresInSeconds) detail("previewExpires", String(data.expiresInSeconds) + " " + mqttText(node, "seconds"));
+      mqttDesiredIssue(node, host, data);
+    }
+    function mqttPreview(node, apply, prepareWrite) {
+      var ids = $("#node-config-mqtt-preview-selection input:checked").map(function () { return $(this).attr("data-mqtt-id"); }).get();
+      if (!ids.length) {
+        mqttFailureOutput(node, "ERR_MQTT_SELECTION", new Date().toISOString(), null, apply);
+        RED.notify(mqttText(node, "selectRequired"), "warning"); return;
+      }
+      if (prepareWrite && node._mqttEdited) { RED.notify(mqttText(node, "saveDeployBeforeWrite"), "warning"); return; }
+      if (!apply && !prepareWrite && node._mqttPreview) {
+        // A read-only request revokes the server token; never leave an old
+        // local Apply authorization around while starting a new read.
+        mqttInvalidatePreview(node);
+      }
+      var body = { action: apply ? "apply" : prepareWrite ? "preview" : "read", ids: ids };
+      if (apply) {
+        if (node._mqttEdited) { RED.notify(mqttText(node, "saveDeployBeforeWrite"), "warning"); return; }
+        if (!node._mqttPreview || JSON.stringify(ids) !== JSON.stringify(node._mqttPreview.ids)) { RED.notify(mqttText(node, "newPreview"), "warning"); return; }
+        if (!window.confirm(mqttText(node, "writeConfirm"))) return;
+        // Separate confirmation for any real broker change, including aliases.
+        var brokerChanges = (node._mqttPreview.rows || []).filter(function (row) {
+          return row.changes && Object.prototype.hasOwnProperty.call(row.changes, "server");
+        });
+        if (brokerChanges.length) {
+          var brokerText = mqttText(node, "brokerChangeConfirm") || "Confirm MQTT broker change?";
+          if (!window.confirm(brokerText + "\n" + brokerChanges.map(function (row) {
+            return row.id + ": " + row.changes.server.current + " -> " + row.changes.server.desired;
+          }).join("\n"))) return;
+          body.confirmBrokerChange = true;
+        }
+        body.confirm = true;
+        body.fingerprint = node._mqttPreview.fingerprint;
+        body.confirmReboot = window.confirm(mqttText(node, "rebootConfirm"));
+        node._mqttPreview = null;
+        mqttApplyState(node);
+      }
+      var requestedAt = new Date().toISOString();
+      var revision = node._mqttRevision || 0;
+      var requestId = ++node._mqttPreviewRequestId;
+      node._mqttPreview = null;
+      if (!apply) { node._mqttActual = {}; mqttDeviceEditor(node); }
+      mqttApplyState(node);
+      mqttStartQuery(node, requestedAt, apply);
+      $.ajax({ url: "shelly-admin/config/" + encodeURIComponent(node.id) + "/mqtt/" + body.action, type: "POST", contentType: "application/json", dataType: "json", cache: false, data: JSON.stringify(body), headers: { "X-Requested-With": "XMLHttpRequest" } })
+        .done(function (data) {
+          if (requestId !== node._mqttPreviewRequestId) return;
+          if (!apply && (revision !== (node._mqttRevision || 0) || JSON.stringify(ids) !== JSON.stringify($("#node-config-mqtt-preview-selection input:checked").map(function () { return $(this).attr("data-mqtt-id"); }).get()))) {
+            mqttInvalidatePreview(node);
+            mqttFailureOutput(node, "ERR_MQTT_SELECTION_CHANGED", requestedAt, null, false, ids);
+            return;
+          }
+          if (!apply) {
+            // Populate observed identities BEFORE comparing draft and runtime.
+            // Otherwise the old stable-ID draft can wrongly report pending
+            // changes against an already configured MQTT client ID/topic.
+            node._mqttActual = Object.fromEntries((data.rows || []).map(function (row) { return [row.id, row]; }));
+            (node._mqttDevices || []).forEach(function (device) {
+              var result = node._mqttActual[device.id];
+              if (result && result.configuredName) device.configuredName = result.configuredName;
+            });
+            var draftMatches = !node._mqttDevices || mqttDraftMatchesDeployed(node, data.rows);
+            node._mqttPreview = prepareWrite && !node._mqttEdited && data.canApply && data.fingerprint && draftMatches ? { ids: ids, fingerprint: data.fingerprint, rows: data.rows || [] } : null;
+            if (prepareWrite && data.canApply && !draftMatches) RED.notify(mqttText(node, "saveDeployBeforeWrite"), "warning");
+          }
+          if (!apply) {
+            node._mqttBlockedReasons = node._mqttPreview ? [] : (prepareWrite
+              ? (Array.isArray(data.blockedReasons) && data.blockedReasons.length ? data.blockedReasons.filter(function (code) { return code !== "read-only-request"; }) : [])
+              : ["read-only-request"]);
+            if (prepareWrite && !node._mqttPreview && data.canApply && !draftMatches) node._mqttBlockedReasons.push("draft-mismatch");
+            if (prepareWrite && !node._mqttPreview && !node._mqttBlockedReasons.length) node._mqttBlockedReasons.push("unknown");
+          }
+          mqttApplyState(node);
+          if (!apply) {
+            node._mqttActual = Object.fromEntries((data.rows || []).map(function (row) { return [row.id, row]; }));
+            (node._mqttDevices || []).forEach(function (device) {
+              var result = node._mqttActual[device.id];
+              if (result && result.configuredName) device.configuredName = result.configuredName;
+            });
+            mqttDeviceEditor(node);
+            mqttPreviewOutput(node, data, false, requestedAt);
+            return;
+          }
+          // Every write result is immediately followed by a fresh RPC read via
+          // the read-permission endpoint. Keep the write result visible while
+          // showing the latest observed values; never silently re-authorize Apply.
+          $.ajax({ url: "shelly-admin/config/" + encodeURIComponent(node.id) + "/mqtt/read", type: "POST", contentType: "application/json", dataType: "json", cache: false,
+            data: JSON.stringify({ action: "read", ids: ids }), headers: { "X-Requested-With": "XMLHttpRequest" } })
+            .done(function (observed) {
+              if (requestId !== node._mqttPreviewRequestId) return;
+              data.postRead = observed;
+              node._mqttActual = Object.fromEntries((observed.rows || []).map(function (row) { return [row.id, row]; }));
+              mqttDeviceEditor(node);
+              node._mqttPreview = null;
+              mqttApplyState(node);
+              mqttPreviewOutput(node, data, true, requestedAt);
+            }).fail(function () {
+              if (requestId !== node._mqttPreviewRequestId) return;
+              mqttPreviewOutput(node, data, true, requestedAt);
+              $("<div>").addClass("shelly-view-state").text(mqttText(node, "postReadUnavailable")).appendTo($("#node-config-mqtt-preview-output"));
+            });
+        }).fail(function (xhr) {
+          if (requestId !== node._mqttPreviewRequestId) return;
+          if (!apply && revision !== (node._mqttRevision || 0)) {
+            mqttFailureOutput(node, "ERR_MQTT_SELECTION_CHANGED", requestedAt, null, false, ids);
+            return;
+          }
+          node._mqttPreview = null;
+          mqttApplyState(node);
+          var code = (xhr.responseJSON && xhr.responseJSON.error && xhr.responseJSON.error.code) || "ERR_MQTT_REQUEST";
+          var errorText = mqttText(node, "requestFailed", { code: code });
+          mqttFailureOutput(node, code, requestedAt, xhr.status, apply, ids);
+          if (apply) {
+            // An unsuccessful apply can still have changed earlier devices.
+            // Refresh actual state even when the overall request is rejected.
+            $.ajax({ url: "shelly-admin/config/" + encodeURIComponent(node.id) + "/mqtt/read", type: "POST", contentType: "application/json", dataType: "json", cache: false,
+              data: JSON.stringify({ action: "read", ids: ids }), headers: { "X-Requested-With": "XMLHttpRequest" } })
+              .done(function (observed) {
+                if (requestId !== node._mqttPreviewRequestId) return;
+                node._mqttActual = Object.fromEntries((observed.rows || []).map(function (row) { return [row.id, row]; }));
+                mqttDeviceEditor(node);
+                mqttPreviewOutput(node, observed, false, requestedAt);
+                mqttStatusCard(node, $("#node-config-mqtt-preview-output"), "error", errorText);
+                node._mqttPreview = null;
+                mqttApplyState(node);
+              }).fail(function () { if (requestId === node._mqttPreviewRequestId) $("<div>").addClass("shelly-mqtt-advisory").text(mqttText(node, "postReadUnavailable")).appendTo($("#node-config-mqtt-preview-output")); });
+          }
+        });
+    }
+
+    if (typeof window !== "undefined") window.shellyAdminMqttEditor = { filteredDevices: mqttFilteredDevices, deviceLabel: mqttDeviceLabel, draftValue: mqttDraftValue, draftPrefix: mqttDraftPrefix, displayValue: mqttDisplayValue, render: mqttDeviceEditor, preview: mqttPreview, previewOutput: mqttPreviewOutput, inventoryEligibility: mqttInventoryEligibility, saveGlobal: mqttStoreGlobal, loadGlobal: mqttReadGlobal, brokers: mqttBrokers, deployHint: mqttDeployHint };
     RED.nodes.registerType("shelly-admin-config", {
       category: "config",
       defaults: {
@@ -662,6 +1540,7 @@
         firmwareCheckTimeoutMs: { value: 2500, validate: optionalNumber() },
         firmwarePolicy: { value: "stable" },
         showBetaFirmwareNotices: { value: false },
+        firmwareNotificationFrequency: { value: "daily" },
         monitoringEnabled: { value: true },
         pollIntervalSeconds: { value: 60, validate: optionalNumber() },
         offlineDetectionEnabled: { value: true },
@@ -676,6 +1555,9 @@
         detailLevel: { value: "normal" },
         deviceClassSettings: { value: "{}" },
         deviceSettings: { value: "{}" },
+        mqttGlobal: { value: "{}" },
+        mqttOverrides: { value: "{}" },
+        mqttTrustedBrokers: { value: "[]" },
         deviceCategories: { value: JSON.stringify({ schema: "shelly-admin.device-categories/1", categories: defaultCategories }) },
         scheduledRebootEnabled: { value: false },
         scheduledRebootIntervalDays: { value: 7, validate: optionalNumber() },
@@ -751,6 +1633,41 @@
       label: function () { return this.name || text(this, "shelly-admin-config.label.default", {}, "Shelly administration"); },
       oneditprepare: function () {
         var node = this;
+        // The edit dialog DOM is recreated on every open: rebind the Backups
+        // tab and drop any file kept in memory from a previous dialog.
+        node._backupBound = false;
+        node._backupImport = null;
+        node._backupRecoveryEnvelope = null;
+        node._mqttOverrides = parseMap(node.mqttOverrides);
+        mqttReadGlobal(node);
+        mqttTrustSetup(node);
+        mqttBrokers(node);
+        node._mqttPreview = null;
+        node._mqttPreviewRequestId = 0;
+        node._mqttActual = {};
+        $("#node-config-mqtt-preview-output").empty().removeAttr("data-state");
+        mqttApplyState(node);
+        $("#node-config-mqtt-preset").off("change.mqtt").on("change.mqtt", function () {
+          var preset = $(this).val();
+          if (preset === "custom") return;
+          var monitoring = preset === "monitoring";
+          $("#node-config-mqtt-enable").prop("checked", true);
+          $("#node-config-mqtt-enable_control,#node-config-mqtt-enable_rpc").prop("checked", !monitoring);
+          $("#node-config-mqtt-rpc_ntf").prop("checked", false);
+          $("#node-config-mqtt-status_ntf").prop("checked", true);
+      });
+      $("#node-config-mqtt-device").off("change.mqtt").on("change.mqtt", function () { mqttDeviceEditor(node); });
+        $("#node-config-mqtt-refresh").off("click.mqtt").on("click.mqtt", function () { mqttDevices(node); });
+        $("#node-config-mqtt-filter-floor,#node-config-mqtt-filter-room").off("change.mqtt").on("change.mqtt", function () { mqttRenderDevices(node); });
+        $("#node-config-mqtt-filters-reset").off("click.mqtt").on("click.mqtt", function () { $("#node-config-mqtt-filter-floor,#node-config-mqtt-filter-room").val(""); mqttRenderDevices(node); });
+        $("#node-config-mqtt-preview-selection").off("change.mqtt").on("change.mqtt", "input[type=checkbox]", function () { mqttInvalidatePreview(node); var total = $("#node-config-mqtt-preview-selection input:checked").length; var visible = $("#node-config-mqtt-preview-selection label:visible").length; $("#node-config-mqtt-visible-count").text(mqttText(node, "visibleCount", { visible: visible, total: (node._mqttDevices || []).length, selected: total })); });
+        $("#node-config-mqtt-broker,#node-config-mqtt-host,#node-config-mqtt-port,#node-config-mqtt-syntax,#node-config-mqtt-base,#node-config-mqtt-custom,#node-config-mqtt-preset,#node-config-mqtt-enable,#node-config-mqtt-enable_control,#node-config-mqtt-enable_rpc,#node-config-mqtt-rpc_ntf,#node-config-mqtt-status_ntf").off("change.mqttInvalidate input.mqttInvalidate").on("change.mqttInvalidate input.mqttInvalidate", function () { node._mqttEdited = true; mqttDeployHint(node); mqttInvalidatePreview(node); mqttDeviceEditor(node); });
+        $("#node-config-mqtt-reset").off("click.mqtt").on("click.mqtt", function () {
+          var id = $("#node-config-mqtt-device").val(); if (id) { delete node._mqttOverrides[id]; node._mqttEdited = true; mqttDeployHint(node); mqttInvalidatePreview(node); mqttDeviceEditor(node); }
+        });
+        $("#node-config-mqtt-preview").off("click.mqtt").on("click.mqtt", function () { mqttPreview(node, false, false); });
+        $("#node-config-mqtt-prepare").off("click.mqtt").on("click.mqtt", function () { mqttPreview(node, false, true); });
+        $("#node-config-mqtt-apply").off("click.mqtt").on("click.mqtt", function () { mqttPreview(node, true); });
         node._shellyCategories = parseCategories(node.deviceCategories);
         node._shellyClassSettings = parseMap(node.deviceClassSettings);
         node._shellyDeviceSettings = parseMap(node.deviceSettings);
@@ -861,11 +1778,19 @@
         refreshCategoryControls(node, node._shellyCategories[0] && node._shellyCategories[0].id);
         activateConfigTab(node, "general");
       },
+      oneditcancel: function () {
+        // Never keep backup bytes or key envelopes after the dialog closes.
+        this._backupImport = null;
+        this._backupRecoveryEnvelope = null;
+      },
       oneditsave: function () {
+        this._backupImport = null;
+        this._backupRecoveryEnvelope = null;
         // Capture the live controls explicitly. This is deliberately separated
         // from default population so a save can never reapply false/home.arpa
         // over values the user selected in the editor.
         persistNewConfigValues(this);
+        mqttStoreGlobal(this);
         persistNumericValues(this);
         this.deviceClassSettings = JSON.stringify(this._shellyClassSettings || {});
         Object.keys(this._shellyDeviceSettings || {}).forEach(function (deviceId) {
@@ -891,29 +1816,21 @@
 
     .shelly-type-filter{flex:0 1 280px;width:280px;max-width:100%;min-width:0}.shelly-type-filter-trigger{width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis}.shelly-type-filter-menu{left:0;right:auto;width:100%;min-width:100%;max-width:100%;box-sizing:border-box}.shelly-type-filter-option{white-space:normal;box-sizing:border-box;align-items:flex-start}.shelly-type-filter-option span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;min-width:0}
     .shelly-config-inline-help{margin:-4px 0 12px 105px;max-width:calc(70% - 5px);line-height:1.35}.shelly-config-inline-help code{white-space:normal;overflow-wrap:anywhere}.shelly-category-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.shelly-category-summary{margin:6px 0 10px;color:#555}.shelly-category-current{border:1px solid var(--red-ui-form-input-border-color,#ccd7e1);border-left:4px solid #4b8bcb;border-radius:5px;padding:12px;margin:10px 0 14px;background:var(--red-ui-secondary-background,#fff)}.shelly-category-current .form-row{margin-bottom:10px}.shelly-category-primary{width:min(100%,520px);font-weight:600;min-height:34px}.shelly-category-critical-help{display:block;color:var(--red-ui-tertiary-text-color,#666);font-size:12px;margin:3px 0 0 105px}.shelly-category-management{border-top:1px solid #ccd7e1;margin-top:14px;padding-top:10px}.shelly-category-management .form-row{margin-bottom:9px}.shelly-category-hint{color:var(--red-ui-tertiary-text-color,#666);font-size:12px;margin:5px 0 12px}.shelly-category-critical-check{vertical-align:middle;width:auto!important}@media(max-width:600px){.shelly-config-inline-help{margin-left:0;max-width:none}.shelly-category-critical-help{margin-left:0}}
-    .shelly-device-section{border-top:1px solid var(--red-ui-form-input-border-color,#ccd7e1);padding-top:8px;margin-top:13px}.shelly-device-section h4{font-size:1.08em;margin:6px 0 12px}.shelly-device-section .form-row{margin-bottom:10px}.shelly-device-toolbar #node-config-device-sort{max-width:145px}#node-config-device-settings-status:empty{display:none}
+    .shelly-mqtt-options label{display:block;margin:7px 0}.shelly-mqtt-options input{width:auto}.shelly-mqtt-override{display:grid;grid-template-columns:150px 18px 130px minmax(100px,1fr);gap:6px;align-items:center;padding:4px;border-bottom:1px solid #ddd}.shelly-mqtt-override input[type=checkbox]{width:auto}.shelly-mqtt-selection{max-height:180px;overflow:auto;border:1px solid #bbb;padding:8px;margin-bottom:10px}.shelly-mqtt-option{display:block}.shelly-mqtt-filter-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:10px}.shelly-mqtt-filter-toolbar label{display:flex;flex-direction:column;flex:1 1 145px;min-width:0}.shelly-mqtt-filter-toolbar select{width:100%;max-width:100%}#node-config-mqtt-device{max-width:100%}.shelly-mqtt-option input{width:auto}.shelly-mqtt-preview-output{max-height:none;overflow:visible;overflow-wrap:anywhere;margin-top:10px;padding:0 10px;border:1px solid var(--red-ui-form-input-border-color,#ccd7e1);border-radius:4px}.shelly-mqtt-preview-output:empty{display:none}.shelly-mqtt-preview-output div{padding:3px 0;border-bottom:1px solid #eee}
+    #node-config-mqtt-preview-output .shelly-mqtt-banner{font-weight:700;text-align:left;margin:8px 0;padding:12px;border-left:5px solid}#node-config-mqtt-preview-output .shelly-mqtt-loading{display:flex;gap:8px;align-items:center;background:var(--red-ui-secondary-background,#eff6ff);padding:12px;border-left:5px solid #2563eb;font-weight:700}.shelly-mqtt-banner.shelly-view-state-success{background:#dcfce7;color:#166534;border-color:#15803d}.shelly-mqtt-banner.shelly-view-state-warning{background:#fef3c7;color:#92400e;border-color:#d97706}.shelly-mqtt-banner.shelly-view-state-error{background:#fee2e2;color:#991b1b;border-color:#b91c1c}.shelly-mqtt-stale{opacity:.5}.shelly-mqtt-stale-label{font-weight:700;color:#92400e}.shelly-mqtt-technical{margin:6px 0;padding:6px;background:var(--red-ui-secondary-background,#f3f4f6)}.shelly-mqtt-technical summary{cursor:pointer}.shelly-mqtt-error-message,.shelly-mqtt-drift{color:#b45309;font-weight:600}.shelly-mqtt-advisory{padding:8px;background:var(--red-ui-secondary-background,#f3f4f6)}
+    .shelly-mqtt-effective{grid-column:4;overflow-wrap:anywhere;font-size:.9em;opacity:.85;padding-bottom:5px}.shelly-mqtt-summary,.shelly-mqtt-result dl{display:grid;grid-template-columns:minmax(145px,1fr) minmax(0,2fr);gap:4px 12px}.shelly-mqtt-summary dt,.shelly-mqtt-result dt{font-weight:600}.shelly-mqtt-summary dd,.shelly-mqtt-result dd{margin:0;overflow-wrap:anywhere}.shelly-mqtt-result{border-top:1px solid #ccc;padding:8px 0}.shelly-mqtt-result strong{display:block;margin:5px 0}.shelly-mqtt-desired-warning{background:#fff7dc;border-left:5px solid #c17e09;padding:10px;margin:10px 0}.shelly-mqtt-desired-warning strong{display:block}#node-config-mqtt-deploy-hint:empty{display:none}.shelly-mqtt-read-time{font-size:.93em;color:var(--red-ui-primary-text-color,#333)}#node-config-mqtt-preview-output,#node-config-mqtt-preview-output *{-webkit-user-select:text;user-select:text}    .shelly-device-section{border-top:1px solid var(--red-ui-form-input-border-color,#ccd7e1);padding-top:8px;margin-top:13px}.shelly-device-section h4{font-size:1.08em;margin:6px 0 12px}.shelly-device-section .form-row{margin-bottom:10px}.shelly-device-toolbar #node-config-device-sort{max-width:145px}#node-config-device-settings-status:empty{display:none}
+    .shelly-backup-card{border:1px solid var(--red-ui-form-input-border-color,#ccd7e1);border-radius:6px;padding:10px 12px;margin:12px 0}.shelly-backup-card h4{margin:2px 0 8px;display:flex;align-items:center;gap:6px}.shelly-backup-card h5{margin:14px 0 6px}.shelly-backup-step{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#2563eb;color:#fff;font-size:.85em}.shelly-backup-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.shelly-backup-toolbar input{flex:1 1 200px;min-width:0}.shelly-backup-status{padding:8px 10px;border-left:5px solid;margin:8px 0;white-space:pre-line}.shelly-backup-status.shelly-view-state-success{background:#dcfce7;color:#166534;border-color:#15803d}.shelly-backup-status.shelly-view-state-warning{background:#fef3c7;color:#92400e;border-color:#d97706}.shelly-backup-status.shelly-view-state-error{background:#fee2e2;color:#991b1b;border-color:#b91c1c}.shelly-backup-status.shelly-backup-busy{background:var(--red-ui-secondary-background,#eff6ff);border-color:#2563eb}.shelly-backup-note{background:#fff7dc;border-left:5px solid #c17e09;padding:8px 10px;color:#5b4200}.shelly-backup-check{display:block;width:auto!important;margin:8px 0}.shelly-backup-check input{width:auto;margin-right:6px}.shelly-backup-dl{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:4px 12px;margin:8px 0}.shelly-backup-dl dt{font-weight:600}.shelly-backup-dl dd{margin:0;overflow-wrap:anywhere}
   </style>
   <div class="shelly-config-tabs" role="tablist">
     <button type="button" class="red-ui-button shelly-config-tab-button active" data-tab="general" data-i18n="shelly-admin-config.tab.general"></button>
+    <button type="button" class="red-ui-button shelly-config-tab-button" data-tab="security" data-i18n="shelly-admin-config.tab.security"></button>
     <button type="button" class="red-ui-button shelly-config-tab-button" data-tab="devices" data-i18n="shelly-admin-config.tab.deviceSettings"></button>
+    <button type="button" class="red-ui-button shelly-config-tab-button" data-tab="mqtt" data-i18n="shelly-admin-config.tab.mqtt"></button>
+    <button type="button" class="red-ui-button shelly-config-tab-button" data-tab="backups" data-i18n="shelly-admin-config.tab.backups"></button>
   </div>
   <div class="shelly-config-tab-panel" data-panel="general">
   <h3 data-i18n="shelly-admin-config.group.identity"></h3>
   <div class="form-row"><label for="node-config-input-name"><i class="fa fa-tag"></i> <span data-i18n="shelly-admin-config.label.name"></span></label><input type="text" id="node-config-input-name"></div>
-  <div class="form-row"><label for="node-config-input-username"><i class="fa fa-user"></i> <span data-i18n="shelly-admin-config.label.username"></span></label><input type="text" id="node-config-input-username" placeholder="admin"></div>
-  <div class="form-row"><label for="node-config-input-password"><i class="fa fa-lock"></i> <span data-i18n="shelly-admin-config.label.password"></span></label><input type="password" id="node-config-input-password"></div>
-  <div class="form-row"><label for="node-config-input-protocol" data-i18n="shelly-admin-config.label.protocol"></label><select id="node-config-input-protocol"><option value="http" data-i18n="shelly-admin-config.option.transportHttp"></option><option value="https" data-i18n="shelly-admin-config.option.transportHttps"></option><option value="auto" data-i18n="shelly-admin-config.option.transportAuto"></option></select></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.protocol"></div>
-  <div class="form-row"><label for="node-config-input-tlsRejectUnauthorized" data-i18n="shelly-admin-config.label.tlsRejectUnauthorized"></label><input type="checkbox" id="node-config-input-tlsRejectUnauthorized" style="width:auto"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.tlsRejectUnauthorized"></div>
-  <div class="form-row"><label for="node-config-input-tlsCa" data-i18n="shelly-admin-config.label.tlsCa"></label><textarea id="node-config-input-tlsCa" rows="3" style="width:70%" data-i18n="[placeholder]shelly-admin-config.placeholder.tlsCa"></textarea></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.tlsCa"></div>
-  <div class="form-row"><label for="node-config-input-tlsFingerprint256" data-i18n="shelly-admin-config.label.tlsFingerprint256"></label><input type="text" id="node-config-input-tlsFingerprint256" data-i18n="[placeholder]shelly-admin-config.placeholder.tlsFingerprint256"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.tlsFingerprint256"></div>
-  <div class="form-row"><label for="node-config-input-credentialProfiles" data-i18n="shelly-admin-config.label.credentialProfiles"></label><textarea id="node-config-input-credentialProfiles" rows="3" style="width:70%" placeholder='{"garage":{"username":"admin","password":"...","protocol":"https"}}'></textarea></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.credentialProfiles"></div>
-  <div class="form-row"><label for="node-config-input-deviceCredentials" data-i18n="shelly-admin-config.label.deviceCredentials"></label><textarea id="node-config-input-deviceCredentials" rows="3" style="width:70%" placeholder='{"shelly-id":"garage"}'></textarea></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.deviceCredentials"></div>
   <h3 data-i18n="shelly-admin-config.group.discovery"></h3>
   <div class="form-row"><label for="node-config-input-targets"><i class="fa fa-sitemap"></i> <span data-i18n="shelly-admin-config.label.targets"></span></label><textarea id="node-config-input-targets" rows="4" style="width:70%" data-i18n="[placeholder]shelly-admin-config.placeholder.targets"></textarea></div>
   <div class="form-row"><label for="node-config-input-autoSubnets"><span data-i18n="shelly-admin-config.label.autoSubnets"></span></label><input type="checkbox" id="node-config-input-autoSubnets" style="width:auto"></div>
@@ -923,6 +1840,8 @@
   <div class="form-row"><label for="node-config-input-firmwareCheckTimeoutMs"><span data-i18n="shelly-admin-config.label.firmwareCheckTimeoutMs"></span></label><input type="number" id="node-config-input-firmwareCheckTimeoutMs" min="250" max="60000" step="250"></div>
   <div class="form-row"><label for="node-config-input-firmwarePolicy"><span data-i18n="shelly-admin-config.label.firmwarePolicy"></span></label><select id="node-config-input-firmwarePolicy"><option value="stable" data-i18n="shelly-admin-config.option.stableOnly"></option><option value="allow-beta" data-i18n="shelly-admin-config.option.allowBeta"></option><option value="disabled" data-i18n="shelly-admin-config.option.noAutomaticUpdates"></option></select></div>
   <div class="form-row"><label for="node-config-input-showBetaFirmwareNotices"><span data-i18n="shelly-admin-config.label.showBetaFirmwareNotices"></span></label><input type="checkbox" id="node-config-input-showBetaFirmwareNotices" style="width:auto"></div>
+  <div class="form-row"><label for="node-config-input-firmwareNotificationFrequency"><span data-i18n="shelly-admin-config.label.firmwareNotificationFrequency"></span></label><select id="node-config-input-firmwareNotificationFrequency"><option value="always" data-i18n="shelly-admin-config.option.notifyAlways"></option><option value="daily" data-i18n="shelly-admin-config.option.notifyDaily"></option><option value="once" data-i18n="shelly-admin-config.option.notifyOnce"></option></select></div>
+  <div class="form-tips" data-i18n="shelly-admin-config.tip.firmwareNotificationFrequency"></div>
   <h3 data-i18n="shelly-admin-config.group.monitoring"></h3>
   <div class="form-row"><label for="node-config-input-monitoringEnabled"><span data-i18n="shelly-admin-config.label.monitoringEnabled"></span></label><input type="checkbox" id="node-config-input-monitoringEnabled" style="width:auto"></div>
   <div class="form-row"><label for="node-config-input-pollIntervalSeconds"><span data-i18n="shelly-admin-config.label.pollIntervalSeconds"></span></label><input type="number" id="node-config-input-pollIntervalSeconds" min="10" max="86400"></div>
@@ -966,31 +1885,6 @@
   <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.backupChunkSize"></div>
   <div class="form-row"><label for="node-config-input-backupRebootTimeoutSeconds" data-i18n="shelly-admin-config.label.backupRebootTimeoutSeconds"></label><input type="number" id="node-config-input-backupRebootTimeoutSeconds" min="10" max="600"></div>
   <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.backupRebootTimeoutSeconds"></div>
-  <h3 data-i18n="shelly-admin-config.group.tlsAutomation"></h3>
-  <div class="form-row"><label for="node-config-input-tlsAutomationEnabled" data-i18n="shelly-admin-config.label.tlsAutomationEnabled"></label><input type="checkbox" id="node-config-input-tlsAutomationEnabled" style="width:auto"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.tlsAutomationEnabled"></div>
-  <div class="form-row"><label for="node-config-input-pkiSocketPath" data-i18n="shelly-admin-config.label.pkiSocketPath"></label><input type="text" id="node-config-input-pkiSocketPath"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiSocketPath"></div>
-  <div class="form-row"><label for="node-config-input-pkiCaPath" data-i18n="shelly-admin-config.label.pkiCaPath"></label><input type="text" id="node-config-input-pkiCaPath"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiCaPath"></div>
-  <div class="form-row"><label for="node-config-input-pkiDnsSuffix" data-i18n="shelly-admin-config.label.pkiDnsSuffix"></label><input type="text" id="node-config-input-pkiDnsSuffix"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiDnsSuffix"></div>
-  <div class="form-row"><label for="node-config-input-pkiIncludeIpSan" data-i18n="shelly-admin-config.label.pkiIncludeIpSan"></label><input type="checkbox" id="node-config-input-pkiIncludeIpSan" style="width:auto"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiIncludeIpSan"></div>
-  <div class="form-row"><label for="node-config-input-pkiValidDays" data-i18n="shelly-admin-config.label.pkiValidDays"></label><input type="number" id="node-config-input-pkiValidDays" min="7" max="825"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiValidDays"></div>
-  <div class="form-row"><label for="node-config-input-pkiRenewBeforeDays" data-i18n="shelly-admin-config.label.pkiRenewBeforeDays"></label><input type="number" id="node-config-input-pkiRenewBeforeDays" min="1" max="365"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiRenewBeforeDays"></div>
-  <div class="form-row"><label for="node-config-input-pkiChunkSize" data-i18n="shelly-admin-config.label.pkiChunkSize"></label><input type="number" id="node-config-input-pkiChunkSize" min="512" max="4096"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiChunkSize"></div>
-  <div class="form-row"><label for="node-config-input-pkiRebootTimeoutSeconds" data-i18n="shelly-admin-config.label.pkiRebootTimeoutSeconds"></label><input type="number" id="node-config-input-pkiRebootTimeoutSeconds" min="10" max="600"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiRebootTimeoutSeconds"></div>
-  <div class="form-row"><label for="node-config-input-pkiHandshakeTimeoutSeconds" data-i18n="shelly-admin-config.label.pkiHandshakeTimeoutSeconds"></label><input type="number" id="node-config-input-pkiHandshakeTimeoutSeconds" min="1" max="60"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiHandshakeTimeoutSeconds"></div>
-  <div class="form-row"><label for="node-config-input-pkiBrokerTimeoutSeconds" data-i18n="shelly-admin-config.label.pkiBrokerTimeoutSeconds"></label><input type="number" id="node-config-input-pkiBrokerTimeoutSeconds" min="1" max="120"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiBrokerTimeoutSeconds"></div>
-  <div class="form-row"><label for="node-config-input-pkiRequireFreshBackup" data-i18n="shelly-admin-config.label.pkiRequireFreshBackup"></label><input type="checkbox" id="node-config-input-pkiRequireFreshBackup" style="width:auto"></div>
-  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiRequireFreshBackup"></div>
   <div class="form-row"><label for="node-config-input-configurationSnapshotsEnabled" data-i18n="shelly-admin-config.label.configurationSnapshotsEnabled"></label><input type="checkbox" id="node-config-input-configurationSnapshotsEnabled" style="width:auto"></div>
   <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.configurationSnapshotsEnabled"></div>
   <div class="form-row"><label for="node-config-input-configurationMaxSnapshots" data-i18n="shelly-admin-config.label.configurationMaxSnapshots"></label><input type="number" id="node-config-input-configurationMaxSnapshots" min="2" max="100"></div>
@@ -1031,6 +1925,165 @@
   <div class="form-row"><label for="node-config-input-temperatureCooldownMinutes"><span data-i18n="shelly-admin-config.label.temperatureCooldownMinutes"></span></label><input type="number" id="node-config-input-temperatureCooldownMinutes"></div>
   <div class="form-row"><label for="node-config-input-policies"><i class="fa fa-shield"></i> <span data-i18n="shelly-admin-config.label.policies"></span></label><textarea id="node-config-input-policies" rows="8" style="width:70%;font-family:monospace"></textarea></div>
   <div class="form-tips"><span data-i18n="shelly-admin-config.tip.policySafety"></span></div>
+  </div>
+  <div class="shelly-config-tab-panel" data-panel="security" style="display:none" role="tabpanel">
+    <h3 data-i18n="shelly-admin-config.group.connectionSecurity"></h3>
+  <div class="form-row"><label for="node-config-input-username"><i class="fa fa-user"></i> <span data-i18n="shelly-admin-config.label.username"></span></label><input type="text" id="node-config-input-username" placeholder="admin"></div>
+  <div class="form-row"><label for="node-config-input-password"><i class="fa fa-lock"></i> <span data-i18n="shelly-admin-config.label.password"></span></label><input type="password" id="node-config-input-password"></div>
+  <div class="form-row"><label for="node-config-input-protocol" data-i18n="shelly-admin-config.label.protocol"></label><select id="node-config-input-protocol"><option value="http" data-i18n="shelly-admin-config.option.transportHttp"></option><option value="https" data-i18n="shelly-admin-config.option.transportHttps"></option><option value="auto" data-i18n="shelly-admin-config.option.transportAuto"></option></select></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.protocol"></div>
+  <div class="form-row"><label for="node-config-input-tlsRejectUnauthorized" data-i18n="shelly-admin-config.label.tlsRejectUnauthorized"></label><input type="checkbox" id="node-config-input-tlsRejectUnauthorized" style="width:auto"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.tlsRejectUnauthorized"></div>
+  <div class="form-row"><label for="node-config-input-tlsCa" data-i18n="shelly-admin-config.label.tlsCa"></label><textarea id="node-config-input-tlsCa" rows="3" style="width:70%" data-i18n="[placeholder]shelly-admin-config.placeholder.tlsCa"></textarea></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.tlsCa"></div>
+  <div class="form-row"><label for="node-config-input-tlsFingerprint256" data-i18n="shelly-admin-config.label.tlsFingerprint256"></label><input type="text" id="node-config-input-tlsFingerprint256" data-i18n="[placeholder]shelly-admin-config.placeholder.tlsFingerprint256"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.tlsFingerprint256"></div>
+  <div class="form-row"><label for="node-config-input-credentialProfiles" data-i18n="shelly-admin-config.label.credentialProfiles"></label><textarea id="node-config-input-credentialProfiles" rows="3" style="width:70%" placeholder='{"garage":{"username":"admin","password":"...","protocol":"https"}}'></textarea></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.credentialProfiles"></div>
+  <div class="form-row"><label for="node-config-input-deviceCredentials" data-i18n="shelly-admin-config.label.deviceCredentials"></label><textarea id="node-config-input-deviceCredentials" rows="3" style="width:70%" placeholder='{"shelly-id":"garage"}'></textarea></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.deviceCredentials"></div>
+  <h3 data-i18n="shelly-admin-config.group.tlsAutomation"></h3>
+  <div class="form-row"><label for="node-config-input-tlsAutomationEnabled" data-i18n="shelly-admin-config.label.tlsAutomationEnabled"></label><input type="checkbox" id="node-config-input-tlsAutomationEnabled" style="width:auto"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.tlsAutomationEnabled"></div>
+  <div class="form-row"><label for="node-config-input-pkiSocketPath" data-i18n="shelly-admin-config.label.pkiSocketPath"></label><input type="text" id="node-config-input-pkiSocketPath"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiSocketPath"></div>
+  <div class="form-row"><label for="node-config-input-pkiCaPath" data-i18n="shelly-admin-config.label.pkiCaPath"></label><input type="text" id="node-config-input-pkiCaPath"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiCaPath"></div>
+  <div class="form-row"><label for="node-config-input-pkiDnsSuffix" data-i18n="shelly-admin-config.label.pkiDnsSuffix"></label><input type="text" id="node-config-input-pkiDnsSuffix"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiDnsSuffix"></div>
+  <div class="form-row"><label for="node-config-input-pkiIncludeIpSan" data-i18n="shelly-admin-config.label.pkiIncludeIpSan"></label><input type="checkbox" id="node-config-input-pkiIncludeIpSan" style="width:auto"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiIncludeIpSan"></div>
+  <div class="form-row"><label for="node-config-input-pkiValidDays" data-i18n="shelly-admin-config.label.pkiValidDays"></label><input type="number" id="node-config-input-pkiValidDays" min="7" max="825"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiValidDays"></div>
+  <div class="form-row"><label for="node-config-input-pkiRenewBeforeDays" data-i18n="shelly-admin-config.label.pkiRenewBeforeDays"></label><input type="number" id="node-config-input-pkiRenewBeforeDays" min="1" max="365"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiRenewBeforeDays"></div>
+  <div class="form-row"><label for="node-config-input-pkiChunkSize" data-i18n="shelly-admin-config.label.pkiChunkSize"></label><input type="number" id="node-config-input-pkiChunkSize" min="512" max="4096"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiChunkSize"></div>
+  <div class="form-row"><label for="node-config-input-pkiRebootTimeoutSeconds" data-i18n="shelly-admin-config.label.pkiRebootTimeoutSeconds"></label><input type="number" id="node-config-input-pkiRebootTimeoutSeconds" min="10" max="600"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiRebootTimeoutSeconds"></div>
+  <div class="form-row"><label for="node-config-input-pkiHandshakeTimeoutSeconds" data-i18n="shelly-admin-config.label.pkiHandshakeTimeoutSeconds"></label><input type="number" id="node-config-input-pkiHandshakeTimeoutSeconds" min="1" max="60"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiHandshakeTimeoutSeconds"></div>
+  <div class="form-row"><label for="node-config-input-pkiBrokerTimeoutSeconds" data-i18n="shelly-admin-config.label.pkiBrokerTimeoutSeconds"></label><input type="number" id="node-config-input-pkiBrokerTimeoutSeconds" min="1" max="120"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiBrokerTimeoutSeconds"></div>
+  <div class="form-row"><label for="node-config-input-pkiRequireFreshBackup" data-i18n="shelly-admin-config.label.pkiRequireFreshBackup"></label><input type="checkbox" id="node-config-input-pkiRequireFreshBackup" style="width:auto"></div>
+  <div class="form-tips shelly-config-inline-help" data-i18n="shelly-admin-config.help.pkiRequireFreshBackup"></div>
+  </div>
+  <div class="shelly-config-tab-panel" data-panel="mqtt" style="display:none">
+    <h3><span data-i18n="shelly-admin-config.mqtt.heading"></span></h3>
+    <p class="form-tips"><span data-i18n="shelly-admin-config.mqtt.intro"></span></p>
+    <p id="node-config-mqtt-gen1-note" class="shelly-mqtt-advisory" role="status" style="display:none"></p>
+    <p id="node-config-mqtt-unknown-note" class="shelly-mqtt-advisory" role="status" style="display:none"></p>
+    <div class="form-row"><label for="node-config-mqtt-broker"><span data-i18n="shelly-admin-config.mqtt.broker"></span></label><select id="node-config-mqtt-broker"></select></div>
+    <div class="form-row"><label for="node-config-mqtt-host"><span data-i18n="shelly-admin-config.mqtt.host"></span></label><input id="node-config-mqtt-host" placeholder="203.0.113.11"></div>
+    <div class="form-row"><label for="node-config-mqtt-port"><span data-i18n="shelly-admin-config.mqtt.port"></span></label><input id="node-config-mqtt-port" type="number" min="1" max="65535" value="1883"></div>
+    <p class="form-tips shelly-mqtt-broker-help" data-i18n="shelly-admin-config.mqtt.brokerUpdateDeployHelp"></p>
+    <div class="form-row shelly-mqtt-trust" style="border:1px solid #94a3b8;padding:10px;border-radius:6px">
+      <strong class="shelly-mqtt-trust-title" data-i18n="shelly-admin-config.mqtt.trustTitle"></strong>
+      <p class="form-tips shelly-mqtt-trust-help" data-i18n="shelly-admin-config.mqtt.trustHelp"></p>
+      <div id="node-config-mqtt-trusted-list" aria-live="polite"></div>
+      <label style="display:block;width:auto"><input type="checkbox" id="node-config-mqtt-trust-confirm" style="width:auto"> <span data-i18n="shelly-admin-config.mqtt.trustConfirm"></span></label>
+      <button type="button" class="red-ui-button" id="node-config-mqtt-trust-add"><span data-i18n="shelly-admin-config.mqtt.trustAdd"></span></button>
+    </div>
+    <p id="node-config-mqtt-deploy-hint" class="shelly-mqtt-desired-warning" role="status" aria-live="polite"></p>
+    <div class="form-row"><label for="node-config-mqtt-syntax"><span data-i18n="shelly-admin-config.mqtt.syntax"></span></label><select id="node-config-mqtt-syntax"><option value="name">shellies/{deviceName}</option><option value="id">shellies/{deviceId}</option><option value="floor-name">shellies/{floor}/{deviceName}</option><option value="id-only">{deviceId}</option><option value="custom" data-i18n="shelly-admin-config.mqtt.custom"></option></select></div>
+    <div class="form-row"><label for="node-config-mqtt-base"><span data-i18n="shelly-admin-config.mqtt.base"></span></label><input id="node-config-mqtt-base" value="shellies"></div>
+    <div class="form-row"><label for="node-config-mqtt-custom"><span data-i18n="shelly-admin-config.mqtt.customPrefix"></span></label><input id="node-config-mqtt-custom" placeholder="shellies/{deviceName}"></div>
+    <div class="form-row"><label for="node-config-mqtt-preset"><span data-i18n="shelly-admin-config.mqtt.preset"></span></label><select id="node-config-mqtt-preset"><option value="standard">Standard</option><option value="monitoring" data-i18n="shelly-admin-config.mqtt.monitoring"></option><option value="custom" data-i18n="shelly-admin-config.mqtt.custom"></option></select></div>
+    <div class="form-tips"><span data-i18n="shelly-admin-config.mqtt.profileHelp"></span></div>
+    <section class="shelly-mqtt-options">
+      <label><input id="node-config-mqtt-enable" type="checkbox"> <span data-i18n="shelly-admin-config.mqtt.enable"></span> <small><span data-i18n="shelly-admin-config.mqtt.enableHelp"></span></small></label>
+      <label><input id="node-config-mqtt-enable_control" type="checkbox"> <span data-i18n="shelly-admin-config.mqtt.enable_control"></span> <small><span data-i18n="shelly-admin-config.mqtt.enable_controlHelp"></span></small></label>
+      <label><input id="node-config-mqtt-enable_rpc" type="checkbox"> <span data-i18n="shelly-admin-config.mqtt.enable_rpc"></span> <small><span data-i18n="shelly-admin-config.mqtt.enable_rpcHelp"></span></small></label>
+      <label><input id="node-config-mqtt-rpc_ntf" type="checkbox"> <span data-i18n="shelly-admin-config.mqtt.rpc_ntf"></span> <small><span data-i18n="shelly-admin-config.mqtt.rpc_ntfHelp"></span></small></label>
+      <label><input id="node-config-mqtt-status_ntf" type="checkbox"> <span data-i18n="shelly-admin-config.mqtt.status_ntf"></span> <small><span data-i18n="shelly-admin-config.mqtt.status_ntfHelp"></span></small></label>
+    </section>
+    <p class="form-tips"><span data-i18n="shelly-admin-config.mqtt.prefixHelp"></span></p>
+    <p class="form-tips"><strong><span data-i18n="shelly-admin-config.mqtt.experimental"></span></strong> <span data-i18n="shelly-admin-config.mqtt.experimentalHelp"></span></p>
+    <h3><span data-i18n="shelly-admin-config.mqtt.overrides"></span></h3>
+    <div class="shelly-mqtt-filter-toolbar">
+      <label for="node-config-mqtt-filter-floor"><span data-i18n="shelly-admin-config.mqtt.filterFloor"></span><select id="node-config-mqtt-filter-floor"></select></label>
+      <label for="node-config-mqtt-filter-room"><span data-i18n="shelly-admin-config.mqtt.filterRoom"></span><select id="node-config-mqtt-filter-room"></select></label>
+      <button type="button" id="node-config-mqtt-filters-reset" class="red-ui-button"><span data-i18n="shelly-admin-config.mqtt.clearFilters"></span></button>
+    </div>
+    <div class="form-row"><label for="node-config-mqtt-device"><span data-i18n="shelly-admin-config.mqtt.device"></span></label><select id="node-config-mqtt-device"></select><button type="button" id="node-config-mqtt-refresh" class="red-ui-button"><span data-i18n="shelly-admin-config.mqtt.refresh"></span></button></div>
+    <p class="form-tips"><span data-i18n="shelly-admin-config.mqtt.inheritHelp"></span></p>
+    <div id="node-config-mqtt-device-fields"></div>
+    <button type="button" id="node-config-mqtt-reset" class="red-ui-button"><span data-i18n="shelly-admin-config.mqtt.reset"></span></button>
+    <h3><span data-i18n="shelly-admin-config.mqtt.previewHeading"></span></h3>
+    <div id="node-config-mqtt-source" class="form-tips" aria-live="polite"></div>
+    <p id="node-config-mqtt-visible-count" class="form-tips" aria-live="polite"></p>
+    <p class="form-tips" data-i18n="shelly-admin-config.mqtt.filterSelectionHelp"></p>
+    <div id="node-config-mqtt-preview-selection" class="shelly-mqtt-selection" role="group" data-i18n="[aria-label]shelly-admin-config.mqtt.previewSelection"></div>
+    <button type="button" class="red-ui-button" id="node-config-mqtt-preview"><span data-i18n="shelly-admin-config.mqtt.read"></span></button>
+    <button type="button" class="red-ui-button" id="node-config-mqtt-prepare"><span data-i18n="shelly-admin-config.mqtt.prepareWrite"></span></button>
+    <button type="button" class="red-ui-button" id="node-config-mqtt-apply"><span data-i18n="shelly-admin-config.mqtt.apply"></span></button>
+    <p id="node-config-mqtt-apply-reason" class="form-tips shelly-mqtt-apply-reason" role="status" aria-live="polite"></p>
+    <div id="node-config-mqtt-preview-output" aria-live="polite" aria-atomic="false" class="shelly-mqtt-preview-output" role="region" data-i18n="[aria-label]shelly-admin-config.mqtt.resultsHeading"></div>
+    <p class="form-tips"><span data-i18n="shelly-admin-config.mqtt.rebootHelp"></span></p>
+    <textarea id="node-config-input-mqttGlobal" style="display:none"></textarea>
+    <textarea id="node-config-input-mqttOverrides" style="display:none"></textarea>
+    <textarea id="node-config-input-mqttTrustedBrokers" style="display:none"></textarea>
+  </div>
+  <div class="shelly-config-tab-panel" data-panel="backups" style="display:none" role="tabpanel">
+    <h3 data-i18n="shelly-admin-config.backup.heading"></h3>
+    <p class="form-tips" data-i18n="shelly-admin-config.backup.intro"></p>
+    <p class="shelly-backup-note" data-i18n="shelly-admin-config.backup.deployNote"></p>
+
+    <section class="shelly-backup-card">
+      <h4><span class="shelly-backup-step">1</span> <span data-i18n="shelly-admin-config.backup.listHeading"></span></h4>
+      <div class="shelly-backup-toolbar">
+        <input type="search" id="node-config-backup-filter" data-i18n="[placeholder]shelly-admin-config.backup.filter" autocomplete="off">
+        <button type="button" class="red-ui-button" id="node-config-backup-refresh"><i class="fa fa-refresh"></i> <span data-i18n="shelly-admin-config.backup.refresh"></span></button>
+      </div>
+      <div class="form-row"><label for="node-config-backup-select" data-i18n="shelly-admin-config.backup.select"></label><select id="node-config-backup-select" style="width:100%"></select></div>
+      <p id="node-config-backup-list-status" class="shelly-backup-status" role="status" aria-live="polite" style="display:none"></p>
+      <div id="node-config-backup-details" style="display:none"></div>
+    </section>
+
+    <section class="shelly-backup-card">
+      <h4><span class="shelly-backup-step">2</span> <span data-i18n="shelly-admin-config.backup.exportHeading"></span></h4>
+      <p class="form-tips" data-i18n="shelly-admin-config.backup.exportHelp"></p>
+      <button type="button" class="red-ui-button" id="node-config-backup-download" disabled><i class="fa fa-download"></i> <span data-i18n="shelly-admin-config.backup.download"></span></button>
+      <p id="node-config-backup-plain-note" class="form-tips" style="display:none" data-i18n="shelly-admin-config.backup.plainNote"></p>
+      <p id="node-config-backup-recovery-unavailable" class="shelly-backup-note" style="display:none" data-i18n="shelly-admin-config.backup.recoveryUnavailable"></p>
+      <div id="node-config-backup-recovery-section" style="display:none">
+        <h5 data-i18n="shelly-admin-config.backup.recoveryHeading"></h5>
+        <p class="form-tips" data-i18n="shelly-admin-config.backup.recoveryHelp"></p>
+        <div class="form-row"><label for="node-config-backup-pass1" data-i18n="shelly-admin-config.backup.pass1"></label><input type="password" id="node-config-backup-pass1" autocomplete="new-password" spellcheck="false"></div>
+        <div class="form-row"><label for="node-config-backup-pass2" data-i18n="shelly-admin-config.backup.pass2"></label><input type="password" id="node-config-backup-pass2" autocomplete="new-password" spellcheck="false"></div>
+        <label class="shelly-backup-check"><input type="checkbox" id="node-config-backup-recovery-ack"> <span data-i18n="shelly-admin-config.backup.recoveryAck"></span></label>
+        <button type="button" class="red-ui-button" id="node-config-backup-recovery" disabled><i class="fa fa-key"></i> <span data-i18n="shelly-admin-config.backup.recoveryButton"></span></button>
+        <p id="node-config-backup-recovery-reason" class="form-tips" role="status" aria-live="polite"></p>
+      </div>
+      <p id="node-config-backup-export-status" class="shelly-backup-status" role="status" aria-live="polite" style="display:none"></p>
+    </section>
+
+    <section class="shelly-backup-card">
+      <h4><span class="shelly-backup-step">3</span> <span data-i18n="shelly-admin-config.backup.importHeading"></span></h4>
+      <p class="form-tips" data-i18n="shelly-admin-config.backup.importHelp"></p>
+      <div class="form-row"><label for="node-config-backup-file" data-i18n="shelly-admin-config.backup.file"></label><input type="file" id="node-config-backup-file" accept=".shellybackup,application/json"></div>
+      <p id="node-config-backup-import-status" class="shelly-backup-status" role="status" aria-live="polite" style="display:none"></p>
+      <div id="node-config-backup-inspect-result" style="display:none"></div>
+      <div id="node-config-backup-import-step2" style="display:none">
+        <div id="node-config-backup-key-row">
+          <p class="form-tips" data-i18n="shelly-admin-config.backup.keyHelp"></p>
+          <div class="form-row"><label for="node-config-backup-key-file" data-i18n="shelly-admin-config.backup.keyFile"></label><input type="file" id="node-config-backup-key-file" accept=".json,application/json"></div>
+          <div class="form-row"><label for="node-config-backup-import-pass" data-i18n="shelly-admin-config.backup.importPass"></label><input type="password" id="node-config-backup-import-pass" autocomplete="off" spellcheck="false"></div>
+        </div>
+        <p class="shelly-backup-note" data-i18n="shelly-admin-config.backup.importWarning"></p>
+        <label class="shelly-backup-check"><input type="checkbox" id="node-config-backup-import-ack"> <span data-i18n="shelly-admin-config.backup.importAck"></span></label>
+        <button type="button" class="red-ui-button primary" id="node-config-backup-import" disabled><i class="fa fa-upload"></i> <span data-i18n="shelly-admin-config.backup.importButton"></span></button>
+        <button type="button" class="red-ui-button" id="node-config-backup-import-cancel"><span data-i18n="shelly-admin-config.backup.importCancel"></span></button>
+        <p id="node-config-backup-import-reason" class="form-tips" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+  <section class="shelly-backup-card" style="margin:12px 0">
+    <h4 data-i18n="shelly-admin-config.backup.deleteHeading"></h4>
+    <label class="shelly-backup-check"><input id="node-config-backup-keep-one" type="checkbox" checked> <span data-i18n="shelly-admin-config.backup.keepOne"></span></label>
+    <button type="button" class="red-ui-button" id="node-config-backup-delete-one" data-i18n="shelly-admin-config.backup.deleteOne"></button>
+    <button type="button" class="red-ui-button" id="node-config-backup-delete-all" data-i18n="shelly-admin-config.backup.deleteAll"></button>
+    <p id="node-config-backup-delete-status" role="status" aria-live="polite"></p>
+  </section>
   </div>
   <div class="shelly-config-tab-panel" data-panel="devices" style="display:none">
     <div class="form-tips" data-i18n="shelly-admin-config.deviceSettings.help"></div>

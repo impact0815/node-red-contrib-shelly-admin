@@ -113,6 +113,19 @@ module.exports = function registerShellyAdminMaintenance(RED) {
         safeNodeCall(node, "send", [null, output(msg, "shelly-admin/maintenance/lifecycle", result), null]);
         return result;
       }
+      // Read-only repository overview. Runs even while a maintenance run is
+      // active because it neither contacts devices nor changes any state.
+      if (requestedAction === "backup-list") {
+        try {
+          const result = await node.admin.runtime.listBackups({ deviceId: typeof msg.deviceId === "string" ? msg.deviceId : undefined, limit: msg.limit });
+          safeNodeCall(node, "send", [output(msg, "shelly-admin/maintenance/backup-list", result), null, null]);
+          return result;
+        } catch (error) {
+          const serialized = publicError(error, { operation: "maintenance" });
+          sendError(node, msg, serialized, text);
+          return { accepted: false, error: serialized };
+        }
+      }
       if (requestedAction === "status") {
         const result = node.admin.runtime.operationStatus("maintenance");
         safeNodeCall(node, "send", [output(msg, "shelly-admin/maintenance/status", result), null, null]);
@@ -172,6 +185,11 @@ module.exports = function registerShellyAdminMaintenance(RED) {
           // setting was true, which could stop a fleet run after one device.
           failFast: msg.failFast !== undefined ? msg.failFast === true : config.failFast === true,
           encrypt: msg.encrypt !== false,
+          // Fleet backup (1.1.0): only evaluated with allowAll and no msg.devices.
+          backupScope: msg.backupScope,
+          includeCritical: msg.includeCritical === true,
+          confirmCritical: msg.confirmCritical === true,
+          keepPerDevice: msg.keepPerDevice,
           backupRef: msg.backupRef,
           snapshotId: msg.snapshotId,
           setBaseline: msg.setBaseline === true,

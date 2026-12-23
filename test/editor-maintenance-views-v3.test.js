@@ -216,7 +216,8 @@ test("English and German maintenance catalogs name tabs, filters and unavailable
   const de = JSON.parse(fs.readFileSync(path.join(root, "nodes", "locales", "de", "shelly-admin-maintenance.json"), "utf8"))["shelly-admin-maintenance"];
   assert.deepEqual(Object.values(en.tabs), ["Settings", "Current Status", "Device Overview", "History", "Security"]);
   assert.deepEqual(Object.values(de.tabs), ["Einstellungen", "Aktueller Status", "Geräteübersicht", "Historie", "Sicherheit"]);
-  assert.deepEqual(Object.keys(en.filters), ["label", "all", "updateAvailable", "error", "offline", "updated", "skipped"]);
+  assert.deepEqual(Object.keys(en.filters).slice(0, 7), ["label", "all", "updateAvailable", "error", "offline", "updated", "skipped"]);
+  assert.ok(en.filters.rebootDue && de.filters.rebootDue && en.filters.tlsVerified && de.filters.tlsVerified && en.filters.tlsMissing && de.filters.tlsMissing);
   assert.equal(en.common.unavailable, "Not available");
   assert.equal(de.common.unavailable, "Nicht verfügbar");
 });

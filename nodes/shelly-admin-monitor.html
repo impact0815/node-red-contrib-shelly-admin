@@ -253,6 +253,39 @@
       $("<div>").addClass("shelly-view-state shelly-view-state-" + state).text(message).appendTo(host);
       return host;
     }
+    // Acknowledgement controls for one finding card. The state is stored
+    // centrally in the runtime and shared with the dashboard (message action
+    // "finding-ack"). Acknowledging hides a finding from the active list and
+    // the warning counters only; findings, history and safety checks remain.
+    function findingAckButton(node, host, item) {
+      if (!item || !item.id) return;
+      var row = $("<div>").addClass("shelly-finding-actions").appendTo(host);
+      function send(mode, button) {
+        row.find("button").prop("disabled", true);
+        $.ajax({ url: "shelly-admin/nodes/" + encodeURIComponent(node.id) + "/action", type: "POST", contentType: "application/json", dataType: "json",
+          headers: { "X-Requested-With": "XMLHttpRequest" }, data: JSON.stringify({ action: "finding-ack", findingId: item.id, mode: mode }) })
+          .done(function () {
+            RED.notify(mode === "clear" ? label(node, "ack.undone", "Acknowledgement removed; the finding is active again.", "Quittierung aufgehoben; der Befund ist wieder aktiv.")
+              : mode === "accepted" ? label(node, "ack.accepted", "Finding accepted. A new occurrence or a higher severity is reported again.", "Befund akzeptiert. Ein neues Ereignis oder eine höhere Schwere wird wieder gemeldet.")
+              : label(node, "ack.seen", "Marked as seen. It is shown again when it recurs or becomes more severe.", "Als gesehen markiert. Er erscheint wieder, wenn er erneut auftritt oder schwerer wird."), "success");
+            loadFindings(node, true); loadDevices(node, true);
+          })
+          .fail(function (xhr) {
+            var body = xhr.responseJSON || {};
+            var code = body.error && body.error.code || (xhr.status === 401 || xhr.status === 403 ? "ERR_PERMISSION" : xhr.status === 0 ? "ERR_NETWORK" : "ERR_FINDING_ACK");
+            RED.notify(label(node, "ack.failed", "Acknowledgement failed", "Quittierung fehlgeschlagen") + " (" + code + ")", "error");
+            row.find("button").prop("disabled", false);
+          });
+      }
+      if (item.acknowledged) {
+        var ack = item.acknowledgement || {};
+        $("<span>").addClass("shelly-finding-ack-note").text((ack.mode === "accepted" ? label(node, "ack.acceptedLabel", "Accepted", "Akzeptiert") : label(node, "ack.seenLabel", "Seen", "Gesehen")) + " · " + timestampText(node, ack.timestamp)).appendTo(row);
+        $("<button type='button' class='red-ui-button red-ui-button-small'>").text(label(node, "ack.undo", "Undo acknowledgement", "Quittierung aufheben")).appendTo(row).on("click", function () { send("clear"); });
+        return;
+      }
+      $("<button type='button' class='red-ui-button red-ui-button-small'>").attr("title", label(node, "ack.seenHelp", "Hide until this finding recurs or becomes more severe.", "Ausblenden, bis der Befund erneut auftritt oder schwerer wird.")).text(label(node, "ack.markSeen", "Mark as seen", "Als gesehen markieren")).appendTo(row).on("click", function () { send("seen"); });
+      $("<button type='button' class='red-ui-button red-ui-button-small'>").attr("title", label(node, "ack.acceptHelp", "Remove this occurrence; a new occurrence is reported again.", "Aktuelles Ereignis entfernen; ein neues Ereignis wird wieder gemeldet.")).text(label(node, "ack.accept", "Accept", "Akzeptieren")).appendTo(row).on("click", function () { send("accepted"); });
+    }
     function renderFindings(node, result) {
       var host = $("#node-input-current-findings").empty().attr("data-state", result.actionableEmpty ? "empty" : "ready");
       $("<div>").addClass("shelly-findings-summary").text(german() ? result.summaryTextDe || result.summaryText || "" : result.summaryText || "").appendTo(host);
@@ -269,12 +302,18 @@
       ];
       var shown = 0;
       groups.forEach(function (group) {
-        var cards = result.cards && result.cards[group[0]] || [];
+        var cards = (result.cards && result.cards[group[0]] || []).filter(function (card) { return !card.acknowledged; });
         if (!cards.length) return;
         shown += cards.length;
         $("<h4>").text(group[1] + " (" + cards.length + ")").appendTo(host);
-        cards.forEach(function (card) { renderCard(node, host, card, false); });
+        cards.forEach(function (card) { renderCard(node, host, card, false); if (card.severity === "warning" || card.severity === "critical") findingAckButton(node, host, card); });
       });
+      var acknowledged = result.acknowledgedFindings || [];
+      if (acknowledged.length) {
+        var box = $("<details>").addClass("shelly-acknowledged-findings").appendTo(host);
+        $("<summary>").text(label(node, "ack.section", "Acknowledged findings", "Quittierte Befunde") + " (" + acknowledged.length + ")").appendTo(box);
+        acknowledged.forEach(function (card) { renderCard(node, box, card, false); findingAckButton(node, box, card); });
+      }
       if (!shown && !result.actionableEmpty) {
         $("<div>").addClass("shelly-view-state shelly-view-state-empty").text(label(node, "findings.empty", "No current actionable findings.", "Keine aktuellen handlungsrelevanten Befunde.")).appendTo(host);
       }
@@ -346,7 +385,8 @@
       addDeviceField(node, fields, label(node, "devices.nextReboot", "Next planned reboot", "Nächster geplanter Neustart"), timestampText(node, reboot.scheduledFor));
       addDeviceField(node, fields, label(node, "devices.ram", "Free RAM", "Freier RAM"), details.resources && details.resources.ramFreePct, details.resources && details.resources.ramFreePct === null ? "" : "%");
       addDeviceField(node, fields, label(node, "devices.filesystem", "Free filesystem", "Freies Dateisystem"), details.resources && details.resources.fsFreePct, details.resources && details.resources.fsFreePct === null ? "" : "%");
-      renderDeviceSection(node, host, label(node, "devices.activeFindings", "Active findings", "Aktive Befunde"), details.activeFindings || [], function (section, item) { renderCard(node, section, item, false); }, label(node, "devices.noActive", "No active findings.", "Keine aktiven Befunde."));
+      renderDeviceSection(node, host, label(node, "devices.activeFindings", "Active findings", "Aktive Befunde"), details.activeFindings || [], function (section, item) { renderCard(node, section, item, false); findingAckButton(node, section, item); }, label(node, "devices.noActive", "No active findings.", "Keine aktiven Befunde."));
+      if ((details.acknowledgedFindings || []).length) renderDeviceSection(node, host, label(node, "ack.section", "Acknowledged findings", "Quittierte Befunde"), details.acknowledgedFindings, function (section, item) { renderCard(node, section, item, false); findingAckButton(node, section, item); }, "");
       var baselines = Object.keys(details.baselines || {}).map(function (metric) { return { metric: metric, value: details.baselines[metric] }; });
       renderDeviceSection(node, host, label(node, "devices.baselines", "Available baselines", "Verfügbare Baselines"), baselines, function (section, item) {
         var row = $("<div>").addClass("shelly-baseline-row").appendTo(section);
@@ -528,6 +568,10 @@
     .shelly-finding-badge { font-size:.78em; font-weight:700; text-transform:uppercase; padding:2px 6px; border:1px solid currentColor; border-radius:10px; }
     .shelly-finding-device { margin-top:4px; opacity:.8; }
     .shelly-finding-card p { margin:6px 0; }
+    .shelly-finding-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:-2px 0 10px 0; }
+    .shelly-finding-ack-note { font-size:0.9em; opacity:0.8; }
+    .shelly-acknowledged-findings { margin-top:12px; }
+    .shelly-acknowledged-findings summary { cursor:pointer; font-weight:600; }
     .shelly-finding-meta, .shelly-device-fields { display:grid; grid-template-columns:minmax(105px,auto) 1fr; gap:3px 8px; margin:6px 0 0; font-size:.9em; }
     .shelly-finding-meta dt, .shelly-device-fields dt { font-weight:600; }
     .shelly-finding-meta dd, .shelly-device-fields dd { margin:0; overflow-wrap:anywhere; }

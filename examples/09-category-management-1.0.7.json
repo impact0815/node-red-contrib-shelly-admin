@@ -82,7 +82,7 @@
     "type": "comment",
     "z": "f107000000000001",
     "name": "1 · Select category: one highlighted selector",
-    "info": "In Categories & Devices → Category configuration, Select category is the highlighted primary selector. It controls Category name, Mark as critical, Category policies: [category], and Assigned devices & maintenance. The stable ID, not the display name, controls legacy protection: renaming original critical to Gen1 leaves its flag on, while naming a new category Critical does not automatically turn it on.\n\nDE: Im Reiter Kategorien & Geräte unter Kategoriekonfiguration die Kategorie auswählen. Kategoriename, Als kritisch markieren, Kategorierichtlinien und Zugeordnete Geräte & Wartung folgen dieser Auswahl. Gerätekonfiguration: Gerät auswählen → Geräteidentität & Standort → Kategoriezuordnung → Gerätespezifische Richtlinien → Gerätestatus & Wartung. Auf Kategorienebene Allgemeine Einstellungen verwenden; auf Geräteebene Kategorieeinstellungen verwenden.",
+    "info": "In Categories & Devices → Category configuration, Select category is the highlighted primary selector. It controls Category name, Mark as critical, Category policies: [category], and Assigned devices & maintenance. The stable ID, not the display name, controls legacy protection: renaming original critical to Gen1 leaves its flag on, while naming a new category Critical does not automatically turn it on. Device configuration contains Select device, Device identity & location, Category assignment, Device-specific policies, and Device status & maintenance.",
     "x": 300,
     "y": 60,
     "wires": []
@@ -92,7 +92,7 @@
     "type": "comment",
     "z": "f107000000000001",
     "name": "2 · Add from defaults or another category",
-    "info": "In Add, reorder or delete categories enter a name, choose General defaults or a source category, then Add. The new category is selected immediately. Copying an existing category also copies the Dashboard Critical flag, but not the source device assignment, ID, overrides, history or runtime state. This example has five categories and no device assignments or credentials.\n\nDE: Im Reiter Kategorien & Geräte unter Kategoriekonfiguration die Kategorie auswählen. Kategoriename, Als kritisch markieren, Kategorierichtlinien und Zugeordnete Geräte & Wartung folgen dieser Auswahl. Gerätekonfiguration: Gerät auswählen → Geräteidentität & Standort → Kategoriezuordnung → Gerätespezifische Richtlinien → Gerätestatus & Wartung. Auf Kategorienebene Allgemeine Einstellungen verwenden; auf Geräteebene Kategorieeinstellungen verwenden.",
+    "info": "In Add, reorder or delete categories enter a name, choose General defaults or a source category, then Add. The new category is selected immediately. Copying an existing category also copies the Dashboard Critical flag, but not the source device assignment, ID, overrides, history or runtime state. This example has five categories and no device assignments or credentials.",
     "x": 320,
     "y": 110,
     "wires": []
@@ -102,7 +102,7 @@
     "type": "comment",
     "z": "f107000000000001",
     "name": "3 · Move, delete, or transfer occupied category",
-    "info": "The highlighted Select category choice is the same category targeted by Move up, Move down and Delete. Transfer devices is hidden until Delete is clicked on a category with assigned devices. Choose a different target and confirm again. Save/Deploy persists IDs and the independent dashboardCritical field in the existing deviceCategories format; at most 10 categories and at least one must remain.\n\nDE: Im Reiter Kategorien & Geräte unter Kategoriekonfiguration die Kategorie auswählen. Kategoriename, Als kritisch markieren, Kategorierichtlinien und Zugeordnete Geräte & Wartung folgen dieser Auswahl. Gerätekonfiguration: Gerät auswählen → Geräteidentität & Standort → Kategoriezuordnung → Gerätespezifische Richtlinien → Gerätestatus & Wartung. Auf Kategorienebene Allgemeine Einstellungen verwenden; auf Geräteebene Kategorieeinstellungen verwenden.",
+    "info": "The highlighted Select category choice is the same category targeted by Move up, Move down and Delete. Transfer devices is hidden until Delete is clicked on a category with assigned devices. Choose a different target and confirm again. Save/Deploy persists IDs and the independent dashboardCritical field in the existing deviceCategories format; at most 10 categories and at least one must remain.",
     "x": 330,
     "y": 160,
     "wires": []

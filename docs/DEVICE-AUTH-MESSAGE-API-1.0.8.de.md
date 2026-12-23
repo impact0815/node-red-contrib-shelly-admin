@@ -47,4 +47,4 @@ Auch bei Probeläufen erzwingt die gemeinsame Laufzeit dieselbe [Passwort-Kompat
 
 **Hinweis zur Security-Oberfläche:** Neues Passwort und Bestätigung einmalig im Security-Reiter eingeben. Für **Probelauf** und **Ausführen** muss das Passwort nicht gespeichert oder deployt werden. Es wird ausschließlich an den berechtigungsgeschützten Admin-Endpunkt über HTTPS übertragen und nach echter Ausführung oder beim Schließen gelöscht. Nachrichtenbefehle akzeptieren dagegen niemals Passwörter in `msg` oder `payload`; sie verwenden das separat gespeicherte, deployte Maintenance-Credential.
 
-**Nachrichten-Credential konfigurieren:** Maintenance → **Einstellungen** → **„Nur Nachrichten-API: gespeichertes Passwort“**. Danach Node speichern und deployen. Dies ist unabhängig von den beiden Passwortfeldern in **Sicherheit**, die sofortige Probeläufe ohne Deploy erlauben.
+**Nachrichten-Credential konfigurieren:** Maintenance → **Sicherheit** → **„Nur Nachrichten-API: gespeichertes Passwort“**. Danach Node speichern und deployen. Dies ist unabhängig von den beiden Passwortfeldern in **Sicherheit**, die sofortige Probeläufe ohne Deploy erlauben.
